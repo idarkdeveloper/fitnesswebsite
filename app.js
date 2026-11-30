@@ -107,6 +107,8 @@ const CAT_HUE = {
   grip: 30, lunges: 140, dips: 0, 'elbow-levers': 45, 'clutch-flag': 200,
   'db-bench': 225, 'db-row': 260, 'db-shoulder': 235, 'db-goblet': 180, 'db-rdl': 155, 'db-split': 130, 'db-curl': 15,
   'db-benchsquat': 195, 'db-hipthrust': 300, 'db-carry': 40, 'db-lateral': 245, 'db-triceps': 340,
+  crunches: 290, bicycle: 270, planks: 205, 'flutter-kicks': 310, 'russian-twists': 330, 'mountain-climbers': 20,
+  'wall-sits': 185, 'calf-raises': 150, 'glute-kicks': 120, supermans: 255, 'pike-pushups': 230,
 };
 
 /* Stick-figure artwork (original vector poses, 160×100 canvas). */
@@ -162,14 +164,34 @@ function figure(catId) {
 
 /** Generated photo for an id (category cover or progression) if listed in img/manifest.js, else the stick figure. */
 const IMAGES = window.PF_IMAGES || {};
+// Floor and home moves (moves.js).
+Object.assign(POSES, {
+  crunches: { ground: 1, head: [50, 60], lines: [[57, 66, 84, 82], [84, 82, 106, 58, 122, 85], [58, 68, 76, 62]] },
+  bicycle: { ground: 1, head: [30, 76], lines: [[37, 80, 80, 82], [80, 82, 92, 54, 112, 58], [80, 82, 128, 66], [42, 80, 54, 66]] },
+  planks: { ground: 1, head: [36, 56], lines: [[43, 60, 128, 84], [48, 62, 50, 84, 66, 84]] },
+  'flutter-kicks': { ground: 1, head: [28, 76], lines: [[35, 80, 80, 82], [80, 82, 130, 62], [80, 82, 132, 78], [40, 82, 66, 85]] },
+  'russian-twists': { ground: 1, head: [60, 34], lines: [[64, 41, 80, 80], [80, 80, 104, 60, 126, 72], [66, 50, 92, 54]] },
+  'mountain-climbers': { ground: 1, head: [38, 44], lines: [[44, 50, 92, 62], [48, 52, 48, 85], [92, 62, 134, 85], [92, 62, 72, 72, 84, 85]] },
+  'wall-sits': { ground: 1, pole: 1, head: [90, 24], lines: [[92, 31, 92, 58], [92, 58, 62, 58, 62, 86], [92, 38, 76, 52]] },
+  'calf-raises': { ground: 1, head: [80, 12], lines: [[80, 19, 80, 52], [80, 52, 80, 80, 87, 87], [80, 26, 96, 42]] },
+  'glute-kicks': { ground: 1, head: [36, 48], lines: [[43, 52, 92, 54], [48, 54, 48, 86], [92, 54, 92, 86], [92, 54, 114, 44, 112, 22]] },
+  supermans: { ground: 1, head: [40, 64], lines: [[47, 70, 96, 78], [47, 68, 18, 58], [96, 78, 140, 64]] },
+  'pike-pushups': { ground: 1, head: [52, 68], lines: [[58, 60, 46, 86], [58, 58, 90, 26], [90, 26, 126, 86]] },
+});
 /** Pencil sketches for the dumbbell exercises (tools/sketches.js); every weight step uses its exercise's sketch. */
 const SKETCHES = new Set(['db-bench', 'db-row', 'db-shoulder', 'db-goblet', 'db-rdl', 'db-split', 'db-curl', 'db-benchsquat', 'db-hipthrust', 'db-carry', 'db-lateral', 'db-triceps']);
+// Floor moves (moves.js) have one sketch per exercise group; each step of the group uses it.
+const MOVE_SKETCHES = new Set(['crunches', 'bicycle', 'planks', 'flutter-kicks', 'russian-twists', 'mountain-climbers', 'wall-sits', 'calf-raises', 'glute-kicks', 'supermans', 'pike-pushups']);
 function sketchSrc(id) {
   const m = /^db-[a-z]+/.exec(id || '');
-  return m && SKETCHES.has(m[0]) ? `img/sketch/${m[0]}.svg` : null;
+  if (m) return SKETCHES.has(m[0]) ? `img/sketch/${m[0]}.svg` : null;
+  const cat = MOVE_SKETCHES.has(id) ? id : PROG[id] && PROG[id].cat && PROG[id].cat.id;
+  return MOVE_SKETCHES.has(cat) ? `img/sketch/${cat}.svg` : null;
 }
 /** Photo for an id; dumbbell weight steps (db-bench-7-5) share their exercise's photo (db-bench). */
-const photoFor = (id) => id && (IMAGES[id] || IMAGES[(/^db-[a-z]+/.exec(id) || [])[0]]);
+const photoFor = (id) => id && (IMAGES[id] || IMAGES[(/^db-[a-z]+/.exec(id) || [])[0]] || moveGroupPhoto(id));
+/** The steps of a floor-move group (moves.js) share the group's photo until they have their own. */
+function moveGroupPhoto(id) { const g = PROG[id] && PROG[id].cat.id; return MOVE_SKETCHES.has(g) ? IMAGES[g] : undefined; }
 function media(catId, imgId, alt = '') {
   const sk = !photoFor(imgId || catId) && sketchSrc(imgId || catId);
   if (sk) return `${figure(catId)}<img class="photo sketch" src="${sk}" alt="${esc(alt)}" loading="lazy" decoding="async" />`;
@@ -199,6 +221,64 @@ const ROUTINES = [
   { id: 'strength-pro', name: 'Strength Builder', desc: 'Adds dips, lunges, levers and the flag.', sessions: [['pushups', 'dips', 'elbow-levers'], ['pullups', 'grip', 'clutch-flag'], ['squats', 'lunges', 'bridges']] },
 ];
 const ROUTINE = Object.fromEntries(ROUTINES.map((r) => [r.id, r]));
+
+/* A routine built around the body part you want to focus on. Stored as state.routineId = "focus:<part>:<gear>"
+   (gear: db = dumbbells and bench too, bw = bodyweight only), so it syncs like any other routine choice.
+   Each session is mostly the focus area, plus a couple of exercises for the rest of the body to stay balanced. */
+const FOCUS_PARTS = [
+  ['full', 'Whole body', 'An even mix: legs, chest, back, stomach and shoulders every session.'],
+  ['core', 'Stomach & core', 'Crunches, leg bicycle, planks, leg raises and twists.'],
+  ['legs', 'Legs & glutes', 'Squats, lunges, kickbacks, wall sits and calf raises.'],
+  ['chest', 'Chest', 'Pushups, presses and dips.'],
+  ['back', 'Back', 'Rows, pulls, supermans and bridges.'],
+  ['shoulders', 'Shoulders', 'Pike pushups, presses and raises.'],
+  ['arms', 'Arms', 'Curls, triceps work, dips and pushups.'],
+];
+const FOCUS_POOL = {
+  core: ['crunches', 'bicycle', 'planks', 'leg-raises', 'russian-twists', 'flutter-kicks', 'mountain-climbers'],
+  legs: ['squats', 'db-goblet', 'glute-kicks', 'lunges', 'db-rdl', 'wall-sits', 'db-hipthrust', 'calf-raises', 'db-split', 'bridges'],
+  chest: ['pushups', 'db-bench', 'dips'],
+  back: ['db-row', 'supermans', 'pullups', 'bridges', 'grip'],
+  shoulders: ['pike-pushups', 'db-shoulder', 'db-lateral'],
+  arms: ['db-curl', 'db-triceps', 'dips', 'pushups'],
+};
+/** `parts` is one id or several joined with "+" ("legs+arms+core"); "full" on its own is the whole-body mix. */
+function focusRoutine(parts, gear) {
+  const order = FOCUS_PARTS.map((f) => f[0]);
+  let want = [...new Set(String(parts || 'full').split('+'))].filter((k) => order.includes(k)).sort((a, c) => order.indexOf(a) - order.indexOf(c));
+  if (!want.length || want.includes('full') || want.length >= order.length - 1) want = ['full'];
+  gear = gear === 'bw' ? 'bw' : 'db';
+  const label = (k) => FOCUS_PARTS.find((f) => f[0] === k)[1];
+  const pool = (k) => FOCUS_POOL[k].filter((c) => CAT[c] && (gear !== 'bw' || !c.startsWith('db-')));
+  const full = want[0] === 'full';
+  const main = full ? [] : want;
+  // What each session adds from the areas you did not pick: all five for the whole-body mix, two with one
+  // focus area, one with two, none with three or more.
+  const others = ['legs', 'chest', 'back', 'core', 'shoulders'].filter((k) => !main.includes(k) && !(main.includes('arms') && k === 'chest'));
+  const extra = full ? others.length : Math.max(0, 3 - main.length);
+  // Exercises per focus area in a session: 4 (3 for a small area) alone, 3 each for two, 2 each for three or more.
+  const per = (k) => Math.min(pool(k).length, main.length === 1 ? (pool(k).length > 4 ? 4 : 3) : main.length === 2 ? 3 : 2);
+  const count = full || main.some((k) => pool(k).length > per(k)) ? 3 : 2;
+  const sessions = [];
+  for (let s = 0; s < count; s++) {
+    const ses = [];
+    const add = (c) => { if (c && !ses.includes(c)) ses.push(c); };
+    // Round by round, one more exercise from each area, up to six in total when four or more areas share a session.
+    const cap = main.length > 3 ? 6 : 99;
+    for (let i = 0; i < 4; i++) for (const k of main) { const p = pool(k), n = per(k); if (i < n && ses.length < cap) add(p[(s * n + i) % p.length]); }
+    for (let i = 0; i < extra && others.length; i++) {
+      const p = pool(others[(full ? i : s + i) % others.length]).filter((c) => !ses.includes(c));
+      add(p[s % Math.max(1, p.length)]);
+    }
+    sessions.push(ses);
+  }
+  const short = { core: 'Core', legs: 'Legs', chest: 'Chest', back: 'Back', shoulders: 'Shoulders', arms: 'Arms' };
+  const names = main.length > 1 ? main.map((k) => short[k]) : main.map(label);
+  return { id: `focus:${want.join('+')}:${gear}`, parts: want, gear,
+    name: full ? 'Whole Body Mix' : `Focus: ${names.length > 1 ? `${names.slice(0, -1).join(', ')} & ${names[names.length - 1]}` : names[0]}`,
+    desc: `${full ? FOCUS_PARTS[0][2] : `Built around ${names.join(', ').toLowerCase()}.`} ${gear === 'bw' ? 'Bodyweight only.' : 'With your dumbbells and bench.'}`, sessions };
+}
+const focusOf = (id) => { const m = /^focus:([a-z+]+):(db|bw)$/.exec(id || ''); return m ? { parts: m[1].split('+'), gear: m[2] } : null; };
 
 const LADDERS = [
   { id: 'pushup-ladder', cat: 'pushups', name: 'Pushup Ladder', icon: 'pushup' },
@@ -330,7 +410,8 @@ const fmtShort = (d) => `${WEEKDAY_LONG[d.getDay()].slice(0, 3)} ${d.getDate()} 
 const fmtTime = (d) => d.toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' });
 
 function routine() {
-  return ROUTINE[state.routineId] || ROUTINES[0];
+  const f = focusOf(state.routineId);
+  return f ? focusRoutine(f.parts.join('+'), f.gear) : ROUTINE[state.routineId] || ROUTINES[0];
 }
 
 function isTrainingDay(d) { return state.trainingDays.includes(d.getDay()); }
@@ -768,6 +849,55 @@ function planBannerDue() {
 }
 /** Next week's plan comes out on Friday: Friday–Sunday the reminder and Groceries are about next week. */
 const planReminderWeek = () => (planIdx(todayKey()) >= 4 ? 1 : 0);
+/* ---------- App update (Android) ----------
+   The screens update with the website; the Android shell itself only changes with a new APK. The newest APK's
+   build number is in the title of the project's "android" release on GitHub. When it is higher than the installed
+   build, Today shows a banner: one tap downloads it and opens Android's installer (UpdateBridgePlugin.java). */
+const UPDATE_BUILD = 32;      // first Android build that can download and install an update itself
+const RELEASE_API = 'https://api.github.com/repos/idarkdeveloper/fitnesswebsite/releases/tags/android';
+let latestBuild = 0, updateBusy = false;
+try { latestBuild = Number(JSON.parse(localStorage.getItem('pf-latest-build') || '{}').n) || 0; } catch { /* ignore */ }
+/** Ask GitHub for the newest build, at most every 6 hours. Quiet on any failure. */
+async function checkAppUpdate() {
+  if (!isNativeApp()) return;
+  let seen = {};
+  try { seen = JSON.parse(localStorage.getItem('pf-latest-build') || '{}'); } catch { /* ignore */ }
+  if (Date.now() - (seen.at || 0) < 6 * 3600e3) return;
+  try {
+    const r = await fetch(RELEASE_API, { headers: { Accept: 'application/vnd.github+json' } });
+    if (!r.ok) return;
+    const j = await r.json(), m = /build (\d+)/i.exec(j.name || '');
+    if (j.draft || !m) return;
+    const before = latestBuild;
+    latestBuild = Number(m[1]);
+    try { localStorage.setItem('pf-latest-build', JSON.stringify({ n: latestBuild, at: Date.now() })); } catch { /* ignore */ }
+    if (latestBuild !== before && parseRoute().name === 'today' && !sheetOpen()) rerender();
+  } catch { /* offline */ }
+}
+function updateBanner() {
+  if (!isNativeApp() || !appBuild || latestBuild <= appBuild) return '';
+  return `<div class="banner">${icon('download')}<span class="grow" id="updMsg">${updateBusy ? 'Downloading the update…' : 'A new version of the app is ready.'}</span>
+    <button class="btn subtle sm" data-action="app-update"${updateBusy ? ' disabled' : ''}>Update</button></div>`;
+}
+async function appUpdate() {
+  if (updateBusy) return;
+  const viaBrowser = () => { window.open(APK_URL, '_blank'); toast('Downloading in your browser. Open the file when it finishes, then tap Install.'); };
+  if (appBuild < UPDATE_BUILD) { viaBrowser(); return; }   // older app: no installer bridge yet
+  updateBusy = true; rerender();
+  let sub = null;
+  try {
+    const { Update } = await hcLoad();
+    sub = await Update.addListener('progress', ({ percent }) => { const el = $('#updMsg'); if (el && percent >= 0) el.textContent = `Downloading the update… ${percent}%`; });
+    await Update.install({ url: APK_URL });
+    toast('Tap Install to finish. Your data stays.');
+  } catch {
+    viaBrowser();
+  } finally {
+    try { sub && sub.remove && sub.remove(); } catch { /* ignore */ }
+    updateBusy = false; rerender();
+  }
+}
+
 function planBanner() {
   if (!planBannerDue()) return '';
   const w = planReminderWeek();
@@ -791,6 +921,7 @@ function ringSvg(pct, size = 88, stroke = 9) {
   </svg>`;
 }
 const routineShort = (r) => r.name.replace(/\s*Routine$/i, '');
+const MEAL_SLOTS = ['Breakfast', 'Lunch', 'Dinner', 'Snack'];
 const planLogged = (key, label) => state.meals.some((m) => m.day === key && m.name.startsWith(label + ':'));
 /** "✓ Logged" on a plan meal: tap it to remove that logged meal again (with Undo). */
 const loggedBtn = (key, label) => `<button class="logged" data-action="plan-unlog" data-day="${key}" data-label="${esc(label)}" aria-label="${esc(label)} logged. Remove it">${icon('check', 'class="icon-sm"')} Logged ${icon('x', 'class="icon-sm unlog-x"')}</button>`;
@@ -884,9 +1015,10 @@ VIEWS.today = () => {
 
   return `
     <div class="today-head">
-      <div><h1 class="h1 m-0">${greeting()}</h1><p class="muted m-0 mt-1">${esc(fmtLong(today()))}</p></div>
+      <div><h1 class="h1 m-0">${greeting()}</h1><p class="muted m-0 mt-1">${esc(fmtLong(today()))}</p>${climateLine()}</div>
       <button class="streak-pill" data-action="info-streak" aria-label="${streak} day streak">${icon('flame')} ${streak}</button>
     </div>
+    ${updateBanner()}
     ${reminderBanner()}
     ${planBanner()}
     ${myDayRow(tk)}
@@ -1307,6 +1439,7 @@ VIEWS.profile = () => {
       ${row('pick-routine', 'Routine', esc(routine().name))}
       ${row('routine-days', 'Training days', days)}
       ${row('rest-settings', 'Rest timer', `${state.restSeconds} seconds`)}
+      ${isNativeApp() ? row('room-sheet', 'Room thermometer', meterCfg() ? (roomNow() ? esc(roomNow()) : 'No recent reading') : 'SwitchBot meter over Bluetooth') : ''}
       <div class="list-item static"><span class="grow"><span>Warm-up<span class="li-sub">${state.warmup !== false ? 'A few minutes of moves for that day, before each workout' : 'Off'}</span></span></span>
         <button class="toggle" role="switch" aria-checked="${state.warmup !== false}" data-action="toggle-warmup" aria-label="Warm-up before workouts"></button></div>
       ${canSpeak() ? `<div class="list-item static"><span class="grow"><span>Voice coach<span class="li-sub">${state.voice ? 'Reads out each set and counts down your rest' : 'Off'}</span></span></span>
@@ -1365,7 +1498,7 @@ const PROFILE_ACTIONS = {
    Data (all synced, see sync-core.js):
    - state.hprofile: { sex, age, height, activity, goalWeight, rate, stepGoal, sleepGoal (min), waterGoal (ml) }
    - state.hlog: { "YYYY-MM-DD|field": number }  fields: weight (kg), steps, sleep (min), water (ml), MEASURES (cm),
-     COMP (bodyfat %, muscle kg, visceral rating)
+     COMP (bodyfat %, muscle kg, visceral rating), COMP_MORE (the rest of a scale report)
    - state.meals: [{ id, day, at, name, kcal, protein? }]
    - state.foods: { id: { name, kcal, protein? } }   saved foods */
 // Body measurements in cm, in pairs so left and right sit side by side. 'arm' and 'thigh' are the original
@@ -1385,7 +1518,22 @@ const COMP = [
   ['muscle', 'Muscle mass', 'kg', 10, 200, 0.1, false],
   ['visceral', 'Visceral fat', '', 1, 60, 1, true],
 ];
-const compFmt = (f, v) => (f === 'visceral' ? String(Math.round(v)) : kg(v));
+/* The rest of a smart scale's report (Renpho and similar): same shape, shown under "More from the scale". */
+const COMP_MORE = [
+  ['bmi', 'BMI', '', 10, 80, 0.1, true],
+  ['ffm', 'Fat-free weight', 'kg', 20, 250, 0.1, false],
+  ['subfat', 'Subcutaneous fat', '%', 2, 60, 0.1, true],
+  ['bodywater', 'Body water', '%', 20, 80, 0.1, false],
+  ['skeletal', 'Skeletal muscle', '%', 10, 70, 0.1, false],
+  ['bone', 'Bone mass', 'kg', 0.5, 10, 0.1, false],
+  ['protein', 'Protein', '%', 5, 35, 0.1, false],
+  ['bmr', 'BMR', 'kcal', 500, 5000, 1, false],
+  ['metage', 'Metabolic age', 'yr', 10, 100, 1, true],
+];
+const COMP_INT = new Set(['visceral', 'bmr', 'metage']);
+const COMP_LIMITS = { weight: [30, 350], ...Object.fromEntries([...COMP, ...COMP_MORE].map(([f, , , min, max]) => [f, [min, max]])) };
+const COMP_LABEL = { weight: 'Weight', ...Object.fromEntries([...COMP, ...COMP_MORE].map(([f, label]) => [f, label])) };
+const compFmt = (f, v) => (COMP_INT.has(f) ? String(Math.round(v)) : kg(v));
 const ACTIVITY = [
   [1.2, 'Mostly sitting, little exercise'],
   [1.375, 'Light: exercise 1–3 days a week'],
@@ -1739,7 +1887,7 @@ function compCard(day, logAttr = '') {
   const fatOn = (r) => { if (!r) return null; const w = hget(r.day, 'weight') ?? latestOn('weight', r.day)?.v; return w ? { day: r.day, v: (w * r.v) / 100 } : null; };
   const fm = fatOn(bf), fm0 = fatOn(firstOf('bodyfat'));
   const any = bf || mu || vi;
-  const first = COMP.map(([f]) => firstOf(f)?.day).filter(Boolean).sort()[0];
+  const first = [...COMP, ...COMP_MORE].map(([f]) => firstOf(f)?.day).filter(Boolean).sort()[0];
   return `
     <section class="card mt-4" aria-labelledby="compH">
       <div class="row-between"><div><h2 class="h3" id="compH">Body fat &amp; muscle</h2><div class="small muted">${first ? `Latest · change since first reading (${esc(fmtShort(fromKey(first)).replace(/^\w+ /, ''))})` : 'From your smart scale'}</div></div><span class="row gap-2">${any ? '<button class="btn subtle sm" data-action="comp-history">Trends</button>' : ''}<button class="btn subtle sm" data-action="comp-log" ${logAttr}>Log</button></span></div>
@@ -1749,6 +1897,7 @@ function compCard(day, logAttr = '') {
         ${tile('Fat mass', fm, fm0, kg, 'kg', true)}
         ${tile('Muscle mass', mu, firstOf('muscle'), kg, 'kg', false)}
         ${tile('Visceral fat', vi, firstOf('visceral'), (v) => String(Math.round(v)), '', true)}
+        ${COMP_MORE.map(([f, label, unit, , , , lower]) => { const l = latestOn(f, day); return l ? tile(label, l, firstOf(f), (v) => compFmt(f, v), unit, lower) : ''; }).join('')}
       </div>
       ${compChart()}
       <p class="small muted m-0 mt-3">${vi && vi.v > 12 ? 'Visceral fat (around the organs) is 1–12 on most scales when healthy; it usually falls first with a steady deficit and daily walking. ' : ''}Weigh in the morning, before eating or drinking, and watch the trend: the scale's estimates swing with water.</p>`
@@ -2116,27 +2265,56 @@ async function startScan() {
 /** Halal check from Open Food Facts: a halal label wins; otherwise look for pork, gelatine, alcohol and other
     usually-haram ingredients in the German or English ingredient list. Returns { level: 'halal'|'not'|'check', text }. */
 const HARAM = [
-  [/schwein|\bpork\b|\bpig\b|speck|bacon|schinken|\bham\b|salami|schmalz|\blard\b/i, 'pork'],
+  [/schwein|\bpork\b|\bpig\b|speck|bacon|schinken|\bham\b|salami|schmalz|\blard\b|\bporc\b/i, 'pork'],
   [/gelatine|gelatin|\be ?441\b/i, 'gelatine'],
-  [/alkohol|alcohol|\bwein\b|\bwine\b|\brum\b|likör|liqueur|\bbier\b|\bbeer\b|brandy|weinbrand|ethanol/i, 'alcohol'],
+  [/alkohol|alcohol|\bwein\b|\bwine\b|\brum\b|likör|liqueur|\bbier\b|\bbeer\b|brandy|weinbrand|ethanol|whisk(e)?y|\bsekt\b|\bsake\b|\bmirin\b/i, 'alcohol'],
   [/karmin|carmine|cochenille|cochineal|\be ?120\b/i, 'carmine (E120)'],
+  [/\bblut|\bblood\b/i, 'blood'],
+];
+/* Ingredients a label can't settle: each can be plant, microbial or animal, or made with alcohol.
+   [pattern, what to call it, settled by a vegetarian/vegan label?] */
+const HALAL_DOUBT = [
+  [/rind(er|fleisch)?\b|\bbeef\b|\bkalb|\bveal\b|hähnchen|hühn|\bhuhn\b|chicken|\bpute|turkey|\blamm|\blamb\b|\bente\b|\bduck\b|geflügel|poultry|fleisch|\bmeat\b|\btalg\b|tallow|tierisches fett|animal fat/i, 'meat or animal fat (halal only if slaughtered halal)', true],
+  [/\blab\b|rennet|käse|cheese|parmesan|cheddar|gouda|mozzarella/i, 'cheese (rennet can come from calves)', true],
+  [/molke|whey/i, 'whey (a by-product of cheese making)', true],
+  [/\be ?47[0-9][a-f]?\b|mono- ?und diglyceride|mono- ?and diglycerides|\be ?48[1-3]\b|\be ?49[1-5]\b/i, 'emulsifier E470–E495 (plant or animal fat)', true],
+  [/\be ?422\b|glycerin|glycerol/i, 'glycerine E422 (plant or animal fat)', true],
+  [/\be ?57[02]\b|stearinsäure|stearic acid|magnesiumstearat|magnesium stearate/i, 'stearate E570/E572 (plant or animal fat)', true],
+  [/\be ?920\b|cystein/i, 'L-cysteine E920 (can come from feathers or hair)', true],
+  [/\be ?542\b/i, 'bone phosphate E542', true],
+  [/\be ?6(27|31|35)\b|inosinat|inosinate|guanylat|guanylate/i, 'flavour enhancer E627/E631/E635 (can come from meat or fish)', true],
+  [/\be ?904\b|schellack|shellac/i, 'shellac E904 (from insects; opinions differ)', true],
+  [/aroma|flavou?r/i, 'flavourings (source not stated; alcohol is often the carrier)', false],
+  [/vanilleextrakt|vanilla extract/i, 'vanilla extract (made with alcohol)', false],
 ];
 function halalCheck(pr) {
   const labels = (pr.labels_tags || []).join(' ');
   if (/halal/i.test(labels)) return { level: 'halal', text: 'Halal certified (label on the pack).' };
-  const ing = [pr.ingredients_text_de, pr.ingredients_text, pr.ingredients_text_en].filter(Boolean).join(' ');
-  if (!ing) return { level: 'check', text: 'No ingredient list in the database: check the pack for a halal logo.' };
+  // The ingredient list, plus the E-numbers Open Food Facts recognised in it (a label may spell them out as names).
+  const adds = (pr.additives_tags || []).map((t) => String(t).replace(/^\w+:/, '').toUpperCase()).join(' ');
+  const text = [pr.ingredients_text_de, pr.ingredients_text, pr.ingredients_text_en].filter(Boolean).join(' ');
+  if (!text) return { level: 'check', text: 'No ingredient list in the database: read the pack and look for a halal logo.' };
+  const ing = `${text} ${adds}`;
   const found = HARAM.filter(([re]) => re.test(ing)).map(([, w]) => w);
   if (found.length) return { level: 'not', text: `Not halal: contains ${found.join(', ')}.` };
-  const doubt = /\blab\b|rennet|\be ?471\b|mono- und diglyceride|aroma|flavou?ring/i.test(ing);
-  return { level: 'check', text: `No pork, gelatine or alcohol in the ingredients.${doubt ? ' It has rennet, E471 or flavourings, which can be animal-based: look for a halal or "vegetarisch" logo.' : ' Look for a halal logo to be sure.'}` };
+  const analysis = (pr.ingredients_analysis_tags || []).join(' ');
+  const vegLabel = /\b(en:)?(vegan|vegetarian|european-vegetarian-union[\w-]*)\b/i.test(labels);
+  const veg = vegLabel || /\ben:(vegan|vegetarian)\b/.test(analysis);
+  const doubts = HALAL_DOUBT.filter(([re, , settled]) => re.test(ing) && !(veg && settled)).map(([, w]) => w);
+  const base = 'No pork, gelatine, alcohol, carmine or blood in the ingredient list.';
+  if (!doubts.length) {
+    return veg
+      ? { level: 'ok', text: `${base} ${vegLabel ? 'Labelled vegetarian or vegan' : 'All ingredients are vegetarian'}, so nothing here comes from an animal. Not certified.` }
+      : { level: 'ok', text: `${base} Nothing doubtful found either. Not certified.` };
+  }
+  return { level: 'check', text: `${base}${veg ? ` ${vegLabel ? 'Labelled vegetarian or vegan' : 'All ingredients are vegetarian'}, so no animal fat or rennet.` : ''} Can't tell from the label: ${doubts.join('; ')}. ${veg || doubts.some((d) => d.startsWith('meat')) ? 'Only a halal logo on the pack settles it.' : 'A halal or vegetarian logo on the pack settles it.'}` };
 }
 async function lookupBarcode(raw) {
   const code = String(raw || '').replace(/\D/g, '');
   if (code.length < 8) { scanMsg('Enter the 8 or 13 digits under the barcode.'); $('#scanCode')?.focus(); return; }
   scanMsg('Looking it up…');
   try {
-    const r = await fetch(`https://world.openfoodfacts.org/api/v2/product/${code}.json?fields=product_name,product_name_de,product_name_en,brands,nutriments,serving_quantity,labels_tags,ingredients_text,ingredients_text_de,ingredients_text_en`);
+    const r = await fetch(`https://world.openfoodfacts.org/api/v2/product/${code}.json?fields=product_name,product_name_de,product_name_en,brands,nutriments,serving_quantity,labels_tags,additives_tags,ingredients_analysis_tags,ingredients_text,ingredients_text_de,ingredients_text_en`);
     const j = await r.json();
     const pr = j && j.status === 1 ? j.product : null;
     if (!pr) { scanMsg('Not in Open Food Facts yet. Add it under "Other food" with the values from the label.'); return; }
@@ -2210,6 +2388,7 @@ function foodSheet() {
     <div class="rough-grid mt-2">${[['Small', 400], ['Normal', 700], ['Big', 1000]].map(([n, k]) => `<button class="rough" data-action="track-food-rough" data-name="${n} meal" data-kcal="${k}"><b>${n}</b><span class="small muted">${nf(k)} kcal</span></button>`).join('')}</div>
     <details class="other-food mt-3"><summary><span class="fw-bold">Other food</span><span class="small muted">name · kcal · label nutrients</span></summary>
       <div class="field"><label for="fName">Food</label><input class="input" id="fName" maxlength="60" placeholder="e.g. Butter-Spritzgebäck" autocomplete="off" /></div>
+      <div class="field"><label for="fMeal">Add it as</label><select class="input" id="fMeal"><option value="">Choose a meal…</option>${MEAL_SLOTS.map((l) => `<option value="${l}">${l}${planLogged(day, l) ? ' (already logged)' : ''}</option>`).join('')}<option value="-">Just a food, no meal</option></select></div>
       <div class="grid2">
         <div class="field"><label for="fBasis">Label values are</label><select class="input" id="fBasis"><option value="serving">per serving</option><option value="100g">per 100 g</option></select></div>
         <div class="field" id="fGramsField" hidden><label for="fGrams">You ate (g)</label><input class="input" id="fGrams" type="number" inputmode="decimal" min="1" max="5000" /></div>
@@ -2234,8 +2413,8 @@ function foodSheet() {
     set('#fGrams', v.grams); set('#fKcal', Math.round(v.kcal)); set('#fProt', v.protein);
     for (const k of NUT_KEYS) set(`#fN-${k}`, v[k]);
     const h = v.halal, note = document.createElement('p');
-    note.className = `halal-note ${h.level}`; note.id = 'halalNote'; note.setAttribute('role', 'note');
-    note.innerHTML = `${icon(h.level === 'not' ? 'x' : h.level === 'halal' ? 'check' : 'info')}<span><b>${h.level === 'halal' ? 'Halal' : h.level === 'not' ? 'Not halal' : 'Halal: check'}</b> · ${esc(h.text.replace(/^(Halal certified|Not halal: )/, (m) => (m.startsWith('Not') ? '' : m)))}</span>`;
+    note.className = `halal-note ${h.level === 'ok' ? 'halal' : h.level}`; note.id = 'halalNote'; note.setAttribute('role', 'note');
+    note.innerHTML = `${icon(h.level === 'not' ? 'x' : h.level === 'check' ? 'info' : 'check')}<span><b>${h.level === 'halal' ? 'Halal' : h.level === 'ok' ? 'Halal: looks fine' : h.level === 'not' ? 'Not halal' : 'Halal: check'}</b> · ${esc(h.text.replace(/^(Halal certified|Not halal: )/, (m) => (m.startsWith('Not') ? '' : m)))}</span>`;
     $('#fName')?.closest('.field')?.before(note);
     $('#fGrams').focus(); $('#fGrams').select?.();
     toast(`Found: ${v.name}. ${h.level === 'not' ? h.text : 'Check the amount you ate, then add.'}`);
@@ -2397,36 +2576,127 @@ function measureHistorySheet() {
 /** Every date with a scale reading, newest first, each one editable. */
 function compHistorySheet() {
   const by = {};
-  for (const [f] of COMP) for (const { day, v } of series(f)) (by[day] = by[day] || []).push([f, v]);
+  for (const [f] of [...COMP, ...COMP_MORE]) for (const { day, v } of series(f)) (by[day] = by[day] || []).push([f, v]);
   const rows = Object.keys(by).sort().reverse();
-  const short = { bodyfat: 'Fat', muscle: 'Muscle', visceral: 'Visceral' };
+  const short = { bodyfat: 'Fat', muscle: 'Muscle', visceral: 'Visceral', bmi: 'BMI', ffm: 'Fat-free', subfat: 'Subcut.', bodywater: 'Water', skeletal: 'Skeletal', bone: 'Bone', protein: 'Protein', bmr: 'BMR', metage: 'Met. age' };
   openSheet('Body fat & muscle trends', `
     ${compChart()}
     <p class="muted small m-0 mt-3">${rows.length} ${rows.length === 1 ? 'reading' : 'readings'}, newest first. Tap a date to change it.</p>
     <ul class="m-hist mt-3">${rows.map((day) => `
       <li><button class="m-hist-row" data-action="comp-edit" data-day="${day}">
         <span class="d">${esc(fmtShort(fromKey(day)))}${day.slice(0, 4) !== todayKey().slice(0, 4) ? ` ${day.slice(0, 4)}` : ''}</span>
-        <span class="vals">${COMP.filter(([f]) => by[day].some((x) => x[0] === f)).map(([f, , u]) => `<span class="chip sm">${short[f]} ${compFmt(f, by[day].find((x) => x[0] === f)[1])}${u === '%' ? '%' : u ? ` ${u}` : ''}</span>`).join('')}</span>
+        <span class="vals">${[...COMP, ...COMP_MORE].filter(([f]) => by[day].some((x) => x[0] === f)).map(([f, , u]) => `<span class="chip sm">${short[f]} ${compFmt(f, by[day].find((x) => x[0] === f)[1])}${u === '%' ? '%' : u ? ` ${u}` : ''}</span>`).join('')}</span>
         ${icon('chevR')}
       </button></li>`).join('')}</ul>
     <button class="btn ghost block mt-4" data-action="comp-edit" data-day="${todayKey()}">${icon('plus')} Add for another date</button>`);
 }
 let compDay = null;   // the date the body-composition sheet is showing
-function compSheet(dayArg) {
+let shareLines = null; // the text of the last shared report, so a wrong read can be copied and reported
+let compScan = null;  // numbers read from a shared scale report, shown in that sheet until saved
+const SHARE_BUILD = 28;       // first Android build that can receive a shared report image ("Share to Mizan")
+function compSheet(dayArg, scan) {
   const day = typeof dayArg === 'string' ? dayArg : tKey();
   compDay = day;
+  compScan = scan || null;
+  const got = (f) => (scan && scan[f] != null ? scan[f] : hget(day, f));
+  const canShare = isNativeApp() && appBuild >= SHARE_BUILD;
   const field = (f, label, unit, min, max, step, val, last) => `<div class="field"><label for="cp-${f}">${label}${unit ? ` (${unit})` : ''}</label><input class="input" id="cp-${f}" data-comp="${f}" type="number" inputmode="decimal" step="${step}" min="${min}" max="${max}" value="${val ?? ''}" placeholder="${last != null ? last : ''}" /></div>`;
   const lw = latestOn('weight', day);
   openSheet('Body fat & muscle', `
     <div class="field"><label for="cpDate">Date</label><input class="input" id="cpDate" type="date" value="${day}" max="${todayKey()}" /></div>
-    <p class="muted small m-0 mt-2">Copy the numbers from your scale's app. Fill in what you have; empty fields are left out. Earlier values show as grey hints.</p>
+    <p class="muted small m-0 mt-2">${scan ? 'Read from the report you shared. Check the numbers against it, fix any that are off, then save.' : `Copy the numbers from your scale's app. Fill in what you have; empty fields are left out. Earlier values show as grey hints.${canShare ? ' Or share the report image from the scale\'s app and choose Mizan: the numbers fill in here.' : ''}`}</p>
     <div class="grid2">
-      ${field('weight', 'Weight', 'kg', 30, 350, 0.1, hget(day, 'weight'), lw ? kg(lw.v) : null)}
-      ${COMP.map(([f, label, unit, min, max, step]) => { const l = latestOn(f, day); return field(f, label, unit, min, max, step, hget(day, f), l ? compFmt(f, l.v) : null); }).join('')}
+      ${field('weight', 'Weight', 'kg', 30, 350, 0.1, got('weight'), lw ? kg(lw.v) : null)}
+      ${COMP.map(([f, label, unit, min, max, step]) => { const l = latestOn(f, day); return field(f, label, unit, min, max, step, got(f), l ? compFmt(f, l.v) : null); }).join('')}
     </div>
     <p class="muted small mt-3 m-0">Muscle mass is the scale's "Muscle mass" (not skeletal muscle). Visceral fat is a rating, usually 1–59.</p>
+    <details class="mt-3"${COMP_MORE.some(([f]) => got(f) != null) ? ' open' : ''}><summary class="small">More from the scale</summary>
+      <div class="grid2">
+        ${COMP_MORE.map(([f, label, unit, min, max, step]) => { const l = latestOn(f, day); return field(f, label, unit, min, max, step, got(f), l ? compFmt(f, l.v) : null); }).join('')}
+      </div>
+    </details>
     <button class="btn block lg mt-5" data-action="comp-save">Save</button>
+    ${scan && shareLines ? '<button class="link-btn small mt-3" data-action="share-copy">Numbers wrong or missing? Copy what the app read</button>' : ''}
     <button class="link-btn small mt-3" data-action="comp-history">See all dates</button>`);
+}
+
+/* ---------- Share to Mizan: read a scale app's report image ----------
+   The Android app receives the shared image and reads its text on the phone (ShareBridgePlugin.java).
+   It hands over text lines with their position: [{ t, x, y, w, h }]. Here each label is paired with its number. */
+const SCALE_LABELS = [
+  ['weight', /^weight\b/i, /control|ideal|target|goal|free|standard/i],
+  ['bodyfat', /^body\s*fat\b/i, /mass|weight/i],
+  ['muscle', /^muscle\s*mass\b/i, null],
+  ['visceral', /^visceral\s*fat\b/i, null],
+  ['bmi', /^bmi\b/i, null],
+  ['ffm', /^fat[-\s]?free\s*(body\s*)?(weight|mass)\b/i, null],
+  ['subfat', /^subcutaneous\s*fat\b/i, null],
+  ['bodywater', /^body\s*water\b/i, null],
+  ['skeletal', /^skeletal\s*muscle\b/i, null],
+  ['bone', /^bone\s*mass\b/i, null],
+  ['protein', /^protein\b/i, null],
+  ['bmr', /^(bmr\b|basal\s*metabol\w*)/i, null],
+  ['metage', /^(metabolic|body)\s*age\b/i, null],
+];
+const SCALE_LIMITS = COMP_LIMITS;
+/** First number in a piece of report text, in kg when the text gives pounds. */
+function scaleNum(text, f) {
+  if (f === 'bmr') text = text.replace(/(\d)[.,](\d{3})(?!\d)/, '$1$2');   // 1,957 kcal
+  const m = /(\d{1,4})(?:[.,]\s?(\d{1,2}))?(?!\d)/.exec(text);
+  if (!m) return null;
+  let v = parseFloat(m[1] + (m[2] ? '.' + m[2] : ''));
+  if (['weight', 'muscle', 'ffm', 'bone'].includes(f) && /\d\s*lbs?\b/i.test(text)) v *= 0.45359237;
+  return v;
+}
+/** The date printed on the report, as a day key; today when there is none or it lies in the future. */
+function scaleDay(text) {
+  const mon = 'jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec', idx = (w) => mon.split('|').indexOf(w.toLowerCase().slice(0, 3));
+  let d = null, m;
+  if ((m = new RegExp(`\\b(\\d{1,2})\\s+(${mon})[a-z]*\\.?,?\\s+(20\\d{2})\\b`, 'i').exec(text))) d = new Date(+m[3], idx(m[2]), +m[1]);
+  else if ((m = new RegExp(`\\b(${mon})[a-z]*\\.?\\s+(\\d{1,2}),?\\s+(20\\d{2})\\b`, 'i').exec(text))) d = new Date(+m[3], idx(m[1]), +m[2]);
+  else if ((m = /\b(20\d{2})[-/.](\d{1,2})[-/.](\d{1,2})\b/.exec(text))) d = new Date(+m[1], +m[2] - 1, +m[3]);
+  return d && !Number.isNaN(d.getTime()) && d <= new Date() ? dayKey(d) : todayKey();
+}
+/* A report can show the same thing twice, once in kg and once in % (Renpho: "Body Water 53.53 kg" at the top,
+   "Body Water 47.5 %" in the list). Take only the number whose unit fits the field; no unit is fine. */
+const SCALE_PCT = new Set(['bodyfat', 'subfat', 'bodywater', 'skeletal', 'protein']);
+const SCALE_MASS = new Set(['weight', 'muscle', 'ffm', 'bone']);
+const unitOk = (f, text) => (SCALE_PCT.has(f) ? !/\d\s*(kg|lbs?)\b/i.test(text) : SCALE_MASS.has(f) ? !/\d\s*%/.test(text) : true);
+function readScaleReport(lines) {
+  const L = (lines || []).filter((l) => l && typeof l.t === 'string').map((l) => ({ ...l, t: l.t.trim(), cy: l.y + l.h / 2, r: l.x + l.w }));
+  const vals = {};
+  const ok = (f, v) => v != null && v >= SCALE_LIMITS[f][0] && v <= SCALE_LIMITS[f][1];
+  for (const [f, label, not] of SCALE_LABELS) {
+    const hits = L.filter((l) => label.test(l.t) && !(not && not.test(l.t))).sort((a, b) => b.y - a.y);   // lowest on the page first
+    for (const hit of hits) {
+      // 1. the number sits in the same line of text, after the label
+      let v = unitOk(f, hit.t) ? scaleNum(hit.t.replace(label, ''), f) : null;
+      // 2. or in the text to the right at the same height; 3. or directly under the label;
+      // 4. or to the right in a taller row (Renpho puts an "Over" chip under the label and centres the number
+      //    on both): look a little above and well below, and take the number closest in height.
+      const right = L.filter((l) => l !== hit && l.x >= hit.x + hit.w * 0.6 && /\d/.test(l.t) && unitOk(f, l.t))
+        .sort((a, c) => Math.abs(a.cy - hit.cy) - Math.abs(c.cy - hit.cy));
+      const pick = (list) => { for (const l of list) { const n = scaleNum(l.t, f); if (ok(f, n)) return n; } return null; };
+      if (!ok(f, v)) v = pick(right.filter((l) => Math.abs(l.cy - hit.cy) < Math.max(l.h, hit.h) * 0.8));
+      if (!ok(f, v)) v = pick(L.filter((l) => l !== hit && l.y > hit.cy && l.y < hit.y + hit.h * 2.6 && l.x < hit.r && l.r > hit.x && /^\s*\d/.test(l.t) && unitOk(f, l.t)).sort((a, c) => a.y - c.y).slice(0, 1));
+      if (!ok(f, v)) v = pick(right.filter((l) => l.cy > hit.y - hit.h * 0.6 && l.cy < hit.y + hit.h * 2.6));
+      if (ok(f, v)) { vals[f] = COMP_INT.has(f) ? Math.round(v) : Math.round(v * 10) / 10; break; }
+    }
+  }
+  return { day: scaleDay(L.map((l) => l.t).join('\n')), vals };
+}
+/** Was an image just shared to the app? Then read it and open the body sheet filled in, for you to check and save. */
+async function shareCheck() {
+  if (!isNativeApp()) return;
+  let r;
+  try { const { Share } = await hcLoad(); r = await Share.pending(); } catch { return; }   // an app version without sharing
+  if (!r || !r.shared) return;
+  if (r.error || !Array.isArray(r.lines)) { toast("Couldn't open that image. Try sharing it again."); return; }
+  shareLines = r.lines;
+  const scan = readScaleReport(r.lines);
+  if (!Object.keys(scan.vals).length) { toast("Couldn't find weight, body fat or muscle in that image"); return; }
+  if (['weight', 'bodyfat', 'muscle', 'visceral'].every((f) => scan.vals[f] == null) && Object.keys(scan.vals).length < 2) { toast("Couldn't find weight, body fat or muscle in that image"); return; }
+  compSheet(scan.day, scan.vals);
 }
 
 let measureDay = null;   // the date the measurements sheet is showing
@@ -2522,6 +2792,8 @@ const TRACK_ACTIONS = {
     if (!name) { toast('Name the food'); return; }
     if (kcal == null || kcal < 0 || kcal > 5000) { toast('Enter calories between 0 and 5,000'); return; }
     if (protein != null && (protein < 0 || protein > 500)) { toast('Protein should be between 0 and 500 g'); return; }
+    const slot = $('#fMeal')?.value || '';
+    if (!slot) { toast('Choose breakfast, lunch, dinner or snack'); $('#fMeal')?.focus(); return; }
     const per = {};
     for (const k of NUT_KEYS) { const v = parseNum($(`#fN-${k}`)?.value); if (v != null) per[k] = v; }
     if (Object.values(per).some((v) => v < 0 || v > 1000)) { toast('Nutrient values should be between 0 and 1,000 g'); return; }
@@ -2532,7 +2804,7 @@ const TRACK_ACTIONS = {
     const grams = parseNum($('#fGrams')?.value);
     if (per100 && (grams == null || grams <= 0 || grams > 5000)) { toast('Enter how many grams you ate'); return; }
     const q = per100 ? grams / 100 : 1;
-    const eatenName = per100 ? `${name} (${nf(grams)} g)` : name;
+    const eatenName = `${MEAL_SLOTS.includes(slot) ? `${slot}: ` : ''}${per100 ? `${name} (${nf(grams)} g)` : name}`;   // "Lunch: …" also ticks that meal in the plan
     if ($('#fSave').checked) {
       const saveName = per100 ? `${name} (100 g)` : name;           // one serving of the saved food = what the label column says
       const exists = Object.values(state.foods).some((f) => f.name.toLowerCase() === saveName.toLowerCase());
@@ -2613,15 +2885,42 @@ const TRACK_ACTIONS = {
     $(`[data-action="rt-open"][data-id="${id}"]`)?.focus({ preventScroll: true });
   },
   'comp-edit': (el) => compSheet(el.dataset.day),
+  'app-update': appUpdate,
+  'room-sheet': roomSheet,
+  'room-scan': async () => {
+    const c = meterCfg();
+    roomBusy = false; const p = meterScan(8000); roomSheet();   // show "Listening…" while it runs
+    const list = await p;
+    if (list) {
+      const hit = c && list.find((d) => d.addr === c.addr);
+      if (hit) { room = { ...hit, at: Date.now() }; try { localStorage.setItem('pf-room', JSON.stringify(room)); } catch { /* ignore */ } }
+      roomFound = c && hit ? null : list;
+      if (c && !hit) roomMsg = "Didn't hear your meter this time. Hold the phone nearer and try again, or pick it again below.";
+    }
+    if (sheetOpen()) roomSheet();
+    rerender();
+  },
+  'room-pick': (el) => {
+    const d = (roomFound || []).find((x) => x.addr === el.dataset.addr);
+    if (!d) return;
+    state.hprofile.meter = { addr: d.addr, name: d.model };
+    room = { ...d, at: Date.now() }; try { localStorage.setItem('pf-room', JSON.stringify(room)); } catch { /* ignore */ }
+    roomFound = null; save(); roomSheet(); rerender(); toast(`Room thermometer: ${d.t}°, ${d.h}%`);
+  },
+  'room-remove': () => { state.hprofile.meter = null; room = null; try { localStorage.removeItem('pf-room'); } catch { /* ignore */ } save(); closeSheet(); rerender(); toast('Room thermometer removed'); },
+  'share-copy': async () => {
+    try { await navigator.clipboard.writeText(JSON.stringify((shareLines || []).map((l) => [l.t, l.x, l.y, l.w, l.h]))); toast('Copied. Paste it to whoever looks after the app.'); }
+    catch { toast("Couldn't copy on this phone"); }
+  },
   'comp-save': () => {
     const day = compDay || tKey();
-    const lim = { weight: [30, 350], bodyfat: [3, 70], muscle: [10, 200], visceral: [1, 60] };
+    const lim = COMP_LIMITS;
     const vals = {};
     for (const inp of $$('[data-comp]')) {
       const f = inp.dataset.comp, v = parseNum(inp.value);
       if (inp.value.trim() === '') { vals[f] = null; continue; }
-      if (v == null || v < lim[f][0] || v > lim[f][1]) { toast(`${f === 'bodyfat' ? 'Body fat' : f === 'muscle' ? 'Muscle mass' : f === 'visceral' ? 'Visceral fat' : 'Weight'} should be between ${lim[f][0]} and ${lim[f][1]}`); inp.focus(); return; }
-      vals[f] = f === 'visceral' ? Math.round(v) : Math.round(v * 10) / 10;
+      if (v == null || v < lim[f][0] || v > lim[f][1]) { toast(`${COMP_LABEL[f]} should be between ${lim[f][0]} and ${lim[f][1]}`); inp.closest('details')?.setAttribute('open', ''); inp.focus(); return; }
+      vals[f] = COMP_INT.has(f) ? Math.round(v) : Math.round(v * 10) / 10;
     }
     let n = 0;
     for (const [f, v] of Object.entries(vals)) if (hget(day, f) !== (v ?? undefined)) { hset(day, f, v); n++; }
@@ -3040,6 +3339,134 @@ function dayTimes(day) {
   if (sh === 'evening') return { wake: '09:15', sleep: '01:00' };
   return { wake: p.wake || '07:00', sleep: p.sleepAt || '22:00' };
 }
+/* ---------- Room thermometer (SwitchBot Meter, over Bluetooth) ----------
+   A SwitchBot meter broadcasts its reading every few seconds. The Android app listens for a few seconds
+   (BleBridgePlugin.java) and hands over the raw bytes; they are read here, so a fix needs no new app.
+   Layout (SwitchBot's published format): service data byte 0 = model letter, byte 2 = battery %;
+   the reading is 3 bytes, at 8..10 of the manufacturer data (Meter Pro, Outdoor Meter) or 3..5 of the service
+   data (Meter, Meter Plus): tenths of a degree, then sign bit + whole degrees, then humidity %.
+   state.hprofile.meter = { addr, name } is the meter you picked; the last reading stays on this device. */
+const BLE_BUILD = 34;         // first Android build that can listen to the meter
+const METER_MODELS = { T: 'Meter', i: 'Meter Plus', w: 'Outdoor Meter', 4: 'Meter Pro', 5: 'Meter Pro CO2', v: 'Hub 2' };
+const hexBytes = (h) => (h || '').match(/../g)?.map((x) => parseInt(x, 16)) || [];
+function meterParse(dev) {
+  const mfr = hexBytes(dev.mfr), svc = hexBytes(dev.svc);
+  const model = svc.length ? String.fromCharCode(svc[0] & 0x7f) : '';
+  const td = mfr.length >= 11 ? mfr.slice(8, 11) : svc.length >= 6 ? svc.slice(3, 6) : null;
+  if (!td) return null;
+  const t = (td[1] & 0x80 ? 1 : -1) * ((td[1] & 0x7f) + (td[0] & 0x0f) / 10), h = td[2] & 0x7f;
+  if (t < -40 || t > 70 || h < 1 || h > 100 || (model && !METER_MODELS[model])) return null;
+  return { addr: dev.addr, t: Math.round(t * 10) / 10, h, batt: svc.length >= 3 ? svc[2] & 0x7f : null, model: METER_MODELS[model] || 'SwitchBot meter', rssi: dev.rssi ?? -99 };
+}
+let room = null, roomBusy = false, roomFound = null, roomMsg = '';
+try { room = JSON.parse(localStorage.getItem('pf-room') || 'null'); } catch { /* ignore */ }
+const meterCfg = () => hp().meter || null;
+const roomFresh = () => (room && meterCfg() && room.addr === meterCfg().addr && Date.now() - room.at < 3 * 3600e3 ? room : null);
+const roomNow = () => (roomFresh() ? `${room.t}°, ${room.h}% humidity` : '');
+/** Listen for the meters nearby; `ms` how long. Returns the readings found (strongest signal first), or null on failure. */
+async function meterScan(ms) {
+  if (!isNativeApp() || appBuild < BLE_BUILD || roomBusy) return null;
+  roomBusy = true; roomMsg = '';
+  try {
+    const { Ble } = await hcLoad();
+    const r = await Ble.scan({ ms });
+    return (r.devices || []).map(meterParse).filter(Boolean).sort((a, b) => b.rssi - a.rssi);
+  } catch (e) {
+    const m = String((e && e.message) || e);
+    roomMsg = /denied/.test(m) ? 'Mizan needs the "Nearby devices" permission to hear the meter. Allow it in Android Settings → Apps → Mizan → Permissions.'
+      : /off/.test(m) ? 'Bluetooth is off. Switch it on and try again.' : "Couldn't listen for the meter. Try again.";
+    return null;
+  } finally { roomBusy = false; }
+}
+/** Refresh the reading of your meter, quietly: at most every 10 minutes, when the app is open. */
+async function roomRefresh(force) {
+  const c = meterCfg();
+  if (!c || (!force && room && room.addr === c.addr && Date.now() - room.at < 10 * 60e3)) return;
+  const list = await meterScan(6000), hit = list && list.find((d) => d.addr === c.addr);
+  if (!hit) return;
+  room = { ...hit, at: Date.now() };
+  try { localStorage.setItem('pf-room', JSON.stringify(room)); } catch { /* ignore */ }
+  if (['routine', 'today', 'home', 'profile'].includes(parseRoute().name) && !sheetOpen() && !document.activeElement?.matches('input, textarea, select')) rerender();
+}
+/** What the room reading means for you, if anything. */
+function roomAdvice(r) {
+  const out = [];
+  if (r.h < 35) out.push('The air is dry: drink water through the day and moisturise after washing.');
+  else if (r.h > 65) out.push('The air is humid: open the windows wide for ten minutes to keep mould away.');
+  if (r.t > 26) out.push('The room is warm: air it and drink more.');
+  else if (r.t < 17) out.push('The room is cold: put on a layer before you sit still.');
+  return out;
+}
+function roomSheet() {
+  const c = meterCfg(), r = roomFresh(), can = isNativeApp() && appBuild >= BLE_BUILD;
+  const found = roomFound ? (roomFound.length ? `<div class="opt-list mt-3" role="radiogroup" aria-label="Meters nearby">${roomFound.map((d) => `
+      <button class="opt" role="radio" aria-checked="${!!c && c.addr === d.addr}" data-action="room-pick" data-addr="${esc(d.addr)}">
+        <div><div class="t">${d.t}° · ${d.h}%</div><div class="s">${esc(d.model)}${d.batt != null ? ` · battery ${d.batt}%` : ''} · pick the one that matches the meter's display</div></div>
+        ${c && c.addr === d.addr ? icon('check') : ''}</button>`).join('')}</div>`
+    : '<p class="muted small mt-3 m-0">No SwitchBot meter heard. Hold the phone near the meter and try again.</p>') : '';
+  openSheet('Room thermometer', `
+    <p class="muted small m-0">Shows your room's temperature and humidity from a SwitchBot meter. The app listens to what the meter broadcasts over Bluetooth while your phone is near it. No hub, account or internet needed.</p>
+    ${!isNativeApp() ? '<p class="small mt-3 m-0">This works in the Android app, not in a browser.</p>'
+    : !can ? `<p class="small mt-3 m-0">This version of the app can't listen yet. <a href="${APK_URL}">Download the latest app</a> and install it.</p>`
+    : `${c ? `<div class="card mt-3" role="status"><div class="fw-bold">${r ? `${r.t}° · ${r.h}% humidity` : 'No recent reading'}</div>
+        <p class="small muted m-0 mt-1">${r ? `${esc(r.model)}${r.batt != null ? ` · battery ${r.batt}%` : ''} · read at ${fmtTime(new Date(r.at))}` : 'Bring the phone near the meter and tap Read now.'}</p>
+        ${r ? roomAdvice(r).map((x) => `<p class="small m-0 mt-2">${esc(x)}</p>`).join('') : ''}</div>` : ''}
+      ${roomMsg ? `<p class="small mt-3 m-0" role="alert">${esc(roomMsg)}</p>` : ''}
+      ${found}
+      <button class="btn block lg mt-4" data-action="room-scan"${roomBusy ? ' disabled' : ''}>${roomBusy ? 'Listening…' : c ? 'Read now' : 'Find my meter'}</button>
+      ${c ? '<button class="link-btn small mt-3" data-action="room-remove">Stop using this meter</button>' : ''}`}`, { onClose: () => { roomFound = null; roomMsg = ''; } });
+}
+
+/* ---------- Weather outside (Open-Meteo, free, no account) ----------
+   Uses the place you set for prayer times, rounded to about a kilometre. Fetched at most every 30 minutes and kept
+   for offline use. The walk row uses the forecast for the walk's own hour to say outside or indoors. */
+const WMO = [[0, 'clear'], [1, 'mostly clear'], [2, 'partly cloudy'], [3, 'cloudy'], [45, 'fog'], [48, 'fog'], [51, 'light drizzle'], [53, 'drizzle'], [55, 'heavy drizzle'],
+  [56, 'freezing drizzle'], [57, 'freezing drizzle'], [61, 'light rain'], [63, 'rain'], [65, 'heavy rain'], [66, 'freezing rain'], [67, 'freezing rain'], [71, 'light snow'], [73, 'snow'], [75, 'heavy snow'],
+  [77, 'snow grains'], [80, 'light showers'], [81, 'showers'], [82, 'heavy showers'], [85, 'snow showers'], [86, 'snow showers'], [95, 'thunderstorm'], [96, 'thunderstorm'], [99, 'thunderstorm']];
+const wmoText = (c) => (WMO.find(([k]) => k === c) || [0, ''])[1];
+let weather = null;
+try { weather = JSON.parse(localStorage.getItem('pf-weather') || 'null'); } catch { /* ignore */ }
+async function weatherLoad() {
+  const c = prayerCfg();
+  if (!c || c.lat == null) return;
+  const where = `${Number(c.lat).toFixed(2)},${Number(c.lon).toFixed(2)}`;
+  if (weather && weather.where === where && Date.now() - weather.at < 30 * 60e3) return;
+  try {
+    const [la, lo] = where.split(',');
+    const r = await fetch(`https://api.open-meteo.com/v1/forecast?latitude=${la}&longitude=${lo}&current=temperature_2m,weather_code&hourly=temperature_2m,precipitation_probability,weather_code&forecast_days=2&timezone=auto`);
+    if (!r.ok) return;
+    const j = await r.json();
+    weather = { at: Date.now(), where, cur: { t: j.current.temperature_2m, code: j.current.weather_code },
+      hours: j.hourly.time.map((t, i) => [t, j.hourly.temperature_2m[i], j.hourly.precipitation_probability[i], j.hourly.weather_code[i]]) };
+    try { localStorage.setItem('pf-weather', JSON.stringify(weather)); } catch { /* ignore */ }
+    if (['routine', 'today', 'home'].includes(parseRoute().name) && !sheetOpen() && !document.activeElement?.matches('input, textarea, select')) rerender();
+  } catch { /* offline */ }
+}
+/** Forecast for a day and minute of the day: { t, prob, code }, or null when not known (older than 6 h, other day). */
+function weatherAt(day, min) {
+  if (!weather || Date.now() - weather.at > 6 * 3600e3) return null;
+  const m = ((min % 1440) + 1440) % 1440, k = `${min >= 1440 ? keyAdd(day, 1) : day}T${pad(Math.floor(m / 60))}:00`;
+  const h = weather.hours.find((x) => x[0] === k);
+  return h ? { t: h[1], prob: h[2], code: h[3] } : null;
+}
+const weatherNow = () => (weather && Date.now() - weather.at < 2 * 3600e3 ? `${Math.round(weather.cur.t)}°, ${wmoText(weather.cur.code)}` : '');
+/** One sentence for the walk: what it is like outside then, and whether to walk outside or indoors. */
+function walkWeather(day, min) {
+  const w = weatherAt(day, min);
+  if (!w) return '';
+  const wet = w.code >= 51 && w.code !== 71 && w.code !== 77 || (w.prob ?? 0) >= 60, storm = w.code >= 95, icy = w.code === 56 || w.code === 57 || w.code === 66 || w.code === 67;
+  const what = `Outside at ${rtClock(min)}: ${Math.round(w.t)}°, ${wmoText(w.code)}${(w.prob ?? 0) >= 30 ? `, ${w.prob}% chance of ${[71, 73, 75, 77, 85, 86].includes(w.code) ? 'snow' : 'rain'}` : ''}.`;
+  const tip = storm || icy || w.t <= -8 || w.t >= 33 ? 'Walk indoors today: around the flat, on the spot or the stairs.'
+    : wet ? 'Walk indoors, or outside with a rain jacket.'
+      : w.t < 5 ? 'Good for outside: jacket and gloves.' : 'Good for a walk outside.';
+  return ` ${what} ${tip}`;
+}
+
+/** Today's header: the weather outside and the room reading, when known. */
+function climateLine() {
+  const parts = [weatherNow() && `Outside ${weatherNow()}`, roomNow() && `Room ${roomNow()}`].filter(Boolean);
+  return parts.length ? `<p class="small muted m-0 mt-1">${esc(parts.join(' · '))}</p>` : '';
+}
 function dayTimeline(day) {
   const d = fromKey(day), sh = rtShift(day), { wake, sleep } = dayTimes(day), W = rtMin(wake);
   let S = rtMin(sleep); if (S <= W) S += 1440;
@@ -3071,20 +3498,78 @@ function dayTimeline(day) {
       add(at('12:25'), { key: 'pack', icon: 'meal', title: 'Pack your bag', sub: 'Break meal, snack for the way home, water bottle.' });
     }
   }
-  // Meals from the plan.
+  // Meals from the plan. A meal you cook at home gets a "start cooking" step as long before it as its recipe takes,
+  // and a breakfast that needs cooking moves later, so there is time to get up and cook it first.
+  // The workout comes before breakfast (never straight after eating): soon after waking on an evening shift or a
+  // day off. A morning shift leaves at 03:40, so there it comes when you are home, before the snack.
+  const trains = sessionFor(d).length > 0, WORKOUT = 35;
+  const workoutAt = sh === 'evening' ? W + 10 : sh === 'morning' ? at('16:45') : W + 20;   // day off: teeth first
+  const fasted = trains && sh !== 'morning', workoutEnd = workoutAt + WORKOUT;
+  let late = 0;   // minutes breakfast moved; the walk after it moves too
+  let lunchT = 0; // minutes the longest lunch recipe takes (evening shift: the double portion)
   if (window.PF_MEALS) {
-    const di = planIdx(day), wk = weekStart(day), dm = dayInfo(di, wk).meals;
+    const di = planIdx(day), wk = weekStart(day), dm = dayInfo(di, wk).meals, R = window.PF_RECIPES || {};
     const def = { Breakfast: W + 60, Lunch: W + 330, Snack: W + 570, Dinner: S - 180 };
     dm.forEach((m, j) => {
       const sat = sh && SHIFTS[sh].at[m.label];
-      add(sat ? at(sat[0]) : (def[m.label] ?? W + 300), { key: `meal:${m.label}`, icon: 'meal', title: m.label, sub: `${m.text} · ${nf(m.kcal)} kcal`, meal: { di, wk, j, label: m.label } });
+      let t = sat ? at(sat[0]) : (def[m.label] ?? W + 300);
+      if (m.label === 'Lunch') lunchT = Math.max(0, ...m.items.map(([id]) => (R[id] && R[id].t) || 0));
+      // Longest recipe of the meal; not for packed meals, snacks, a 03:30 breakfast (made the evening before)
+      // or an evening shift's lunch, which already has its own cooking step.
+      const prep = m.pack || m.label === 'Snack' || (sh === 'morning' && m.label === 'Breakfast') || (sh === 'evening' && m.label === 'Lunch')
+        ? 0 : Math.max(0, ...m.items.map(([id]) => (R[id] && R[id].t) || 0));
+      if (sh === 'morning' && trains && m.label === 'Snack') t = workoutEnd + 5;   // snack after the workout, not before
+      // After a workout: shower (and hair) first, then cook, then eat.
+      const cookFrom = fasted && m.label === 'Breakfast' ? workoutEnd + (sh === 'evening' ? 25 : 20) : 0;
+      if (cookFrom && t - (prep >= 10 && prep <= 60 ? prep : 5) < cookFrom) { const was = t; t = Math.ceil((cookFrom + (prep >= 10 && prep <= 60 ? prep : 5)) / 5) * 5; late = t - was; }
+      if (prep > 60) {
+        // A slow dish (nihari takes hours) is cooked ahead: the day only needs time to warm it.
+        add(t - 15, { key: `cookm:${m.label}`, icon: 'meal', title: `Warm up ${m.label.toLowerCase()}`, sub: `${m.text} takes about ${Math.round(prep / 60)} hours, so cook it the day before and warm it now.` });
+      } else if (prep >= 10) {
+        if (m.label === 'Breakfast' && t - prep < W + 5) { const add5 = Math.ceil((W + 5 + prep - t) / 5) * 5; late += add5; t += add5; }
+        add(t - prep, { key: `cookm:${m.label}`, cookFor: prep, icon: 'meal', title: `Start cooking ${m.label.toLowerCase()}`, sub: `About ${prep} min for ${m.text}. The recipe is under Meal.` });
+      }
+      add(t, { key: `meal:${m.label}`, icon: 'meal', title: m.label, sub: `${m.text} · ${nf(m.kcal)} kcal`, meal: { di, wk, j, label: m.label } });
     });
   }
-  // Workout and walk.
-  if (sessionFor(d).length) add(sh === 'evening' ? W + 75 : sh === 'morning' ? at('17:15') : at('17:30'), { key: 'workout', icon: 'dumbbell', title: `Workout · ${routineShort(routine())}`, sub: `${sessionFor(d).length} exercises, about 35 min`, workout: true });
+  // The walk comes after breakfast on an evening shift (it follows breakfast when that moves), in the evening otherwise.
+  const walkAt = sh === 'evening' ? W + 35 + late : S - 150;   // evening shift: 20 minutes after breakfast
+  let walkLen = 30;
+  if (sh === 'evening') {
+    /* The morning before an evening shift, with real lengths, in the order you would do it. Workout day:
+       workout (35 min), shower (15), hair (10), cook and eat breakfast, walk, teeth (10), then cook lunch until 12:15.
+       Cooking lunch gets its recipe's time plus 15 minutes for the second portion (40–60 min). If that does not all
+       fit, the walk gets shorter (10 minutes at least); if it still does not, cooking starts a little later. */
+    const cook = items.find((it) => it.key === 'cook');
+    const cookLen = Math.min(60, Math.max(40, lunchT + 15));
+    let cookAt = at('12:15') - cookLen;
+    const put = (id, min) => { const it = items.find((x) => x.key === `care:${id}`); if (it) it.min = min; };
+    if (trains) {
+      put('e-am', workoutEnd); put('e-hair', workoutEnd + 15);
+      walkLen = Math.max(10, Math.min(30, Math.floor((cookAt - 10 - walkAt) / 5) * 5));
+      put('e-teeth', walkAt + walkLen);
+      cookAt = Math.max(cookAt, walkAt + walkLen + 10);
+    } else {
+      cookAt = Math.max(Math.min(cookAt, at('11:00')), walkAt + walkLen);
+    }
+    if (cook) {
+      cook.min = cookAt;
+      cook.sub = `About ${Math.round((at('12:15') - cookAt) / 5) * 5} min until lunch at 12:15. Lunch now and the same meal for the 18:30 break.`;
+    }
+  }
+  if (!trains && state.trainingDays.length) {
+    // A rest day says so at the time the workout would be, with the day of the next one.
+    let nd = null;
+    for (let i = 1; i <= 7 && !nd; i++) if (sessionFor(addDays(d, i)).length) nd = addDays(d, i);
+    add(workoutAt, { key: 'rest', icon: 'dumbbell', title: 'Rest day: no workout', info: true,
+      sub: `${nd ? `Next workout: ${WEEKDAY_LONG[nd.getDay()]}, about 35 min. ` : ''}Your walk today helps you recover.` });
+  }
+  if (trains) add(workoutAt, { key: 'workout', icon: 'dumbbell', title: `Workout · ${routineShort(routine())}`, sub: `${sessionFor(d).length} exercises, about 35 min${fasted ? ', before breakfast. Drink water first.' : ''}`, workout: true });
   const sg = hp().stepGoal || HDEF.stepGoal;
-  add(sh === 'evening' ? W + 35 : S - 150, { key: 'walk', icon: 'run', title: 'Walk', sub: `30 minutes towards ${nf(sg)} steps (after a meal is best for blood sugar).` });
-  add(sh === 'evening' ? S - 8 : S - 45, { key: 'wind', icon: 'moon', title: 'Wind down', sub: 'Screens away, dim lights, lay out tomorrow\'s clothes and food.' });
+  add(walkAt, { key: 'walk', icon: 'run', title: 'Walk', sub: (walkLen < 30
+    ? `${walkLen} minutes today: the morning is full. Make up the steps in your break (goal ${nf(sg)}).`
+    : `30 minutes towards ${nf(sg)} steps (after a meal is best for blood sugar).`) + walkWeather(day, walkAt) });
+  add(sh === 'evening' ? S - 8 : S - 45, { key: 'wind', icon: 'moon', title: 'Wind down', sub: `Screens away, dim lights, lay out tomorrow's clothes and food.${day === todayKey() && roomFresh() && room.t > 21 ? ` The room is ${room.t}°: air it now, sleep is best at 16–19°.` : ''}` });
   add(S, { key: 'sleep', icon: 'moon', title: 'Sleep', sub: `Lights out. ${fmtSleep(((W + 1440) - S) % 1440 || 0)} until you wake.` });
   // Prayer times for this date and place, pinned to their real time.
   const pr = prayerFor(d);
@@ -3104,14 +3589,32 @@ function dayTimeline(day) {
     });
   }
   items.sort((x, y) => x.min - y.min);
-  // Two things at the same time: keep meals and prayers where they are and move the other one on by 15 minutes.
+  // Nothing else starts while you are working out: what falls inside those 35 minutes moves to the end of them.
+  const wo = items.find((it) => it.workout);
+  const clearWorkout = () => {
+    if (!wo) return;
+    items.forEach((it) => { if (it !== wo && !it.meal && !it.prayer && !it.info && it.key !== 'sleep' && it.min >= wo.min && it.min < wo.min + WORKOUT) it.min = wo.min + WORKOUT; });
+    items.sort((x, y) => x.min - y.min);
+  };
+  clearWorkout();
+  // Nor while you are cooking a meal: a step that fell between "Start cooking" and the meal comes 20 minutes after the meal.
+  const clearCooking = () => {
+    items.filter((c) => c.cookFor).forEach((c) => {
+      items.forEach((it) => { if (it !== c && !it.meal && !it.prayer && !it.info && !it.workout && !it.cookFor && it.key !== 'sleep' && it.min >= c.min && it.min < c.min + c.cookFor) it.min = c.min + c.cookFor + 20; });
+    });
+    items.sort((x, y) => x.min - y.min);
+  };
+  clearCooking();
+  // Two things at the same time: keep meals, prayers and the workout where they are and move the other one on by 15 minutes.
   for (let i = 1; i < items.length; i++) {
-    if (items[i].min - items[i - 1].min < 5 && items[i].key !== 'sleep') {
-      const pinned = (it) => it.meal || it.prayer;
+    if (items[i].min - items[i - 1].min < 5 && items[i].key !== 'sleep' && items[i].key !== 'rest' && items[i - 1].key !== 'rest') {   // the rest-day note takes no time
+      const pinned = (it) => it.meal || it.prayer || it.workout;
       if (pinned(items[i]) && !pinned(items[i - 1]) && i > 1 && items[i].min - items[i - 2].min >= 5) { const t = items[i - 1]; items[i - 1] = items[i]; items[i] = t; }
       items[i].min = items[i - 1].min + 15;
     }
   }
+  clearWorkout();   // moving things apart may have pushed one into the workout
+  clearCooking();   // or into a meal's cooking
   return items.sort((x, y) => x.min - y.min);
 }
 const rtDone = (day, it) => !rtPreview && rtDoneReal(day, it);
@@ -3139,7 +3642,7 @@ VIEWS.routine = () => {
   };
   return `
     <h1 class="h1 m-0">Routine</h1>
-    <p class="muted m-0 mt-1">${sh ? `${SHIFTS[sh].name}: wake ${wake}, sleep ${sleep}` : `Day off: wake ${wake}, sleep ${sleep}`}${rtPreview ? ' · preview' : ` · ${done} of ${total} done`}</p>
+    <p class="muted m-0 mt-1">${sh ? `${SHIFTS[sh].name}: wake ${wake}, sleep ${sleep}` : `Day off: wake ${wake}, sleep ${sleep}`}${rtPreview ? ' · preview' : ` · ${done} of ${total} done`}${isToday && weatherNow() ? ` · outside ${esc(weatherNow())}` : ''}${isToday && roomNow() ? ` · room ${esc(roomNow())}` : ''}</p>
     <div class="chips mt-3" role="group" aria-label="Show the plan for">
       ${[[null, 'This day'], ['off', 'Off'], ['morning', 'Early'], ['evening', 'Late']].map(([v, l]) => `<button class="chip ${rtPreview === v ? 'on' : ''}" aria-pressed="${rtPreview === v}" data-action="rt-preview" data-v="${v || ''}">${l}</button>`).join('')}
     </div>
@@ -3181,6 +3684,7 @@ function prayerSheet(note) {
 function prayerStore(patch) {
   state.hprofile.prayer = { on: true, method: 'mwl', asr: 'hanafi', ...(prayerCfg() || {}), ...patch };
   save();
+  weatherLoad();   // the weather uses the same place
 }
 function rtTimesSheet() {
   const p = hp();
@@ -3267,6 +3771,32 @@ const mealWhen = (m) => (m.at ? `${m.at}${m.note ? ` · ${m.note}` : ''}${m.pack
 /** Plan day i (0 = Monday) of the week starting on Monday `wk`. A new plan is generated for every week.
     On a shift day the meals carry a time and a lunchbox mark, in the order you eat them. */
 /** What is eaten at dinner on a day: on an evening shift that is the lunch dish (cooked once, packed for the break). */
+/** Ingredients marked "Not bought" on a week's list that have no stand-in (semolina, oats: nothing of their kind to swap in). */
+function blockedFor(wk) {
+  const subs = subsFor(wk) || {}, out = [];
+  for (const [k, v] of Object.entries(state.grocery)) {
+    if (!k.startsWith(wk + '|') || !v || typeof v !== 'object' || v.b !== 0 || v.sub) continue;
+    const ing = k.slice(wk.length + 1);
+    if (!subs[ing]) out.push(ing);
+  }
+  return out;
+}
+/** A meal that needs an ingredient you didn't buy is replaced by another option for the same slot that you can cook:
+    none of its ingredients are blocked, and as few as possible are missing from that week's list. The same meal
+    always gets the same replacement, so a dish cooked once for two meals stays one dish. */
+function swapBlocked(items, wk, blocked) {
+  const M = window.PF_MEALS, needs = (id) => Object.keys((M.DISH[id] || [0, 0, 0, 0, {}])[4]);
+  const bad = (list) => list.some(([id]) => needs(id).some((ing) => blocked.includes(ing)));
+  if (!blocked.length || !bad(items)) return items;
+  const hit = items.find(([id]) => needs(id).some((ing) => blocked.includes(ing)))[0];
+  const slot = Object.keys(M.POOLS).find((l) => M.POOLS[l].some((o) => o.items.some(([id]) => id === hit)));
+  if (!slot) return items;
+  const { tot } = weekNeeds(wk);
+  const missing = (o) => o.items.reduce((n, [id]) => n + needs(id).filter((ing) => !tot[ing]).length, 0);
+  const opts = M.POOLS[slot].filter((o) => o.items.every(([id]) => M.DISH[id]) && !bad(o.items))
+    .map((o, i) => ({ o, i, miss: missing(o) })).sort((a, b) => a.miss - b.miss || a.i - b.i);
+  return opts.length ? opts[0].o.items : items;
+}
 function dinnerItems(dayKey) {
   const plan = window.PF_MEALS.weekPlan(weekStart(dayKey))[planIdx(dayKey)];
   const pick = (l) => plan.find(([label]) => label === l)[1];
@@ -3281,7 +3811,8 @@ function dayInfo(i, wk = weekStart(todayKey()), raw = false) {
     sh === 'evening' && label === 'Dinner' ? dinnerItems(dayK)
       : sh === 'morning' && label === 'Lunch' ? dinnerItems(keyAdd(dayK, -1))
       : sh === 'evening' && label === 'Snack' && items.some(([id]) => id !== 'tea' && id !== 'chai') ? items.filter(([id]) => id !== 'tea' && id !== 'chai') : items]);
-  let meals = base.map(([label, items]) => ({ label, items, ...mealInfo(items, subs) }));
+  const blocked = raw ? [] : blockedFor(wk);
+  let meals = base.map(([label, items0]) => { const items = swapBlocked(items0, wk, blocked); return { label, items, ...mealInfo(items, subs) }; });
   if (sh) {
     const S = SHIFTS[sh];
     meals = S.order.map((l) => meals.find((m) => m.label === l)).filter(Boolean)
@@ -3450,10 +3981,10 @@ function fmtQty(ing, v) {
 }
 const ingShort = (ing) => window.PF_MEALS.ING[ing][0].replace(/\s*\(.*\)\s*$/, '');
 /** The note under a grocery row: what you bought, or what you got instead. */
-function groceryStatus(ing, v) {
+function groceryStatus(ing, v, wk) {
   if (!v || typeof v !== 'object') return '';
   const parts = [];
-  if (v.b === 0 && !v.sub) parts.push('Not bought');
+  if (v.b === 0 && !v.sub) parts.push(wk && blockedFor(wk).includes(ing) ? 'Not bought: the plan uses another dish' : 'Not bought');
   else if (v.b > 0) parts.push(`Bought ${fmtAmt(ing, v.b)}`);
   if (v.sub) {
     const other = v.sub === 'other';
@@ -3677,7 +4208,7 @@ VIEWS.plan = () => {
         <ul class="grocery card list-card">${s.items.map((it) => {
           const k = `${start}|${it.id}`;
           const v = state.grocery[k];
-          let st = groceryStatus(it.id, v);
+          let st = groceryStatus(it.id, v, start);
           if (v && v.b === 0 && !v.sub && gsubs && gsubs[it.id]) st += ` · meals use ${ingShort(gsubs[it.id]).toLowerCase()} instead`;
           const hv = it.have ? `${it.covered ? 'Already have it: ' : ''}${fmtAmt(it.id, it.have)} left from earlier weeks` : '';
           const done = v || it.covered;
@@ -4350,15 +4881,39 @@ function quickLogBody() {
    11. Sheets (settings, info)
    --------------------------------------------------------------- */
 function routineSheet() {
-  openSheet('Choose a routine', `<div class="opt-list" role="radiogroup">
+  const f = focusOf(state.routineId), gear = focusGear || (f ? f.gear : 'db');
+  const cur = f ? focusRoutine(f.parts.join('+'), gear) : null;
+  const names = (ses) => ses.map((c) => CAT[c].name.replace(/^Dumbbell /, '')).join(', ');
+  openSheet('Choose a routine', `
+    <h3 class="h3 m-0">Which body parts do you want to focus on?</h3>
+    <p class="muted small m-0 mt-1">Pick one or several, or the whole body. Mizan builds the sessions around them and, with one or two areas, adds a little for the rest of the body so you stay balanced.</p>
+    <div class="segmented mt-3" role="radiogroup" aria-label="Equipment" style="--n:2;--i:${gear === 'bw' ? 1 : 0}">
+      <button role="radio" aria-checked="${gear !== 'bw'}" data-action="focus-gear" data-g="db">Dumbbells + bench</button>
+      <button role="radio" aria-checked="${gear === 'bw'}" data-action="focus-gear" data-g="bw">Bodyweight only</button>
+    </div>
+    <div class="opt-list mt-3" role="group" aria-label="Body parts">
+    ${FOCUS_PARTS.map(([id, label, desc]) => {
+      const on = !!cur && cur.parts.includes(id);
+      return `<button class="opt" role="checkbox" aria-checked="${on}" data-action="set-focus" data-part="${id}" data-g="${gear}">
+        <div><div class="t">${esc(label)}</div>
+        <div class="s">${esc(desc)}</div></div>
+        ${on ? icon('check') : ''}
+      </button>`;
+    }).join('')}</div>
+    ${cur ? `<div class="card mt-3" role="status"><div class="fw-bold">${esc(cur.name)}</div>
+      <p class="small muted m-0 mt-1">${cur.sessions.map((ses, i) => `<b>Session ${i + 1}:</b> ${esc(names(ses))}.`).join('<br>')}</p></div>
+      <button class="btn block lg mt-3" data-action="close-sheet">Use this routine</button>` : ''}
+    <h3 class="h3 mt-5 mb-3">Or pick a ready-made routine</h3>
+    <div class="opt-list" role="radiogroup" aria-label="Ready-made routine">
     ${ROUTINES.map((r) => {
       return `<button class="opt" role="radio" aria-checked="${routine().id === r.id}" data-action="set-routine" data-id="${r.id}">
         <div><div class="t">${esc(r.name)}</div>
         <div class="s">${esc(r.desc)} ${r.sessions.length > 1 ? `${r.sessions.length} rotating sessions.` : ''}</div></div>
         ${routine().id === r.id ? icon('check') : ''}
       </button>`;
-    }).join('')}</div>`);
+    }).join('')}</div>`, { onClose: () => { focusGear = null; } });
 }
+let focusGear = null;   // the equipment tab showing in the routine sheet, before a body part is picked
 
 function swapSheet(catId) {
   const c = CAT[catId];
@@ -4596,10 +5151,9 @@ function installSheet() {
 function signInSheet() {
   openSheet('Back up & sync', `
     <p class="muted m-0 mb-4">Sign in to keep your workouts and progress in sync across your devices. This app works fully without signing in.</p>
-    <button class="btn block lg" data-action="sync-google">Continue with Google</button>
-    <div class="field mt-6"><label for="syncEmail">Or get a sign-in link by email</label>
+    <div class="field"><label for="syncEmail">Get a sign-in link by email</label>
       <input class="input" id="syncEmail" type="email" autocomplete="email" placeholder="you@example.com" maxlength="120" /></div>
-    <button class="btn ghost block mt-3" data-action="sync-email">Email me a link</button>
+    <button class="btn block lg mt-3" data-action="sync-email">Email me a link</button>
     <p class="muted small m-0 mt-3">${isNativeApp() ? 'Tap the link in the email on this phone: it opens Mizan.' : 'Open the link in this same browser.'}</p>`);
 }
 
@@ -4634,7 +5188,7 @@ function hcLoad() {
     const done = () => {
       const reg = window.capacitorExports && window.capacitorExports.registerPlugin;
       if (!reg) { reject(new Error('Capacitor not available')); return; }
-      hcPlugins = { Health: reg('Health'), App: reg('App'), Widget: reg('PulseFitWidget'), Notif: reg('LocalNotifications') };
+      hcPlugins = { Health: reg('Health'), App: reg('App'), Widget: reg('PulseFitWidget'), Notif: reg('LocalNotifications'), Share: reg('MizanShare'), Update: reg('MizanUpdate'), Ble: reg('MizanBle') };
       resolve(hcPlugins);
     };
     if (window.capacitorExports) { done(); return; }
@@ -4972,12 +5526,17 @@ async function hcBoot() {
     App.addListener('appStateChange', ({ isActive }) => {
       if (!isActive) return;
       checkForUpdate();
+      checkAppUpdate();
       widgetPush(true);
       syncNativeReminders();
       if (Date.now() - Date.parse(state.health?.last || 0) > 5 * 60e3) hcSync();
     });
     // Android back: close an open sheet first; from a section go to Today; from Today leave the app.
     App.addListener('backButton', () => handleBack(App));
+    // "Share to Mizan": the scale app's report image arrives while the app is open, or it started the app.
+    const { Share } = await hcLoad();
+    Promise.resolve(Share.addListener('shared', shareCheck)).catch(() => {});
+    shareCheck();
     const onUrl = (url) => { if (url && url.startsWith('pulsefit://login') && window.PFSync && window.PFSync.handleAuthLink) window.PFSync.handleAuthLink(url); };
     App.addListener('appUrlOpen', ({ url }) => onUrl(url));
     const launch = await App.getLaunchUrl();
@@ -4989,6 +5548,10 @@ async function hcBoot() {
   let asked = false;
   try { asked = localStorage.getItem('pf-notif-asked') === '1'; localStorage.setItem('pf-notif-asked', '1'); } catch { /* ignore */ }
   try { const { App } = await hcLoad(); appBuild = Number((await App.getInfo()).build) || 0; } catch { /* ignore */ }
+  // Now that the installed build is known: is there a newer APK? Show the banner if one was already seen.
+  checkAppUpdate();
+  roomRefresh();
+  if (latestBuild > appBuild && appBuild && parseRoute().name === 'today' && !sheetOpen()) rerender();
   try {
     const { Notif } = await hcLoad();
     // One Android notification category per kind, so each can be muted on its own in the phone's settings.
@@ -5046,6 +5609,24 @@ const ACTIONS = {
   'close-sheet': () => closeSheet(),
   'confirm-ok': () => { const run = confirmRun; confirmRun = null; closeSheet(); if (run) run(); },
   'pick-routine': routineSheet,
+  'focus-gear': (el) => {
+    focusGear = el.dataset.g;
+    const f = focusOf(state.routineId);
+    if (f && f.gear !== focusGear) { state.routineId = focusRoutine(f.parts.join('+'), focusGear).id; carouselIdx = 0; save(); rerender(); }
+    routineSheet();
+    $(`#sheetBody [data-action="focus-gear"][data-g="${focusGear}"]`)?.focus({ preventScroll: true });
+  },
+  // Tap a body part to add or remove it; "Whole body" stands alone. The sheet stays open to show the sessions.
+  'set-focus': (el) => {
+    const part = el.dataset.part, f = focusOf(state.routineId);
+    let parts = f ? f.parts.filter((k) => k !== 'full') : [];
+    if (part === 'full') parts = ['full'];
+    else if (parts.includes(part)) parts = parts.filter((k) => k !== part);
+    else parts.push(part);
+    const r = focusRoutine(parts.join('+'), el.dataset.g);
+    state.routineId = r.id; carouselIdx = 0; save(); rerender(); routineSheet();
+    $(`#sheetBody [data-action="set-focus"][data-part="${part}"]`)?.focus({ preventScroll: true });
+  },
   'set-routine': (el) => { state.routineId = el.dataset.id; carouselIdx = 0; save(); closeSheet(); rerender(); toast(`Routine: ${ROUTINE[el.dataset.id].name}`); },
   'swap-prog': (el) => swapSheet(el.dataset.cat),
   'choose-prog': (el) => { state.current[el.dataset.cat] = Number(el.dataset.i); save(); closeSheet(); rerender(); },
@@ -5383,7 +5964,7 @@ document.addEventListener('change', async (ev) => {
   }
   if (ev.target.id === 'cpDate') {                                  // body fat & muscle: switch to another date
     const d = ev.target.value;
-    if (/^\d{4}-\d{2}-\d{2}$/.test(d) && d <= todayKey()) compSheet(d); else ev.target.value = compDay || todayKey();
+    if (/^\d{4}-\d{2}-\d{2}$/.test(d) && d <= todayKey()) compSheet(d, compScan); else ev.target.value = compDay || todayKey();
     return;
   }
   if (ev.target.id === 'moDate') {                                  // one measurement: switch to another date
@@ -5570,7 +6151,8 @@ async function checkForUpdate() {
   if (draft || sheetOpen() || parseRoute().name === 'workout' || document.activeElement?.matches('input, textarea, select')) return;
   location.reload();
 }
-document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') checkForUpdate(); });
+document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') { checkForUpdate(); weatherLoad(); roomRefresh(); } });
+weatherLoad();
 
 hcBoot();
 setInterval(checkReminder, 60000);

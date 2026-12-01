@@ -3608,13 +3608,20 @@ function dayTimeline(day) {
   // Two things at the same time: keep meals, prayers and the workout where they are and move the other one on by 15 minutes.
   for (let i = 1; i < items.length; i++) {
     if (items[i].min - items[i - 1].min < 5 && items[i].key !== 'sleep' && items[i].key !== 'rest' && items[i - 1].key !== 'rest') {   // the rest-day note takes no time
-      const pinned = (it) => it.meal || it.prayer || it.workout;
+      // "Start cooking" is tied to its meal, so it stays put like the meal; a prayer can sit next to it (the pot keeps going).
+      const pinned = (it) => it.meal || it.prayer || it.workout || it.cookFor;
+      if ((items[i].prayer && items[i - 1].cookFor) || (items[i].cookFor && items[i - 1].prayer)) continue;
       if (pinned(items[i]) && !pinned(items[i - 1]) && i > 1 && items[i].min - items[i - 2].min >= 5) { const t = items[i - 1]; items[i - 1] = items[i]; items[i] = t; }
       items[i].min = items[i - 1].min + 15;
     }
   }
   clearWorkout();   // moving things apart may have pushed one into the workout
   clearCooking();   // or into a meal's cooking
+  // Never cook after eating: a "Start cooking" step always comes before its meal.
+  items.filter((c) => c.cookFor).forEach((c) => {
+    const meal = items.find((it) => it.key === c.key.replace('cookm:', 'meal:'));
+    if (meal && c.min >= meal.min) c.min = meal.min - c.cookFor;
+  });
   return items.sort((x, y) => x.min - y.min);
 }
 const rtDone = (day, it) => !rtPreview && rtDoneReal(day, it);

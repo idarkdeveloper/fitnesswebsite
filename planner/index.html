@@ -1,0 +1,28 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+  <title>Mizan Planner</title>
+  <meta name="description" content="A daily planner where your habits grow a garden. Habits, water, calendar, goals and a journal, saved on your device." />
+  <meta name="theme-color" content="#1b1424" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Figtree:wght@400;500;600;700&family=Instrument+Serif&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="planner.css" />
+</head>
+<body>
+  <a class="skip" href="#view">Skip to content</a>
+  <div class="shell">
+    <nav class="side" aria-label="Planner">
+      <a class="brand" href="#/today"><span class="brand-mark" aria-hidden="true"></span>Mizan Planner</a>
+      <div class="side-links" id="nav"></div>
+      <a class="side-foot" href="../">Back to Mizan</a>
+    </nav>
+    <main id="view" tabindex="-1"></main>
+  </div>
+  <dialog id="dlg" aria-labelledby="dlgTitle"></dialog>
+  <div id="toast" role="status" aria-live="polite" hidden></div>
+  <script src="planner.js"></script>
+</body>
+</html>

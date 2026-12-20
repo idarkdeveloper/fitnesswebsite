@@ -285,6 +285,11 @@ Numbers use `toLocaleString('en-US')` (`1,775 kcal`), and weights always carry t
 - **Chip rows** must fit one line at 390px: Routine "This day · Off · Early · Late"; Care tabs "Skin · Teeth · Hair · Home · Products".
 - **Exercise art placeholder:** graphite with a lime figure (shown while a photo loads), never a neon gradient.
 
+## 11c. Garden theme and the Today garden
+
+- **Garden** is the fourth theme (`data-theme="garden"`), the planner's dusk-purple look: aubergine `#1b1424` background, plum `#2a1f37` cards, **apricot `#f5b88a`** for the main action, **lilac `#c8a8f4`** for secondary data, soft green `#8fcf9c` for done. Headings and big numbers use **Instrument Serif** at regular weight (the face has one weight; never synthesise bold). The feature card is a purple gradient with white text.
+- **Today garden** (`garden.js`, `.garden-hero`, every theme): the greeting sits on a sky that follows the real time of day (dawn, day, dusk, night); the top of the sky is always dark enough for white text. One plant per thing to do today (Workout on training days, Food, Water, Steps, Sleep, Care) grows with progress and blooms only when it is done. Each plant has a 13px label; the SVG's `aria-label` reads out every item's progress.
+
 ## 12. Formats and words
 
 - **Dates are day-first:** "Sunday 22 November", short "Sun 22 Nov" (no ordinals). Times are 24-hour ("15:00"). Use `fmtLong` / `fmtShort` or `toLocaleDateString('en-GB', …)`, never `en-US`.

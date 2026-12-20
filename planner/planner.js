@@ -98,7 +98,7 @@
   /** The garden: the sky follows the real time of day; flowers follow today's habits. */
   function garden(day, justId) {
     const hr = new Date().getHours();
-    const sky = hr < 5 || hr >= 20 ? ['#1d1a3d', '#3a2d63', '#5a4580'] : hr < 8 ? ['#58508f', '#c98fb0', '#f6c7a0'] : hr < 17 ? ['#7fb4e6', '#b9d9f2', '#eaf2d8'] : ['#5b4a94', '#c8799d', '#f5b88a'];
+    const sky = hr < 5 || hr >= 20 ? ['#1d1a3d', '#3a2d63', '#5a4580'] : hr < 8 ? ['#3a3672', '#b0789f', '#f6c7a0'] : hr < 17 ? ['#27568f', '#6fa5d8', '#d6e9f2'] : ['#3b3072', '#b56c95', '#f5b88a'];
     const night = hr < 5 || hr >= 20, dusk = hr >= 17 && hr < 20;
     const n = state.habits.length, W = innerWidth < 860 ? 420 : 800, s = W / 800;
     const flowers = state.habits.map((h, i) => flower(i, n === 1 ? W / 2 : 46 + i * ((W - 92) / (n - 1)), prog(day, h), TONES[i % TONES.length], h.id === justId)).join('');
@@ -106,7 +106,7 @@
     const orb = night ? `<circle cx="${W - 90}" cy="150" r="20" fill="#f4edf8"/><circle cx="${W - 97}" cy="145" r="4" fill="#d8cfe6"/><circle cx="${W - 84}" cy="156" r="3" fill="#d8cfe6"/>`
       : `<circle cx="${dusk ? W - 80 : hr < 8 ? 90 : W - 110}" cy="${dusk || hr < 8 ? 178 : 140}" r="${dusk || hr < 8 ? 40 : 24}" fill="${dusk || hr < 8 ? '#ffd7a8' : '#fff3c4'}" opacity="0.95"/>`;
     return `<svg viewBox="0 0 ${W} 300" preserveAspectRatio="xMidYMax meet" style="background:${sky[0]}" role="img" aria-label="Your garden: ${doneCount(day)} of ${n} habits in bloom">
-      <defs><linearGradient id="sky" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="${sky[0]}"/><stop offset="0.6" stop-color="${sky[1]}"/><stop offset="1" stop-color="${sky[2]}"/></linearGradient></defs>
+      <defs><linearGradient id="sky" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="${sky[0]}"/><stop offset="0.42" stop-color="${sky[0]}"/><stop offset="0.7" stop-color="${sky[1]}"/><stop offset="1" stop-color="${sky[2]}"/></linearGradient></defs>
       <rect width="${W}" height="300" fill="url(#sky)"/>${stars}${orb}
       <path d="M0 196 Q${170 * s} 150 ${360 * s} 186 T${W} 168 V300 H0z" fill="${night ? '#3b3466' : '#8f7fb8'}" opacity="0.75"/>
       <g fill="${night ? '#2b2850' : '#5d5a8c'}">${[40, 96, 132, 560, 610, 700, 742].map((x, i) => `<path d="M${Math.round(x * s)} ${196 - (i % 3) * 4} l10 -30 l10 30z"/>`).join('')}</g>

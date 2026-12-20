@@ -1013,11 +1013,26 @@ VIEWS.today = () => {
     : [rate != null && Math.abs(rate) >= 0.05 ? `${rate < 0 ? '↓' : '↑'} ${Math.abs(rate).toFixed(1)} kg a week` : '',
       p.goalWeight && cur != null && cur - p.goalWeight > 0.05 ? `${kg(cur - p.goalWeight)} kg to goal` : ''].filter(Boolean).join(' · ') || (w != null ? 'Logged today' : `Last: ${fmtShort(fromKey(wl.day))}`);
 
+  // The day as a garden: one plant per thing to do today; it blooms when that thing is done.
+  const careToday = careIds(tk);
+  const plants = [
+    sessionFor(today()).length ? { label: 'Workout', p: dayStatus(today()).done ? 1 : 0 } : null,
+    { label: 'Food', p: T ? eaten / (T.kcal * 0.9) : meals.length ? 1 : 0 },
+    { label: 'Water', p: (water || 0) / wg },
+    { label: 'Steps', p: (steps || 0) / sg },
+    { label: 'Sleep', p: (sleep || 0) / lg },
+    careToday.length ? { label: 'Care', p: careToday.filter((id) => careDone(tk, id)).length / careToday.length } : null,
+  ].filter(Boolean);
+  const gardenW = Math.min(760, innerWidth - (innerWidth >= 960 ? 304 : 32));
+
   return `
-    <div class="today-head">
-      <div><h1 class="h1 m-0">${greeting()}</h1><p class="muted m-0 mt-1">${esc(fmtLong(today()))}</p>${climateLine()}</div>
-      <button class="streak-pill" data-action="info-streak" aria-label="${streak} day streak">${icon('flame')} ${streak}</button>
-    </div>
+    <section class="garden-hero" style="background-color:${window.PF_GARDEN ? window.PF_GARDEN.sky(new Date().getHours()).c[0] : '#1d1a3d'}">
+      ${window.PF_GARDEN ? window.PF_GARDEN.scene(plants, { width: gardenW }) : ''}
+      <div class="today-head">
+        <div><h1 class="h1 m-0">${greeting()}</h1><p class="muted m-0 mt-1">${esc(fmtLong(today()))}</p>${climateLine()}</div>
+        <button class="streak-pill" data-action="info-streak" aria-label="${streak} day streak">${icon('flame')} ${streak}</button>
+      </div>
+    </section>
     ${updateBanner()}
     ${reminderBanner()}
     ${planBanner()}
@@ -1397,6 +1412,7 @@ const THEMES = [
   { id: 'midnight', name: 'Graphite', dot: '#c6f432' },
   { id: 'light', name: 'Light', dot: '#ffffff' },
   { id: 'dark', name: 'Dark', dot: '#111111' },
+  { id: 'garden', name: 'Garden', dot: '#c8a8f4' },
 ];
 
 function syncSubline() {
@@ -6028,7 +6044,7 @@ function applyTheme() {
   const t = THEMES.some((x) => x.id === state.profile.theme) ? state.profile.theme : 'midnight';
   document.documentElement.setAttribute('data-theme', t);
   const meta = $('meta[name="theme-color"]');
-  if (meta) meta.content = { midnight: '#0e1116', light: '#f4f6f8', dark: '#08090b' }[t];
+  if (meta) meta.content = { midnight: '#0e1116', light: '#f4f6f8', dark: '#08090b', garden: '#1b1424' }[t];
 }
 
 /** The meal plan reminder's text for a day of the week (0 = Sun). From Friday the plan shown is next week's. */

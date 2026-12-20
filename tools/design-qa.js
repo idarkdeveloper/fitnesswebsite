@@ -27,7 +27,7 @@ const SCREENS = ['', 'track', 'track/body', 'track/habits', 'movements', 'catego
 const SHEETS = [['Trends sheet', '[data-action="habit-history"]'], ['Add food sheet', '[data-action="track-food"]'],
   ["Foods you don't eat sheet", '[data-action="dislike-sheet"]', 'plan'], ['Body fat & muscle sheet', '[data-action="comp-log"]', 'track/body'],
   ['Wake & sleep times sheet', '[data-action="rt-times"]', 'routine'], ['14-week plan sheet', '.goal-sum'], ['Measurement ruler sheet', '.mb-tile[data-f="waist"]', 'track/body']];
-const BIG_ART = '.art, .ring-wrap, .wchart, .habit-chart, .medal, .hero, .celebrate, .lv-art, .ex-hero, .thumb, .mb-fig';
+const BIG_ART = '.garden-hero, .art, .ring-wrap, .wchart, .habit-chart, .medal, .hero, .celebrate, .lv-art, .ex-hero, .thumb, .mb-fig';
 
 async function check(p, label, scale) {
   return p.evaluate(({ scale, BIG_ART }) => {
@@ -195,7 +195,7 @@ async function setTextSize(p, scale) {
     await ctx.close();
   }
   // Contrast and keyboard focus, once per theme on one phone at the default text size.
-  for (const theme of ['midnight', 'light', 'dark']) {
+  for (const theme of ['midnight', 'light', 'dark', 'garden']) {
     const ctx = await b.newContext({ ...PHONES[0][1], hasTouch: false, reducedMotion: 'reduce' });
     const p = await ctx.newPage();
     await p.goto(BASE); await p.evaluate(() => localStorage.clear()); await p.reload(); await p.waitForTimeout(400);

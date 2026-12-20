@@ -124,6 +124,47 @@
   color-scheme: dark;
 }
 
+/* Garden: the planner's dusk-purple look. Apricot for the main action, lilac for secondary data, serif headings. */
+:root[data-theme="garden"] {
+  --bg-top: #241a30;
+  --bg-bottom: #1b1424;
+  --surface: #2a1f37;
+  --surface-2: #34273f;
+  --surface-3: rgba(255, 255, 255, 0.05);
+  --border: #5a4a6c;
+  --border-soft: #3a2c48;
+  --text: #f4edf8;
+  --muted: #b9aac6;
+  --faint: #a898b6;
+  --primary: #f5b88a;
+  --link: #d9c2f8;
+  --primary-ink: #1b1424;
+  --accent: #c8a8f4;
+  --accent-ink: #1b1424;
+  --success: #8fcf9c;
+  --warn: #f3d98b;
+  --danger: #ff9aa2;
+  --danger-ink: #2a0b06;
+  --track: #3a2c48;
+  --nav-bg: #2a1f37;
+  --feature-bg: linear-gradient(135deg, #6b4a9a 0%, #543a7c 55%, #402b60 100%);
+  --feature-ink: #ffffff;
+  --feature-line: rgba(255, 255, 255, 0.7);
+  --feature-fill: rgba(255, 255, 255, 0.12);
+  --feature-fill-hover: rgba(255, 255, 255, 0.22);
+  --feature-cta-ink: #2a1f37;
+  --feature-glow: 0 14px 30px -18px rgba(90, 60, 140, 0.8);
+  --info-bg: #33284a;
+  --info-ink: #ece2f8;
+  --shadow: 0 12px 30px -14px rgba(0, 0, 0, 0.8);
+  --grain-opacity: 0;
+  --success-ink: #1b1424;
+  --control-border: #8a7a9c;
+  --state-mix: #ffffff;
+  color-scheme: dark;
+  --font-display: "Instrument Serif", "Iowan Old Style", Georgia, serif;
+}
+
 /* Semantic colour layer (Role x Prominence x State). Every theme feeds the role
    primitives above; these names are what new components should use.
    fill = strong background, on-fill = text on it, ink = text/icon on a surface,
@@ -1560,7 +1601,7 @@ html, body { overflow-x: clip; max-width: 100%; }
 .tabbar { grid-template-columns: repeat(4, minmax(0, 1fr)); padding: var(--space-1) var(--space-1) calc(var(--space-1) + env(safe-area-inset-bottom)); border-top-left-radius: var(--r-md); border-top-right-radius: var(--r-md); }
 .tab { padding: var(--space-1_5) 0; min-height: 52px; justify-content: center; }
 .tab svg { width: 24px; height: 24px; }
-:root { --color-surface: var(--surface); --color-surface-raised: var(--surface-2); --color-bg: var(--bg-bottom); --color-control-border: var(--control-border); --color-neutral-border: var(--border); --color-brand-fill: var(--primary); --color-brand-on-fill: var(--primary-ink); --color-brand-ink: var(--primary); --color-info-fill: var(--accent); --color-info-on-fill: var(--accent-ink); --color-info-ink: var(--accent); --color-success-fill: var(--success); --color-success-on-fill: var(--success-ink); --color-success-ink: var(--success); --color-warning-fill: var(--warn); --color-warning-on-fill: var(--primary-ink); --color-warning-ink: var(--warn); --color-danger-fill: var(--danger); --color-danger-on-fill: var(--danger-ink); --color-danger-ink: var(--danger); --color-neutral-fill: var(--muted); --color-neutral-on-fill: var(--bg-bottom); --color-neutral-ink: var(--muted); --space-0_5: 2px; --space-1: 4px; --space-1_5: 6px; --space-2: 8px; --space-2_5: 10px; --space-3: 12px; --space-3_5: 14px; --space-4: 16px; --space-5: 20px; --space-6: 24px; --space-8: 32px; --space-10: 40px; --space-16: 64px; --r-sm: 14px; --r-md: 20px; --r-lg: 24px; --r-pill: 999px; --r-round: 50%; --fs-2xs: 11px; --fs-xs: 12px; --fs-sm: 13px; --fs-label: 14px; --fs-body: 16px; --fs-lg: 18px; --fs-xl: 20px; --fs-2xl: 24px; --fs-3xl: 34px; --fs-display: 54px; --fs-num-sm: 26px; --fs-num-md: 28px; --fs-num-lg: 40px; --dur-press: var(--dur-press); --dur-fast: var(--dur-fast); --dur-base: var(--dur-base); --dur-slow: var(--dur-slow); --ease: cubic-bezier(0.2, 0.8, 0.2, 1); --on-art: #ffffff; --on-art-muted: rgba(255, 255, 255, 0.45); --art-dim: rgba(10, 12, 30, 0.55); --scrim: rgba(5, 8, 25, 0.6); --pro: #ffd76a; --pro-bg: rgba(0, 0, 0, 0.35); --font-body: "Inter", system-ui, -apple-system, "Segoe UI", sans-serif; --font-display: "Space Grotesk", "Inter", system-ui, sans-serif; --tap: 44px; --safe-top: var(--safe-area-inset-top, env(safe-area-inset-top, 0px)); --nav-clear: 80px; }
+:root { --color-surface: var(--surface); --color-surface-raised: var(--surface-2); --color-bg: var(--bg-bottom); --color-control-border: var(--control-border); --color-neutral-border: var(--border); --color-brand-fill: var(--primary); --color-brand-on-fill: var(--primary-ink); --color-brand-ink: var(--primary); --color-info-fill: var(--accent); --color-info-on-fill: var(--accent-ink); --color-info-ink: var(--accent); --color-success-fill: var(--success); --color-success-on-fill: var(--success-ink); --color-success-ink: var(--success); --color-warning-fill: var(--warn); --color-warning-on-fill: var(--primary-ink); --color-warning-ink: var(--warn); --color-danger-fill: var(--danger); --color-danger-on-fill: var(--danger-ink); --color-danger-ink: var(--danger); --color-neutral-fill: var(--muted); --color-neutral-on-fill: var(--bg-bottom); --color-neutral-ink: var(--muted); --space-0_5: 2px; --space-1: 4px; --space-1_5: 6px; --space-2: 8px; --space-2_5: 10px; --space-3: 12px; --space-3_5: 14px; --space-4: 16px; --space-5: 20px; --space-6: 24px; --space-8: 32px; --space-10: 40px; --space-16: 64px; --r-sm: 14px; --r-md: 20px; --r-lg: 24px; --r-pill: 999px; --r-round: 50%; --fs-2xs: 11px; --fs-xs: 12px; --fs-sm: 13px; --fs-label: 14px; --fs-body: 16px; --fs-lg: 18px; --fs-xl: 20px; --fs-2xl: 24px; --fs-3xl: 34px; --fs-display: 54px; --fs-num-sm: 26px; --fs-num-md: 28px; --fs-num-lg: 40px; --dur-press: 80ms; --dur-fast: 150ms; --dur-base: 220ms; --dur-slow: 400ms; --ease: cubic-bezier(0.2, 0.8, 0.2, 1); --on-art: #ffffff; --on-art-muted: rgba(255, 255, 255, 0.45); --art-dim: rgba(10, 12, 30, 0.55); --scrim: rgba(5, 8, 25, 0.6); --pro: #ffd76a; --pro-bg: rgba(0, 0, 0, 0.35); --font-body: "Inter", system-ui, -apple-system, "Segoe UI", sans-serif; --font-display: "Space Grotesk", "Inter", system-ui, sans-serif; --tap: 44px; --safe-top: var(--safe-area-inset-top, env(safe-area-inset-top, 0px)); --nav-clear: 80px; }
 
 /* Chart labels: SVG text scales with the chart, so size them to land at 12 px or more on a 360 px phone. */
 .wchart text { font-size: 13.5px; }
@@ -2182,3 +2223,18 @@ body::before { content: ""; position: fixed; top: 0; left: 0; right: 0; height: 
 .art { background: radial-gradient(120% 90% at 30% 20%, color-mix(in srgb, var(--primary) 14%, var(--surface-2)) 0%, var(--surface-2) 60%, var(--surface) 100%); }
 .art svg.fig { color: var(--primary); }
 .art svg.fig .prop { stroke: color-mix(in srgb, var(--primary) 45%, transparent); }
+
+/* Garden theme type: the serif has one weight, so headings and big numbers are regular and a little larger */
+:root[data-theme="garden"] :is(.h1, .h2, .sess-title, .kpi-v, .ring-c b, .wk-day .dn, .q-tile .v, .big-num, .big-v, .hero-num b, .set-title, .stat-num) { font-weight: 400; letter-spacing: 0; font-synthesis: none; }
+:root[data-theme="garden"] .h1 { font-size: 40px; line-height: 1.05; }
+:root[data-theme="garden"] .h2 { font-size: var(--fs-num-sm); }
+:root[data-theme="garden"] body { background: radial-gradient(120% 60% at 85% -10%, #3b2550 0%, transparent 55%), linear-gradient(var(--bg-top), var(--bg-bottom)); background-attachment: fixed; }
+
+/* Today garden: the day as plants, with the greeting on the sky. Same in every theme. */
+.garden-hero { position: relative; height: 300px; border-radius: var(--r-lg); overflow: hidden; border: 1px solid var(--border-soft); }
+.garden-hero .garden-svg { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
+.garden-hero .today-head { position: relative; padding: var(--space-4); color: #ffffff; }
+.garden-hero .today-head .h1, .garden-hero .today-head .muted { color: #ffffff; }
+.garden-hero .streak-pill { background: #1b1424; border-color: rgba(255, 255, 255, 0.35); color: #ffd9a8; }
+.garden-hero .streak-pill svg { color: #ffd9a8; }
+.garden-hero + * { margin-top: var(--space-4); }

@@ -1486,6 +1486,11 @@ VIEWS.profile = () => {
       ${isNativeApp() ? row('widget', 'Home screen widget', 'Day streak and today\'s session') : ''}
     </div>
 
+    <h2 class="group-label">Planner</h2>
+    <div class="list-group">
+      <a class="list-item" href="planner/"><span>Mizan Planner<span class="li-sub">Habit garden, calendar, goals, journal, notes and more</span></span>${icon('chevR')}</a>
+    </div>
+
     <h2 class="group-label">Data</h2>
     <div class="list-group">
       ${window.PFInstall && !window.PFInstall.installed() ? row('install', 'Install Mizan app', '', icon('download')) : ''}

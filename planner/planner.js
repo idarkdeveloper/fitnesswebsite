@@ -29,6 +29,7 @@
       { id: uid(), name: 'Sleep 8 hours', target: 1, unit: '' },
     ],
     log: {}, journal: {}, goals: [], events: [],
+    books: [], money: [], budget: 0, vision: [], notes: [], reset: {}, areas: {},
   });
   let state;
   try { state = { ...starter(), ...JSON.parse(localStorage.getItem(KEY) || 'null') }; } catch { state = starter(); }
@@ -71,6 +72,13 @@
     plus: '<path d="M12 5v14M5 12h14"/>', minus: '<path d="M5 12h14"/>',
     left: '<path d="m14.5 5-7 7 7 7"/>', right: '<path d="m9.5 5 7 7-7 7"/>',
     flame: '<path d="M12 21c-3.6 0-6-2.5-6-5.8 0-2.6 1.7-4.3 3-6 .9 1.3 1.5 1.9 2.2 2.2C11 8.5 11.8 5.5 14 3c.5 3.2 4 5.6 4 10.2 0 4.3-2.4 7.8-6 7.8z"/>',
+    library: '<path d="M5 4v16M9.5 4v16M14 5.5l4.5 14"/><path d="M3.5 20h17"/>',
+    money: '<rect x="3.5" y="6.5" width="17" height="12" rx="2.5"/><circle cx="12" cy="12.5" r="2.5"/>',
+    vision: '<rect x="4" y="4.5" width="16" height="15" rx="2.5"/><path d="m4.5 16 4.5-4.5 4 4 2.5-2.5 4 4"/><circle cx="15" cy="9" r="1.3"/>',
+    notes: '<path d="M6 4h9l4 4v12H6z"/><path d="M14.5 4v4.5H19M9 13h6M9 16.5h4"/>',
+    reset: '<path d="M4.5 12a7.5 7.5 0 1 0 2.3-5.400"/><path d="M4.5 5v4.5H9"/>',
+    areas: '<circle cx="12" cy="12" r="8.5"/><path d="M12 3.5v17M3.5 12h17"/>',
+    trash: '<path d="M5 7h14M10 7V4.5h4V7M7 7l1 12.5h8L17 7"/>',
     more: '<circle cx="5" cy="12" r="1.5" fill="currentColor"/><circle cx="12" cy="12" r="1.5" fill="currentColor"/><circle cx="19" cy="12" r="1.5" fill="currentColor"/>',
   };
   const icon = (n) => `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${IC[n]}</svg>`;
@@ -151,7 +159,9 @@
   const swatches = (cur = 0) => `<div class="swatches" role="radiogroup" aria-label="Colour">${TONES.map((t, i) => `<label><input type="radio" name="tone" value="${i}" ${i === cur ? 'checked' : ''} aria-label="Colour ${i + 1}"><span style="--tone:${t}"></span></label>`).join('')}</div>`;
 
   /* ---------- views ---------- */
-  const NAV = [['today', 'Today'], ['calendar', 'Calendar'], ['goals', 'Goals'], ['journal', 'Journal']];
+  // [id, label, extra]: extras sit behind "More" on phones.
+  const NAV = [['today', 'Today'], ['calendar', 'Calendar'], ['goals', 'Goals'], ['journal', 'Journal'],
+    ['library', 'Library', 1], ['money', 'Money', 1], ['vision', 'Vision board', 1], ['notes', 'Notes', 1], ['reset', 'Sunday reset', 1], ['areas', 'Life areas', 1]];
   let route = 'today', weekOff = 0, jDay = dayKey(), justId = null;
 
   function greeting() {
@@ -198,6 +208,7 @@
           <section class="card" aria-labelledby="mH"><h2 id="mH">How do you feel?</h2>
             <div class="moods">${MOODS.map((m, i) => `<button class="mood" data-act="mood" data-m="${i}" data-day="${day}" aria-pressed="${j.mood === i}">${face(i)}${m}</button>`).join('')}</div>
             <p class="small" style="margin-top:12px"><a class="link" href="#/journal">${j.text || (j.good || []).some(Boolean) ? 'Open today\'s entry' : 'Write a few lines'}</a></p></section>
+          ${breatheCard()}
           <section class="card tree" aria-labelledby="tH"><div class="row between"><h2 id="tH">${levelName(lv)}</h2><span class="muted small">Level ${lv}</span></div>
             ${tree(lv)}
             <div class="bar" role="progressbar" aria-label="Progress to the next level" aria-valuemin="0" aria-valuemax="${hi - lo}" aria-valuenow="${x - lo}"><span style="width:${((x - lo) / (hi - lo)) * 100}%"></span></div>
@@ -268,13 +279,14 @@
       <div class="row" style="gap:12px"><div class="field" style="flex:1"><label for="gN">Target number</label><input class="input" id="gN" type="number" min="1" max="100000" inputmode="numeric" placeholder="24"></div>
         <div class="field" style="flex:1"><label for="gU">Counted in</label><input class="input" id="gU" maxlength="16" placeholder="books"></div></div>
       <div class="field"><label for="gS">Or list the steps, one per line</label><textarea class="input" id="gS" placeholder="Pick a name&#10;Write 3 issues ahead&#10;Hit send"></textarea></div>
-      <div class="field"><label for="gD">Finish by (optional)</label><input class="input" id="gD" type="date"></div>
+      <div class="row" style="gap:12px"><div class="field" style="flex:1"><label for="gD">Finish by (optional)</label><input class="input" id="gD" type="date"></div>
+        <div class="field" style="flex:1"><label for="gA">Life area (optional)</label><select class="input" id="gA"><option value="">None</option>${AREAS.map((x) => `<option>${x}</option>`).join('')}</select></div></div>
       <p class="small" id="gErr" role="alert" style="color:var(--rose);margin-top:10px" hidden></p>
       <div class="actions"><button class="btn" value="save">Add goal</button><button class="btn quiet" type="button" data-act="close">Cancel</button></div></form>`);
     $('#goalForm').addEventListener('submit', (ev) => {
       const steps = $('#gS').value.split('\n').map((s) => s.trim()).filter(Boolean), n = Number($('#gN').value);
       if (!steps.length && !(n > 0)) { ev.preventDefault(); const er = $('#gErr'); er.textContent = 'Give the goal a target number, or list its steps.'; er.hidden = false; return; }
-      state.goals.push({ id: uid(), title: $('#gT').value.trim(), why: $('#gW').value.trim(), due: $('#gD').value || '', tone: state.goals.length % TONES.length,
+      state.goals.push({ id: uid(), title: $('#gT').value.trim(), why: $('#gW').value.trim(), due: $('#gD').value || '', area: $('#gA').value, tone: state.goals.length % TONES.length,
         ...(steps.length ? { steps: steps.map((t) => ({ t, done: false })) } : { target: n, value: 0, unit: $('#gU').value.trim() }) });
       save(); render(); toast('Goal added');
     });
@@ -328,15 +340,145 @@
       <div class="actions"><button class="btn" data-act="manage-save">Save</button><button class="btn quiet" data-act="close">Close</button></div>`);
   }
 
+  /* ---------- Library ---------- */
+  function viewLibrary() {
+    const yr = new Date().getFullYear(), by = (s) => state.books.filter((b) => b.status === s);
+    const done = by('done'), thisYear = done.filter((b) => (b.done || '').startsWith(String(yr)));
+    const list = (title, items, empty) => `<section class="card" aria-label="${title}"><h2>${title}</h2>${items.length ? `<ul class="manage">${items.map((b) => `<li><span style="min-width:0"><b>${esc(b.title)}</b>${b.author ? `<span class="muted small" style="display:block">${esc(b.author)}</span>` : ''}</span>
+        <span class="row">${b.status === 'want' ? `<button class="btn quiet" data-act="book-set" data-id="${b.id}" data-s="reading">Start</button>` : b.status === 'reading' ? `<button class="btn" data-act="book-set" data-id="${b.id}" data-s="done">Finished</button>` : ''}<button class="icon-btn" data-act="book-del" data-id="${b.id}" aria-label="Remove ${esc(b.title)}">${icon('trash')}</button></span></li>`).join('')}</ul>` : `<p class="muted" style="margin-top:8px">${empty}</p>`}</section>`;
+    return `<div class="head"><div><h1>Your shelf</h1><p class="muted">${thisYear.length} ${thisYear.length === 1 ? 'book' : 'books'} finished in ${yr}.</p></div><button class="btn" data-act="book-new">Add a book</button></div>
+      <section class="shelf" aria-label="Finished books">${done.length ? done.map((b, i) => `<span class="spine" style="--tone:${TONES[i % TONES.length]};height:${132 + ((b.title.length * 7) % 44)}px" title="${esc(b.title)}">${esc(b.title)}</span>`).join('') : '<span class="muted" style="align-self:center;padding:0 8px">Finished books stand here.</span>'}</section>
+      <div class="cols" style="margin-top:16px">${list('Reading now', by('reading'), 'Nothing on the go.')}${list('Want to read', by('want'), 'Add the next one you have in mind.')}${list('Finished', done, 'No finished books yet.')}</div>`;
+  }
+  function bookDialog() {
+    openDialog('Add a book', `<form method="dialog" id="bookForm">
+      <div class="field"><label for="bT">Title</label><input class="input" id="bT" required maxlength="80"></div>
+      <div class="field"><label for="bA">Author (optional)</label><input class="input" id="bA" maxlength="60"></div>
+      <div class="field"><label for="bS">Where is it?</label><select class="input" id="bS"><option value="reading">Reading now</option><option value="want">Want to read</option><option value="done">Finished</option></select></div>
+      <div class="actions"><button class="btn" value="save">Add book</button><button class="btn quiet" type="button" data-act="close">Cancel</button></div></form>`);
+    $('#bookForm').addEventListener('submit', () => { const s = $('#bS').value; state.books.push({ id: uid(), title: $('#bT').value.trim(), author: $('#bA').value.trim(), status: s, ...(s === 'done' ? { done: dayKey() } : {}) }); save(); render(); toast('Book added'); });
+  }
+
+  /* ---------- Money ---------- */
+  let mOff = 0;
+  const eur = (n) => n.toLocaleString('en-GB', { style: 'currency', currency: 'EUR' });
+  function viewMoney() {
+    const d = new Date(); d.setDate(1); d.setMonth(d.getMonth() + mOff); const ym = `${d.getFullYear()}-${pad(d.getMonth() + 1)}`;
+    const rows = state.money.filter((m) => m.day.startsWith(ym)).sort((a, b) => b.day.localeCompare(a.day));
+    const sum = (k) => rows.filter((m) => m.kind === k).reduce((a, m) => a + m.amount, 0), inn = sum('in'), out = sum('out'), b = state.budget || 0;
+    return `<div class="head"><div><h1>${d.toLocaleDateString('en-GB', { month: 'long', year: 'numeric' })}</h1><p class="muted">Calm money: what came in, what went out.</p></div>
+        <span class="row"><button class="icon-btn" data-act="money-month" data-n="-1" aria-label="Previous month">${icon('left')}</button><button class="icon-btn" data-act="money-month" data-n="1" aria-label="Next month" ${mOff >= 0 ? 'disabled' : ''}>${icon('right')}</button><button class="btn" data-act="money-new">Add entry</button></span></div>
+      <div class="cols three"><section class="card"><p class="muted small">In</p><p class="bignum">${eur(inn)}</p></section><section class="card"><p class="muted small">Out</p><p class="bignum">${eur(out)}</p></section><section class="card"><p class="muted small">Left</p><p class="bignum" style="color:${inn - out < 0 ? 'var(--rose)' : 'var(--leaf)'}">${eur(inn - out)}</p></section></div>
+      <section class="card" style="margin-top:16px" aria-label="Spending limit"><div class="row between"><h2>Spending limit</h2><button class="btn quiet" data-act="budget">${b ? 'Change' : 'Set a limit'}</button></div>
+        ${b ? `<div class="bar" style="margin-top:14px" role="progressbar" aria-label="Spent of your limit" aria-valuemin="0" aria-valuemax="${b}" aria-valuenow="${Math.round(out)}"><span style="width:${Math.min(100, (out / b) * 100)}%;background:${out > b ? 'var(--rose)' : 'var(--apricot)'}"></span></div><p class="muted small" style="margin-top:8px">${eur(out)} of ${eur(b)} spent. ${out > b ? `${eur(out - b)} over.` : `${eur(b - out)} to go.`}</p>` : '<p class="muted" style="margin-top:8px">Set a monthly limit to see how much room is left.</p>'}</section>
+      <section class="card" style="margin-top:16px" aria-label="Entries"><h2>Entries</h2>${rows.length ? `<ul class="manage">${rows.map((m) => `<li><span style="min-width:0"><b>${esc(m.label)}</b><span class="muted small" style="display:block">${fmtShort(m.day)}</span></span><span class="row"><b style="color:${m.kind === 'in' ? 'var(--leaf)' : 'var(--cream)'}">${m.kind === 'in' ? '+' : '−'}${eur(m.amount)}</b><button class="icon-btn" data-act="money-del" data-id="${m.id}" aria-label="Delete ${esc(m.label)}">${icon('trash')}</button></span></li>`).join('')}</ul>` : '<p class="muted" style="margin-top:8px">Nothing this month. Add what you earned or spent.</p>'}</section>`;
+  }
+  function moneyDialog() {
+    openDialog('Add entry', `<form method="dialog" id="monForm">
+      <div class="field"><label for="mL">What for</label><input class="input" id="mL" required maxlength="50" placeholder="e.g. Groceries"></div>
+      <div class="row" style="gap:12px"><div class="field" style="flex:1"><label for="mA">Amount in €</label><input class="input" id="mA" type="number" min="0.01" step="0.01" inputmode="decimal" required></div>
+        <div class="field" style="flex:1"><label for="mK">Type</label><select class="input" id="mK"><option value="out">Spent</option><option value="in">Came in</option></select></div></div>
+      <div class="field"><label for="mD">Day</label><input class="input" id="mD" type="date" required value="${dayKey()}" max="${dayKey()}"></div>
+      <div class="actions"><button class="btn" value="save">Add entry</button><button class="btn quiet" type="button" data-act="close">Cancel</button></div></form>`);
+    $('#monForm').addEventListener('submit', () => { state.money.push({ id: uid(), label: $('#mL').value.trim(), amount: Math.round(Number($('#mA').value) * 100) / 100, kind: $('#mK').value, day: $('#mD').value }); save(); render(); toast('Entry added'); });
+  }
+  function budgetDialog() {
+    openDialog('Spending limit', `<form method="dialog" id="budForm"><div class="field"><label for="bdA">Monthly limit in €</label><input class="input" id="bdA" type="number" min="0" step="1" inputmode="numeric" value="${state.budget || ''}" placeholder="Leave empty for no limit"></div>
+      <div class="actions"><button class="btn" value="save">Save limit</button><button class="btn quiet" type="button" data-act="close">Cancel</button></div></form>`);
+    $('#budForm').addEventListener('submit', () => { state.budget = Math.max(0, Number($('#bdA').value) || 0); save(); render(); toast('Limit saved'); });
+  }
+
+  /* ---------- Vision board ---------- */
+  function viewVision() {
+    return `<div class="head"><div><h1>Vision board</h1><p class="muted">Pictures and words for the year you want.</p></div><button class="btn" data-act="vision-new">Add a card</button></div>
+      ${state.vision.length ? `<div class="board">${state.vision.map((v, i) => `<figure class="pin" style="--tone:${TONES[i % TONES.length]};--tilt:${(i % 3) - 1}deg">${v.img ? `<img src="${v.img}" alt="">` : '<div class="pin-blank"></div>'}<figcaption>${esc(v.text)}</figcaption><button class="icon-btn" data-act="vision-del" data-id="${v.id}" aria-label="Remove ${esc(v.text)}">${icon('trash')}</button></figure>`).join('')}</div>`
+        : '<div class="empty">An empty board. Add a photo or a few words for something you want this year.<br><button class="btn" data-act="vision-new">Add a card</button></div>'}`;
+  }
+  function visionDialog() {
+    openDialog('Add a card', `<form method="dialog" id="visForm">
+      <div class="field"><label for="vT">Words</label><input class="input" id="vT" required maxlength="60" placeholder="e.g. A week by the sea"></div>
+      <div class="field"><label for="vF">Picture (optional)</label><input class="input" id="vF" type="file" accept="image/*"></div>
+      <p class="muted small" style="margin-top:8px">The picture is made smaller and kept on this device only.</p>
+      <div class="actions"><button class="btn" value="save">Add card</button><button class="btn quiet" type="button" data-act="close">Cancel</button></div></form>`);
+    $('#visForm').addEventListener('submit', async (ev) => {
+      ev.preventDefault(); const text = $('#vT').value.trim(), f = $('#vF').files[0]; let img = null;
+      if (f) try { const bmp = await createImageBitmap(f), k = Math.min(1, 640 / Math.max(bmp.width, bmp.height)), c = document.createElement('canvas'); c.width = Math.round(bmp.width * k); c.height = Math.round(bmp.height * k); c.getContext('2d').drawImage(bmp, 0, 0, c.width, c.height); img = c.toDataURL('image/jpeg', 0.8); } catch { toast('That picture could not be read. The card was added without it.'); }
+      state.vision.push({ id: uid(), text, img }); save(); dlg.close(); render(); toast('Card added');
+    });
+  }
+
+  /* ---------- Notes ---------- */
+  let noteId = null;
+  function viewNotes() {
+    const notes = [...state.notes].sort((a, b) => b.at - a.at), cur = state.notes.find((n) => n.id === noteId) || notes[0];
+    if (cur) noteId = cur.id;
+    return `<div class="head"><div><h1>Notes</h1><p class="muted">${notes.length ? `${notes.length} ${notes.length === 1 ? 'note' : 'notes'}` : 'A place for loose thoughts.'}</p></div><button class="btn" data-act="note-new">New note</button></div>
+      ${cur ? `<div class="journal"><section class="card" aria-label="Note"><div class="field" style="margin-top:0"><label for="nT">Title</label><input class="input" id="nT" data-n="title" maxlength="80" value="${esc(cur.title)}" placeholder="Untitled"></div>
+          <div class="field"><label for="nB">Note</label><textarea class="input" id="nB" data-n="body" style="min-height:280px" placeholder="Write here. Saved as you type.">${esc(cur.body)}</textarea></div>
+          <p style="margin-top:14px"><button class="link small" data-act="note-del">Delete this note</button></p></section>
+        <section class="card" aria-label="All notes"><h2>All notes</h2><ul class="entries">${notes.map((n) => `<li><button data-act="note-open" data-id="${n.id}" ${n.id === cur.id ? 'aria-current="true"' : ''}><span style="min-width:0"><b>${esc(n.title || 'Untitled')}</b><span class="txt" style="display:block">${esc(n.body.split('\n')[0] || 'Empty')}</span></span></button></li>`).join('')}</ul></section></div>`
+        : '<div class="empty">No notes yet.<br><button class="btn" data-act="note-new">New note</button></div>'}`;
+  }
+
+  /* ---------- Sunday reset ---------- */
+  const RESET_STEPS = ["Look back at last week's calendar", 'Check each goal and update the numbers', 'Clear out your notes', "Put next week's events in the calendar", 'Pick three things that matter', 'Tidy your space for ten minutes'];
+  const weekKey = () => { const d = new Date(); d.setDate(d.getDate() - ((d.getDay() + 6) % 7)); return dayKey(d); };
+  function viewReset() {
+    const wk = weekKey(), r = state.reset[wk] || {}, checks = r.checks || {}, days = Array.from({ length: 7 }, (_, i) => addDays(dayKey(), -i));
+    const habitsDone = days.reduce((a, k) => a + doneCount(k), 0), moods = days.map((k) => (state.journal[k] || {}).mood).filter((m) => m != null);
+    const avg = moods.length ? Math.round(moods.reduce((a, b) => a + b, 0) / moods.length) : null, n = RESET_STEPS.filter((_, i) => checks[i]).length;
+    const nextStart = addDays(wk, 7), nextEvents = state.events.filter((e) => e.day >= nextStart && e.day < addDays(nextStart, 7)).length;
+    return `<div class="head"><div><h1>Sunday reset</h1><p class="muted">Week of ${fmt(wk, { day: 'numeric', month: 'long' })}. ${n} of ${RESET_STEPS.length} done.</p></div></div>
+      <div class="cols three"><section class="card"><p class="muted small">Habits finished, last 7 days</p><p class="bignum">${habitsDone}</p></section>
+        <section class="card"><p class="muted small">Average mood</p><p class="bignum">${avg != null ? MOODS[avg] : 'No entries'}</p></section>
+        <section class="card"><p class="muted small">Events next week</p><p class="bignum">${nextEvents}</p></section></div>
+      <div class="journal" style="margin-top:16px"><section class="card" aria-label="Reset steps"><h2>The reset</h2><ul class="steps" style="--tone:var(--lilac)">${RESET_STEPS.map((s, i) => `<li><button data-act="reset-step" data-i="${i}" aria-pressed="${!!checks[i]}"><span class="box">${checks[i] ? '<svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="#1b1424" stroke-width="3.5" stroke-linecap="round" stroke-linejoin="round"><path d="m5 12.5 4.5 4.5L19 7.5"/></svg>' : ''}</span><span>${s}</span></button></li>`).join('')}</ul></section>
+        <section class="card" aria-label="Next week"><h2>Three things that matter</h2><div class="good" style="margin-top:14px">${[0, 1, 2].map((i) => `<input class="input" data-r="${i}" maxlength="100" value="${esc((r.top || [])[i] || '')}" placeholder="Next week I will…" aria-label="Thing ${i + 1}">`).join('')}</div><p class="muted small" style="margin-top:10px">Saved as you type.</p></section></div>`;
+  }
+
+  /* ---------- Life areas ---------- */
+  const AREAS = ['Health & body', 'Mind', 'Work & study', 'Money', 'Home', 'People'];
+  function wheel() {
+    const cx = 150, cy = 150, R = 110, pt = (i, v) => { const a = (Math.PI * 2 * i) / AREAS.length - Math.PI / 2, r = (R * v) / 10; return `${(cx + Math.cos(a) * r).toFixed(1)},${(cy + Math.sin(a) * r).toFixed(1)}`; };
+    return `<svg viewBox="0 0 300 300" role="img" aria-label="Life areas: ${AREAS.map((a) => `${a} ${state.areas[a] ?? 5} of 10`).join(', ')}">
+      ${[2.5, 5, 7.5, 10].map((v) => `<polygon points="${AREAS.map((_, i) => pt(i, v)).join(' ')}" fill="none" stroke="#4a3a5a"/>`).join('')}
+      ${AREAS.map((_, i) => `<line x1="${cx}" y1="${cy}" x2="${pt(i, 10).split(',')[0]}" y2="${pt(i, 10).split(',')[1]}" stroke="#4a3a5a"/>`).join('')}
+      <polygon points="${AREAS.map((a, i) => pt(i, state.areas[a] ?? 5)).join(' ')}" fill="rgba(200,168,244,0.35)" stroke="#c8a8f4" stroke-width="2.5" stroke-linejoin="round"/>
+      ${AREAS.map((a, i) => `<circle cx="${pt(i, state.areas[a] ?? 5).split(',')[0]}" cy="${pt(i, state.areas[a] ?? 5).split(',')[1]}" r="4.5" fill="${TONES[i]}"/>`).join('')}</svg>`;
+  }
+  function viewAreas() {
+    return `<div class="head"><div><h1>Life areas</h1><p class="muted">Rate each area from 1 to 10. A round wheel rolls best.</p></div></div>
+      <div class="journal"><section class="card" aria-label="Your ratings">${AREAS.map((a, i) => { const gs = state.goals.filter((g) => g.area === a); return `<div class="field" ${i ? '' : 'style="margin-top:0"'}><label for="ar${i}"><span style="color:${TONES[i]}">●</span> ${a}: <span id="arv${i}">${state.areas[a] ?? 5}</span> of 10</label><input type="range" id="ar${i}" min="1" max="10" value="${state.areas[a] ?? 5}" data-a="${i}">${gs.length ? `<p class="muted small">Goals: ${gs.map((g) => esc(g.title)).join(', ')}</p>` : ''}</div>`; }).join('')}
+          <p class="muted small" style="margin-top:14px">Tie a goal to an area when you <a class="link" href="#/goals">add a goal</a>.</p></section>
+        <section class="card" aria-label="Wheel"><h2>Your wheel</h2><div id="wheel" class="wheel">${wheel()}</div></section></div>`;
+  }
+
+  /* ---------- More (phones) ---------- */
+  function viewMore() {
+    return `<div class="head"><div><h1>More</h1></div></div><div class="card" style="padding:8px 20px"><ul class="entries" style="margin:0">${NAV.filter((n) => n[2]).map(([id, label], i) => `<li><button data-go="${id}" ${i ? '' : 'style="border-top:0"'}>${icon(id)}<b>${label}</b></button></li>`).join('')}
+      <li><button data-act="back-app">${icon('left')}<b>Back to Mizan</b></button></li></ul></div>`;
+  }
+
+  /* ---------- Breathe (Today) ---------- */
+  let breathT = null;
+  function breatheCard() {
+    return `<section class="card breathe" aria-labelledby="brH"><h2 id="brH">Breathe</h2><div class="breath-orb" id="orb" aria-hidden="true"></div><p id="brText" role="status" aria-live="polite" class="muted" style="text-align:center;min-height:1.5em">In for 4, out for 6.</p>
+      <div class="row" style="justify-content:center;margin-top:12px" id="brBtns">${[1, 3, 5].map((m) => `<button class="btn quiet" data-act="breathe" data-m="${m}">${m} min</button>`).join('')}</div></section>`;
+  }
+  function stopBreath(msg) { clearInterval(breathT); breathT = null; const o = $('#orb'); if (o) { o.classList.remove('in', 'out'); $('#brText').textContent = msg || 'In for 4, out for 6.'; $('#brBtns').innerHTML = [1, 3, 5].map((m) => `<button class="btn quiet" data-act="breathe" data-m="${m}">${m} min</button>`).join(''); } }
+
   /* ---------- render and events ---------- */
   function render(focus) {
-    $('#nav').innerHTML = NAV.map(([id, label]) => `<a href="#/${id}" ${route === id ? 'aria-current="page"' : ''}>${icon(id)}<span>${label}</span></a>`).join('');
-    $('#view').innerHTML = { today: viewToday, calendar: viewCalendar, goals: viewGoals, journal: viewJournal }[route]();
-    document.title = `${NAV.find((n) => n[0] === route)[1]} · Mizan Planner`;
+    clearInterval(breathT); breathT = null;
+    const extra = route === 'more' || NAV.some((n) => n[0] === route && n[2]);
+    $('#nav').innerHTML = NAV.map(([id, label, x]) => `<a href="#/${id}" class="${x ? 'extra' : ''}" ${route === id ? 'aria-current="page"' : ''}>${icon(id)}<span>${label}</span></a>`).join('')
+      + `<a href="#/more" class="more-link" ${extra ? 'aria-current="page"' : ''}>${icon('more')}<span>More</span></a>`;
+    $('#view').innerHTML = { today: viewToday, calendar: viewCalendar, goals: viewGoals, journal: viewJournal, library: viewLibrary, money: viewMoney, vision: viewVision, notes: viewNotes, reset: viewReset, areas: viewAreas, more: viewMore }[route]();
+    document.title = `${route === 'more' ? 'More' : NAV.find((n) => n[0] === route)[1]} · Mizan Planner`;
     justId = null;
     if (focus) $('#view').focus();
   }
-  function onRoute() { const r = location.hash.replace('#/', ''); route = NAV.some((n) => n[0] === r) ? r : 'today'; render(true); scrollTo(0, 0); }
+  function onRoute() { const r = location.hash.replace('#/', ''); route = r === 'more' || NAV.some((n) => n[0] === r) ? r : 'today'; render(true); scrollTo(0, 0); }
   addEventListener('hashchange', onRoute);
 
   const journalFor = (day) => (state.journal[day] = state.journal[day] || {});
@@ -358,6 +500,28 @@
     'event-edit': (el) => eventDialog(state.events.find((e) => e.id === el.dataset.id)),
     'event-del'(el) { state.events = state.events.filter((e) => e.id !== el.dataset.id); save(); dlg.close(); render(); toast('Event deleted'); },
     'goal-new': goalDialog,
+    'book-new': bookDialog,
+    'book-set'(el) { const b = state.books.find((x) => x.id === el.dataset.id); b.status = el.dataset.s; if (b.status === 'done') { b.done = dayKey(); toast(`Finished: ${b.title}`); } save(); render(); },
+    'book-del'(el) { const b = state.books.find((x) => x.id === el.dataset.id); if (!confirm(`Remove "${b.title}"?`)) return; state.books = state.books.filter((x) => x !== b); save(); render(); },
+    'money-new': moneyDialog, budget: budgetDialog,
+    'money-month'(el) { mOff = Math.min(0, mOff + Number(el.dataset.n)); render(); },
+    'money-del'(el) { state.money = state.money.filter((m) => m.id !== el.dataset.id); save(); render(); toast('Entry deleted'); },
+    'vision-new': visionDialog,
+    'vision-del'(el) { const v = state.vision.find((x) => x.id === el.dataset.id); if (!confirm(`Remove "${v.text}"?`)) return; state.vision = state.vision.filter((x) => x !== v); save(); render(); },
+    'note-new'() { const n = { id: uid(), title: '', body: '', at: Date.now() }; state.notes.push(n); noteId = n.id; save(); render(); $('#nT')?.focus(); },
+    'note-open'(el) { noteId = el.dataset.id; render(); },
+    'note-del'() { const n = state.notes.find((x) => x.id === noteId); if (!n || ((n.title || n.body) && !confirm('Delete this note?'))) return; state.notes = state.notes.filter((x) => x !== n); noteId = null; save(); render(); toast('Note deleted'); },
+    'reset-step'(el) { const r = (state.reset[weekKey()] = state.reset[weekKey()] || {}); r.checks = r.checks || {}; r.checks[el.dataset.i] = !r.checks[el.dataset.i]; save(); render(); if (RESET_STEPS.every((_, i) => r.checks[i])) toast('Reset done. Have a good week.'); },
+    'back-app'() { location.href = '../'; },
+    breathe(el) {
+      const total = Number(el.dataset.m) * 60, t0 = Date.now(), orb = $('#orb'), txt = $('#brText'); let phase = '';
+      $('#brBtns').innerHTML = '<button class="btn quiet" data-act="breathe-stop">Stop</button>';
+      const tick = () => { const s = (Date.now() - t0) / 1000; if (s >= total) { stopBreath('Done. Notice how you feel.'); return; }
+        const p = s % 10 < 4 ? 'in' : 'out'; if (p !== phase) { phase = p; orb.classList.remove('in', 'out'); orb.classList.add(p); }
+        txt.textContent = `${p === 'in' ? 'Breathe in' : 'Breathe out'} · ${Math.ceil((total - s) / 60)} min left`; };
+      clearInterval(breathT); tick(); breathT = setInterval(tick, 250);
+    },
+    'breathe-stop': () => stopBreath(),
     'goal-add'(el) { const g = state.goals.find((x) => x.id === el.dataset.id); g.value = clamp(g.value + Number(el.dataset.n), 0, g.target); save(); render(); if (g.value === g.target) toast(`Goal reached: ${g.title}`); },
     'goal-step'(el) { const g = state.goals.find((x) => x.id === el.dataset.id), s = g.steps[Number(el.dataset.k)]; s.done = !s.done; save(); render(); if (goalPct(g) >= 1) toast(`Goal reached: ${g.title}`); },
     'goal-del'(el) { const g = state.goals.find((x) => x.id === el.dataset.id); if (!confirm(`Remove "${g.title}"?`)) return; state.goals = state.goals.filter((x) => x !== g); save(); render(); },
@@ -372,7 +536,11 @@
   });
   // Journal fields save as you type, without redrawing (so the cursor stays put).
   document.addEventListener('input', (e) => {
-    const f = e.target.dataset?.j; if (!f) return;
+    const ds = e.target.dataset || {};
+    if (ds.n) { const n = state.notes.find((x) => x.id === noteId); if (n) { n[ds.n] = e.target.value; n.at = Date.now(); save(); } return; }
+    if (ds.r) { const r = (state.reset[weekKey()] = state.reset[weekKey()] || {}); r.top = r.top || ['', '', '']; r.top[Number(ds.r)] = e.target.value; save(); return; }
+    if (ds.a) { const i = Number(ds.a); state.areas[AREAS[i]] = Number(e.target.value); $('#arv' + i).textContent = e.target.value; $('#wheel').innerHTML = wheel(); save(); return; }
+    const f = ds.j; if (!f) return;
     const j = journalFor(jDay);
     if (f === 'energy') { j.energy = Number(e.target.value); $('#jEv').textContent = j.energy; }
     else if (f === 'good') { j.good = j.good || ['', '', '']; j.good[Number(e.target.dataset.i)] = e.target.value; }

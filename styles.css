@@ -2238,3 +2238,5 @@ body::before { content: ""; position: fixed; top: 0; left: 0; right: 0; height: 
 .garden-hero .streak-pill { background: #1b1424; border-color: rgba(255, 255, 255, 0.35); color: #ffd9a8; }
 .garden-hero .streak-pill svg { color: #ffd9a8; }
 .garden-hero + * { margin-top: var(--space-4); }
+
+a.list-item { text-decoration: none; color: inherit; }

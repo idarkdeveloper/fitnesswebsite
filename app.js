@@ -2863,8 +2863,8 @@ const TRACK_ACTIONS = {
   'track-water-add': (el) => {
     const day = tKey(), before = hget(day, 'water');
     hset(day, 'water', (before || 0) + Number(el.dataset.ml));
+    pourPending = { from: before || 0, to: hget(day, 'water'), at: Date.now() };   // the water card plays it when it redraws
     save(); rerender();
-    pourWater(before || 0, hget(day, 'water'), Number(el.dataset.ml));
     toast(`Water: ${L1(hget(day, 'water'))} L`, {
       label: 'Undo',
       run: () => { hset(day, 'water', before ?? null); save(); rerender(); toast(`Glass removed · ${L1(hget(day, 'water'))} L`); },
@@ -4166,11 +4166,26 @@ function foodHistory(selected) {
     <ul class="food-hist card list-card">${rows}</ul>`;
 }
 /** Meal section: water and today's food at the top of the Meals tab, then the week plan; Grocery is the shopping list. */
+/** The water card's jug: always shows today's level; after adding a glass a small glass tips over and pours into it. */
+let pourPending = null;
+function waterScene(w, wg) {
+  const pour = pourPending && Date.now() - pourPending.at < 1500 ? pourPending : null; pourPending = null;
+  const to = Math.min(1, w / wg), from = pour ? Math.min(1, pour.from / wg) : to;
+  return `<svg class="jug ${pour && !reducedMotion() ? 'pouring' : ''}" viewBox="0 0 88 72" width="80" height="66" aria-hidden="true" focusable="false">
+    <defs><clipPath id="jugBody"><rect x="38" y="22" width="34" height="46" rx="6"/></clipPath><clipPath id="jugGlass"><path d="M-7 0H7L5.5 22Q5.5 24 3.5 24H-3.5Q-5.5 24 -5.5 22Z"/></clipPath></defs>
+    <path d="M72 32H78Q84 32 84 38V52Q84 58 78 58H72" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" opacity=".55"/>
+    <rect x="38" y="22" width="34" height="46" rx="6" fill="currentColor" opacity=".08"/>
+    <g clip-path="url(#jugBody)"><rect class="jug-water" x="38" y="22" width="34" height="46" style="--from:${from};--to:${to}"/></g>
+    <rect x="38" y="22" width="34" height="46" rx="6" fill="none" stroke="currentColor" stroke-width="2.5" opacity=".6"/>
+    <path class="jug-stream" d="M43 19V64" pathLength="1" fill="none" stroke-linecap="round" stroke-width="2.4"/>
+    <g class="jug-glass"><path d="M-7 0H7L5.5 22Q5.5 24 3.5 24H-3.5Q-5.5 24 -5.5 22Z" fill="currentColor" opacity=".12"/><g clip-path="url(#jugGlass)"><rect class="jug-glass-water" x="-7" y="3" width="14" height="22"/></g><path d="M-7 0H7L5.5 22Q5.5 24 3.5 24H-3.5Q-5.5 24 -5.5 22Z" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" opacity=".75"/></g>
+  </svg>`;
+}
 function waterCard(day) {
   const p = hp(), wg = p.waterGoal || HDEF.waterGoal, w = hget(day, 'water') || 0;
   return `<section class="card water-card mt-4" aria-labelledby="waterH">
       <div class="row gap-3">
-        <span class="water-ic" aria-hidden="true">${icon('care')}</span>
+        <span class="water-scene">${waterScene(w, wg)}</span>
         <button class="grow plain text-left" data-action="track-water" aria-label="Water: ${L1(w)} of ${L1(wg)} litres. Edit">
           <span class="tile-k d-block" id="waterH">Water</span><span class="big-v">${L1(w)} <small>of ${L1(wg)} L</small></span></button>
         <button class="pill-btn water-add" data-action="track-water-add" data-ml="250" aria-label="Add a glass of water, 250 millilitres">${icon('plus', 'class="icon-sm"')} 250 ml</button>
@@ -6102,27 +6117,6 @@ function waterReminderText(d) {
   if (dayKey(d) !== todayKey()) return `A glass now keeps you on track for ${L1(goal)} L today.`;
   const had = hget(todayKey(), 'water') || 0;
   return had ? `${L1(had)} of ${L1(goal)} L so far today. Have a glass now.` : `Nothing logged yet today. Start with a glass, your goal is ${L1(goal)} L.`;
-}
-/** A glass pours into a jug and the water rises: shown for a moment when you add water. Skipped with reduced motion. */
-function pourWater(from, to, ml) {
-  if (reducedMotion()) return;
-  document.querySelector('.pour')?.remove();
-  const goal = hp().waterGoal || HDEF.waterGoal, f0 = Math.min(1, from / goal), f1 = Math.min(1, to / goal);
-  const el = document.createElement('div');
-  el.className = 'pour'; el.setAttribute('aria-hidden', 'true');
-  el.innerHTML = `<div class="pour-box">
-    <svg viewBox="0 0 220 250" width="220" height="250">
-      <defs><clipPath id="pourJug"><rect x="70" y="80" width="100" height="140" rx="16"/></clipPath><clipPath id="pourGlass"><path d="M0 0H36L31 56Q31 61 26 61H10Q5 61 5 56Z"/></clipPath></defs>
-      <path d="M170 110H186Q200 110 200 125V160Q200 175 186 175H170" fill="none" stroke="currentColor" stroke-width="7" stroke-linecap="round" opacity=".55"/>
-      <rect x="70" y="80" width="100" height="140" rx="16" fill="currentColor" opacity=".1"/>
-      <g clip-path="url(#pourJug)"><rect class="pour-water" x="70" y="80" width="100" height="140" style="--from:${f0};--to:${f1}"/></g>
-      <rect x="70" y="80" width="100" height="140" rx="16" fill="none" stroke="currentColor" stroke-width="5" opacity=".6"/>
-      <path class="pour-stream" d="M126 78V212" pathLength="1" fill="none" stroke-linecap="round" stroke-width="5"/>
-      <g class="pour-glass"><g transform="translate(-18 -30)"><path d="M0 0H36L31 56Q31 61 26 61H10Q5 61 5 56Z" fill="currentColor" opacity=".14"/><g clip-path="url(#pourGlass)"><rect class="pour-glass-water" x="0" y="8" width="36" height="55"/></g><path d="M0 0H36L31 56Q31 61 26 61H10Q5 61 5 56Z" fill="none" stroke="currentColor" stroke-width="3.5" stroke-linejoin="round" opacity=".8"/></g></g>
-    </svg>
-    <p class="pour-cap">+${ml} ml · ${L1(to)} of ${L1(goal)} L</p></div>`;
-  document.body.appendChild(el);
-  setTimeout(() => el.remove(), 2500);
 }
 /** Add one glass to today's water (also used by the notification's "+ Glass" button). */
 function addWaterGlass() {

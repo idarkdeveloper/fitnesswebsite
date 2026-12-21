@@ -750,7 +750,7 @@ function render() {
     // A new page: start screen readers at its top (the first load leaves focus where the browser put it).
     if (lastRouteKey !== '') $('#main')?.focus({ preventScroll: true });
     lastRouteKey = key;
-  }
+  } else $('#view').classList.remove('enter');   // a tap redraws the page: only a new page rises in, so nothing flashes or replays
   if (!skShown) afterRender(r);
   slideSegments();
   wireTabs($('#view'));

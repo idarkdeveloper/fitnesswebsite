@@ -2240,3 +2240,51 @@ body::before { content: ""; position: fixed; top: 0; left: 0; right: 0; height: 
 .garden-hero + * { margin-top: var(--space-4); }
 
 a.list-item { text-decoration: none; color: inherit; }
+
+/* ---------- Planner inside the app (life.js): More, Journal, Calendar, mood ---------- */
+.more-item { display: flex; align-items: center; gap: var(--space-3); width: 100%; text-align: left; }
+.more-ic { flex-shrink: 0; width: 40px; height: 40px; border-radius: var(--r-sm); display: grid; place-items: center; background: var(--color-info-tint); color: var(--accent); }
+.more-ic svg { width: 22px; height: 22px; }
+.more-item > svg:last-child { flex-shrink: 0; color: var(--muted); }
+.more-item .face { width: 32px; height: 32px; flex-shrink: 0; }
+.mood-row { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: var(--space-1_5); margin-top: var(--space-3); }
+.mood { display: flex; flex-direction: column; align-items: center; gap: var(--space-1); min-height: 72px; padding: var(--space-2) var(--space-0_5); border-radius: var(--r-sm); border: 1.5px solid transparent; background: none; color: var(--muted); font: inherit; font-size: var(--fs-xs); cursor: pointer; overflow-wrap: anywhere; }
+.mood .face { width: 36px; height: 36px; transition: transform var(--dur-fast) var(--ease); }
+.mood[aria-pressed="true"] { background: var(--surface-2); border-color: var(--primary); color: var(--text); font-weight: 600; }
+.mood[aria-pressed="true"] .face { transform: scale(1.12); }
+.mood:active .face { transform: scale(0.92); }
+@media (hover: hover) { .mood:hover { background: var(--surface-2); } }
+.range { width: 100%; height: 44px; accent-color: var(--primary); }
+.j-text { min-height: 140px; resize: vertical; line-height: 1.6; padding-top: var(--space-3); }
+.mcal { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: var(--space-1_5); }
+.mcal .dow { font-size: var(--fs-xs); text-align: center; color: var(--muted); }
+.mcal button { aspect-ratio: 1; min-height: 36px; border-radius: var(--space-2_5); border: 1.5px solid transparent; background: var(--surface-2); color: var(--muted); font: inherit; font-size: var(--fs-sm); padding: 0; cursor: pointer; }
+.mcal button.has { color: #1b1424; font-weight: 700; }
+.mcal button.sel { border-color: var(--text); }
+.mcal button:disabled { opacity: 0.4; cursor: default; }
+.ev-time { flex-shrink: 0; min-width: 3.4em; font-family: var(--font-display); font-size: var(--fs-body); color: var(--accent); }
+
+/* ---------- Motion (all of it off under prefers-reduced-motion) ---------- */
+/* A new page: its blocks rise in one after another. */
+@keyframes riseIn { from { opacity: 0; transform: translateY(14px); } to { opacity: 1; transform: none; } }
+#view.enter > * { animation: riseIn 420ms var(--ease) both; }
+#view.enter > :nth-child(2) { animation-delay: 50ms; }
+#view.enter > :nth-child(3) { animation-delay: 100ms; }
+#view.enter > :nth-child(4) { animation-delay: 150ms; }
+#view.enter > :nth-child(5) { animation-delay: 200ms; }
+#view.enter > :nth-child(n+6) { animation-delay: 250ms; }
+/* The garden: plants grow when you arrive, sway gently, and pop when one blooms; the sun or moon rises. */
+@keyframes plantGrow { from { transform: scaleY(0); opacity: 0; } 60% { opacity: 1; } to { transform: scaleY(1); opacity: 1; } }
+@keyframes plantSway { from { transform: rotate(-1.6deg); } to { transform: rotate(1.6deg); } }
+@keyframes plantBloom { 0% { transform: scale(0.7); } 55% { transform: scale(1.22); } 100% { transform: scale(1); } }
+@keyframes orbRise { from { transform: translateY(36px); opacity: 0; } to { transform: none; opacity: 0.95; } }
+.garden-svg .plant { animation: plantSway 5s ease-in-out calc(var(--i) * -0.9s) infinite alternate; }
+.garden-svg .plant.grow { animation: plantGrow 760ms cubic-bezier(0.3, 1.4, 0.5, 1) calc(var(--i) * 90ms + 180ms) both, plantSway 5s ease-in-out calc(var(--i) * 90ms + 940ms) infinite alternate; }
+.garden-svg .plant.bloom { animation: plantBloom 800ms cubic-bezier(0.3, 1.5, 0.5, 1) both, plantSway 5s ease-in-out 800ms infinite alternate; }
+.garden-svg.rise .orb { animation: orbRise 1200ms var(--ease) both; }
+/* Pressing a row or a card gives a little. */
+.list-item, .more-item, .q-tile, .myday-row, .wk-day { transition: transform var(--dur-press) var(--ease), background-color var(--dur-fast) var(--ease), border-color var(--dur-fast) var(--ease); }
+.list-item:active, .q-tile:active, .wk-day:active { transform: scale(0.98); }
+@media (prefers-reduced-motion: reduce) {
+  #view.enter > *, .garden-svg .plant, .garden-svg .plant.grow, .garden-svg .plant.bloom, .garden-svg.rise .orb { animation: none; }
+}

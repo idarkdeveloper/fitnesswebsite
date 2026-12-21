@@ -299,3 +299,11 @@ Numbers use `toLocaleString('en-US')` (`1,775 kcal`), and weights always carry t
 ## 13. States checklist
 
 Every interactive component has: a visible focus (global `:focus-visible`, 2px), a pressed state, a hover on pointer devices (`@media (hover: hover)`), and a disabled state (`opacity .45`, `cursor: not-allowed`). Unchecked controls use `--control-border` (3:1).
+
+## 14. Planner inside the app (life.js)
+
+- The planner is being folded into the app in two steps. Step 1: Journal + mood, own habits, Calendar events, the **More** menu (replaces Profile in the bottom bar; Profile lives inside it). Step 2: Goals, Library, Money, Vision, Notes, Sunday reset, Life areas, Breathe, then `/planner/` forwards here.
+- Data lives in `state.life` (synced per key): `j:<day>`, `ev:<id>`, `hab:<id>`. A habit's done days are `hlog["<day>|rt:hab:<id>"]`.
+- No duplicates: water, sleep, steps and workout stay the app's own. Own habits become My day rows and garden plants; events are pinned rows in Routine.
+- Garden is the default theme. Existing users are moved to it once (`gardenDefault`); their later choice is kept.
+- Motion: pages rise in with a short stagger (`#view.enter`), plants grow on arrival, sway, and pop when one blooms, the sun or moon rises. All of it is off under `prefers-reduced-motion`.

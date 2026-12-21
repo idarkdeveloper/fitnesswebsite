@@ -2309,3 +2309,20 @@ a.list-item { text-decoration: none; color: inherit; }
 .breath-orb.in { transform: scale(1); }
 .breath-orb.out { transform: scale(0.6); transition-duration: 6s; }
 @media (prefers-reduced-motion: reduce) { .breath-orb, .breath-orb.out { transition: none; } .breath-orb.in { transform: scale(1); } .tick { transition: none; } }
+
+/* ---------- Water card: a jug that shows today's level; a glass tips over and pours into it when you add water ---------- */
+.water-scene { flex-shrink: 0; display: block; color: var(--accent); --water: #7cc4f5; }
+.jug { display: block; overflow: visible; }
+.jug-water { fill: var(--water); transform-box: fill-box; transform-origin: 50% 100%; transform: scaleY(var(--to)); }
+.jug-glass { transform: translate(14px, 46px); }
+.jug-glass-water { fill: var(--water); }
+.jug-stream { stroke: var(--water); stroke-dasharray: 1; stroke-dashoffset: 1; }
+.jug.pouring .jug-water { transform: scaleY(var(--from)); animation: jugRise 1.1s var(--ease) 1.1s forwards; }
+.jug.pouring .jug-stream { animation: jugStream 2.8s linear both; }
+.jug.pouring .jug-glass { animation: jugGlass 2.8s cubic-bezier(0.3, 0.9, 0.4, 1) both; }
+.jug.pouring .jug-glass-water { transform-box: fill-box; transform-origin: 50% 100%; animation: jugDrain 2.8s ease-in-out both; }
+@keyframes jugRise { to { transform: scaleY(var(--to)); } }
+@keyframes jugGlass { 0%, 6% { transform: translate(14px, 46px) rotate(0); } 24% { transform: translate(30px, 24px) rotate(0); } 40%, 70% { transform: translate(44px, 12px) rotate(100deg); } 90%, 100% { transform: translate(14px, 46px) rotate(0); } }
+@keyframes jugStream { 0%, 36% { stroke-dashoffset: 1; } 44% { stroke-dashoffset: 0; } 68% { stroke-dashoffset: 0; } 76%, 100% { stroke-dashoffset: -1; } }
+@keyframes jugDrain { 0%, 36% { transform: scaleY(1); } 68% { transform: scaleY(0.05); } 88%, 100% { transform: scaleY(1); } }
+@media (prefers-reduced-motion: reduce) { .jug.pouring * { animation: none !important; } }

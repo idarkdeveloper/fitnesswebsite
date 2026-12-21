@@ -7,7 +7,7 @@
     "errorPath": "offline.html"
   },
   "android": {
-    "backgroundColor": "#13161d"
+    "backgroundColor": "#1b1424"
   },
   "plugins": {
     "LocalNotifications": {

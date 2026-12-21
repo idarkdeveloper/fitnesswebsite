@@ -752,9 +752,33 @@ function render() {
     lastRouteKey = key;
   } else $('#view').classList.remove('enter');   // a tap redraws the page: only a new page rises in, so nothing flashes or replays
   if (!skShown) afterRender(r);
+  animateChanges(sameRoute && !skShown);
   slideSegments();
   wireTabs($('#view'));
   if (pendingSummary) { const s = pendingSummary; pendingSummary = null; showSummary(s); }
+}
+/** Motion that answers a tap. Views are rebuilt on every change, so compare the new page with the last one:
+    bars glide from their old width, a number that changed pops, a tick that was just made pops.
+    On a newly opened page the bars fill up from empty. Off with reduced motion. */
+let animSnap = null;
+function animateChanges(same) {
+  const v = $('#view');
+  const bars = [...v.querySelectorAll('.bar > span, .progress > span')];
+  const vals = [...v.querySelectorAll('.q-tile .v, .big-v, .num-lg, .myday-pct')];
+  const ticks = [...v.querySelectorAll('[aria-pressed], [role="checkbox"]')];
+  const snap = { bars: bars.map((b) => b.style.width || ''), vals: vals.map((e) => e.textContent), ticks: ticks.map((e) => e.getAttribute('aria-pressed') ?? e.getAttribute('aria-checked')) };
+  const prev = same ? animSnap : null;
+  animSnap = snap;
+  if (reducedMotion()) return;
+  const ease = 'cubic-bezier(0.2, 0.8, 0.2, 1)';
+  bars.forEach((b, i) => {
+    const to = snap.bars[i]; if (!to || !b.animate) return;
+    const from = prev ? (prev.bars.length === bars.length ? prev.bars[i] || '0%' : to) : '0%';
+    if (from !== to) b.animate([{ width: from }, { width: to }], { duration: prev ? 520 : 800, delay: prev ? 0 : 250, easing: ease, fill: 'backwards' });
+  });
+  if (!prev) return;
+  if (prev.vals.length === vals.length) vals.forEach((e, i) => { if (prev.vals[i] !== snap.vals[i]) popOnce(e); });
+  if (prev.ticks.length === ticks.length) ticks.forEach((e, i) => { if (prev.ticks[i] !== snap.ticks[i] && snap.ticks[i] === 'true') popOnce(e.querySelector('.tick, svg') || e); });
 }
 /** A quick squash-and-settle on something that just changed (a ticked set). */
 function popOnce(el) {
@@ -1015,8 +1039,8 @@ VIEWS.today = () => {
   const sg = p.stepGoal || HDEF.stepGoal, lg = p.sleepGoal || HDEF.sleepGoal, wg = p.waterGoal || HDEF.waterGoal;
   // Every tile opens its editor. Water also gets a separate, labelled one-tap "+ 250 ml" button.
   // Each has its own icon and colour (tone): lime weight, sky steps and water, amber sleep.
-  const tile = (action, ic, tone, k, v, u, sub, pct, label, chip = '') => {
-    const inner = `<span class="q-head"><span class="q-ic">${icon(ic)}</span><span class="k">${k}</span></span>
+  const tile = (action, ic, tone, k, v, u, sub, pct, label, chip = '', art = '') => {
+    const inner = `<span class="q-head">${art || `<span class="q-ic">${icon(ic)}</span>`}<span class="k">${k}</span></span>
       <span class="v">${v}${u ? ` <small>${u}</small>` : ''}</span><span class="sub">${sub}</span>
       ${chip ? '' : `<span class="bar"><span style="width:${clamp(pct, 0, 1) * 100}%"></span></span>`}`;
     return chip
@@ -1083,7 +1107,8 @@ VIEWS.today = () => {
       ${tile('track-steps', 'steps', 'accent', 'Steps', steps != null ? nf(steps) : '–', `/ ${nf(sg)}`, stepSub, steps != null ? steps / sg : 0, steps != null ? `Steps: ${nf(steps)} of ${nf(sg)}. Edit` : 'Steps: not logged. Log steps')}
       ${tile('track-sleep', 'moon', 'amber', 'Sleep', sleep != null ? fmtSleep(sleep) : '–', '', sleepSub, sleep != null ? sleep / lg : 0, sleep != null ? `Sleep: ${fmtSleep(sleep)} of ${fmtSleep(lg)}. Edit` : 'Sleep: not logged. Log sleep')}
       ${tile('track-water', 'care', 'accent', 'Water', L1(water), `L of ${L1(wg)} L`, '', (water || 0) / wg, `Water: ${L1(water)} of ${L1(wg)} litres. Edit`,
-        `<button class="q-chip" data-action="track-water-add" data-ml="250" data-today="1" aria-label="Add a glass of water, 250 millilitres">${icon('plus')} 250 ml</button>`)}
+        `<button class="q-chip" data-action="track-water-add" data-ml="250" data-today="1" aria-label="Add a glass of water, 250 millilitres">${icon('plus')} 250 ml</button>`,
+        `<span class="water-scene tile-jug">${waterScene(water || 0, wg)}</span>`)}
     </div>
     ${watchLine(tk)}`;
 };

@@ -2288,3 +2288,24 @@ a.list-item { text-decoration: none; color: inherit; }
 @media (prefers-reduced-motion: reduce) {
   #view.enter > *, .garden-svg .plant, .garden-svg .plant.grow, .garden-svg .plant.bloom, .garden-svg.rise .orb { animation: none; }
 }
+
+/* ---------- Planner sections inside the app: goals, library, money, vision, notes, reset, areas, breathe ---------- */
+.num-lg { font-family: var(--font-display); font-size: var(--fs-2xl); font-weight: 400; line-height: 1.2; font-variant-numeric: tabular-nums; }
+.tick { flex-shrink: 0; width: 26px; height: 26px; border-radius: var(--r-pill); border: 2px solid var(--control-border); display: grid; place-items: center; color: #1b1424; transition: background-color var(--dur-fast) var(--ease), border-color var(--dur-fast) var(--ease); }
+.tick svg { width: 16px; height: 16px; }
+.tick.on { background: var(--success); border-color: var(--success); }
+.is-done { color: var(--muted); text-decoration: line-through; }
+.money-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: var(--space-3); }
+.board { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--space-3); }
+.pin { position: relative; margin: 0; border-radius: var(--r-sm); overflow: hidden; background: var(--surface); border: 1px solid var(--border); border-top: 4px solid var(--tone); }
+.pin img { display: block; width: 100%; aspect-ratio: 4 / 5; object-fit: cover; }
+.pin-blank { aspect-ratio: 4 / 3; background: var(--surface-2); }
+.pin figcaption { padding: var(--space-3); font-family: var(--font-display); font-size: var(--fs-lg); line-height: 1.25; overflow-wrap: anywhere; }
+.pin-x { position: absolute; top: var(--space-1_5); right: var(--space-1_5); background: var(--art-dim); color: var(--on-art); }
+.wheel { max-width: 320px; margin: var(--space-3) auto 0; }
+.wheel-svg { display: block; width: 100%; height: auto; }
+.breathe-card { text-align: center; }
+.breath-orb { width: 150px; height: 150px; margin: var(--space-4) auto 0; border-radius: 50%; background: radial-gradient(circle at 35% 30%, var(--accent), var(--primary)); opacity: 0.85; transform: scale(0.6); transition: transform 4s ease-in-out; }
+.breath-orb.in { transform: scale(1); }
+.breath-orb.out { transform: scale(0.6); transition-duration: 6s; }
+@media (prefers-reduced-motion: reduce) { .breath-orb, .breath-orb.out { transition: none; } .breath-orb.in { transform: scale(1); } .tick { transition: none; } }

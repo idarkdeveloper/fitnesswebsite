@@ -1,6 +1,14 @@
 <!doctype html>
 <html lang="en">
 <head>
+  <script>
+    // The planner now lives inside the Mizan app. Send old links there (the app brings your planner data over on first open).
+    (function () {
+      var r = location.hash.replace(/^#\/?/, '');
+      var ok = { calendar: 1, goals: 1, journal: 1, library: 1, money: 1, vision: 1, notes: 1, reset: 1, areas: 1, more: 1 };
+      location.replace('../#/' + (ok[r] ? r : 'today'));
+    })();
+  </script>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
   <title>Mizan Planner</title>

@@ -42,22 +42,23 @@ window.PF_LIFE = (() => {
     const btn = (action, ic, title, sub) => `<button class="list-item more-item" data-action="${action}"><span class="more-ic">${icon(ic)}</span><span class="grow">${title}<span class="li-sub">${sub}</span></span>${icon('chevR')}</button>`;
     return `
       <h1 class="h1 m-0">More</h1>
-      <p class="muted m-0 mt-1">Your journal, calendar, habits and settings</p>
+      <p class="muted m-0 mt-1">Journal, goals, books, money, notes and settings</p>
       <h2 class="group-label">Your day</h2>
       <div class="list-group">
         ${link('#/journal', 'edit', 'Journal', j.mood != null ? `Today: ${MOODS[j.mood]}` : 'How are you, really?')}
         ${link('#/calendar', 'calendar', 'Calendar', up ? `${up} coming up` : 'Appointments and plans, shown in your Routine')}
         ${btn('life-habits', 'check', 'My habits', hs ? `${hs} of your own in My day` : 'Add your own, like reading or calling family')}
       </div>
-      <h2 class="group-label">Planner</h2>
+      <h2 class="group-label">Plan and reflect</h2>
       <div class="list-group">
-        ${link('planner/#/goals', 'trophy', 'Goals', 'What you are working towards')}
-        ${link('planner/#/library', 'meal', 'Library', 'Books you are reading, want to read and finished')}
-        ${link('planner/#/money', 'chart', 'Money', 'Spending against your budget')}
-        ${link('planner/#/vision', 'star', 'Vision board', 'The life you are building')}
-        ${link('planner/#/notes', 'edit', 'Notes', 'Quick notes and lists')}
-        ${link('planner/#/reset', 'refresh', 'Sunday reset', 'A short weekly check-in')}
-        ${link('planner/#/areas', 'heart', 'Life areas', 'How balanced your life feels')}
+        ${link('#/goals', 'trophy', 'Goals', 'What you are working towards')}
+        ${link('#/library', 'sprout', 'Library', 'Books you are reading, want to read and finished')}
+        ${link('#/money', 'chart', 'Money', 'Spending against your budget')}
+        ${link('#/vision', 'star', 'Vision board', 'The life you are building')}
+        ${link('#/notes', 'edit', 'Notes', 'Quick notes and lists')}
+        ${link('#/reset', 'refresh', 'Sunday reset', 'A short weekly check-in')}
+        ${link('#/areas', 'heart', 'Life areas', 'How balanced your life feels')}
+        ${link('#/breathe', 'cloud', 'Breathe', 'In for 4, out for 6')}
       </div>
       <h2 class="group-label">You</h2>
       <div class="list-group">
@@ -152,6 +153,272 @@ window.PF_LIFE = (() => {
     save();
   }
 
+  /* =====================================================================
+     The rest of the planner, now inside the app (step 2):
+     Goals, Library, Money, Vision board, Notes, Sunday reset, Life areas, Breathe.
+     Same synced map, state.life:  "g:<id>" goal · "b:<id>" book · "m:<id>" money entry · "v:<id>" vision card
+                                   "n:<id>" note · "r:<monday>" Sunday reset · "areas" ratings · "cfg" { budget }
+     ===================================================================== */
+  const TONES = ['#f5b88a', '#c8a8f4', '#8fcf9c', '#9ec5f5', '#f29bb4', '#f2d98a'];
+  const AREAS = ['Health & body', 'Mind', 'Work & study', 'Money', 'Home', 'People'];
+  const clamp = (v, a, b) => Math.min(b, Math.max(a, v));
+  const eur = (n) => n.toLocaleString('en-GB', { style: 'currency', currency: 'EUR' });
+  const back = (t) => `<div class="topbar"><a class="icon-btn bare round" href="#/more" aria-label="Back to More">${icon('chevL')}</a><div class="title">${t}</div></div>`;
+  const bar = (p, label, tone, over) => `<div class="progress thin ${over ? 'over' : ''}" role="progressbar" aria-label="${esc(label)}" aria-valuemin="0" aria-valuemax="100" aria-valuenow="${Math.round(p * 100)}"><span style="width:${Math.round(p * 100)}%;${tone ? `background:${tone}` : ''}"></span></div>`;
+  const put = (key, val) => { L()[key] = val; save(); };
+  const tickBox = (on) => `<span class="tick ${on ? 'on' : ''}" aria-hidden="true">${on ? icon('check') : ''}</span>`;
+
+  /* ---------- Goals (#/goals) ---------- */
+  const goals = () => list('g:').sort((a, b) => (a.at || 0) - (b.at || 0));
+  const goalPct = (g) => g.steps ? (g.steps.length ? g.steps.filter((s) => s.done).length / g.steps.length : 0) : clamp(g.value / g.target, 0, 1);
+  const goalLine = (g) => g.steps ? `${g.steps.filter((s) => s.done).length} of ${g.steps.length} steps` : `${g.value} of ${g.target}${g.unit ? ` ${esc(g.unit)}` : ''}`;
+  function viewGoals() {
+    const gs = goals(), done = gs.filter((g) => goalPct(g) >= 1).length;
+    return `${back('Goals')}
+      <h1 class="h1 m-0">Where you're headed</h1>
+      <p class="muted m-0 mt-1">${gs.length ? `${gs.length - done} active, ${done} reached` : 'A goal with a number or a few steps is easier to keep.'}</p>
+      <button class="btn block lg mt-4" data-action="life-goal">${icon('plus')} Add a goal</button>
+      ${gs.length ? gs.map((g, i) => {
+        const p = goalPct(g), tone = TONES[(g.tone ?? i) % TONES.length];
+        return `<section class="card mt-4" aria-label="${esc(g.title)}">
+          <div class="row-between"><h2 class="h3 m-0">${esc(g.title)}</h2><span class="num-lg" style="color:${tone}">${Math.round(p * 100)}%</span></div>
+          ${g.why ? `<p class="muted small m-0 mt-1">${esc(g.why)}</p>` : ''}
+          ${g.due ? `<p class="muted small m-0 mt-1">By ${esc(fromKey(g.due).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' }))}${g.area ? ` · ${esc(g.area)}` : ''}</p>` : g.area ? `<p class="muted small m-0 mt-1">${esc(g.area)}</p>` : ''}
+          <div class="mt-3">${bar(p, `${g.title}: ${goalLine(g).replace(/&amp;/g, '&')}`, tone)}</div>
+          ${g.steps ? `<div class="list-group mt-3">${g.steps.map((s, k) => `<button class="list-item more-item" data-action="life-goal-step" data-id="${g.id}" data-k="${k}" aria-pressed="${!!s.done}">${tickBox(s.done)}<span class="grow ${s.done ? 'is-done' : ''}">${esc(s.t)}</span></button>`).join('')}</div>`
+            : `<div class="row-between mt-3"><span>${goalLine(g)}</span><span class="row gap-2"><button class="icon-btn round" data-action="life-goal-add" data-id="${g.id}" data-n="-1" aria-label="One less" ${g.value ? '' : 'disabled'}>${icon('minus')}</button><button class="icon-btn round" data-action="life-goal-add" data-id="${g.id}" data-n="1" aria-label="One more">${icon('plus')}</button></span></div>`}
+          <button class="btn ghost mt-3" data-action="life-goal-del" data-id="${g.id}">${icon('trash')} Remove goal</button></section>`;
+      }).join('') : '<p class="card soft muted mt-4 m-0">Nothing here yet. Start with one thing you would be glad to have done by spring.</p>'}`;
+  }
+  function goalSheet() {
+    openSheet('Add a goal', `
+      <div class="field" style="margin-top:0"><label for="gT">Goal</label><input class="input" id="gT" maxlength="70" placeholder="e.g. Read 24 books"></div>
+      <div class="field"><label for="gW">Why it matters (optional)</label><input class="input" id="gW" maxlength="90" placeholder="e.g. Less scrolling, more stories"></div>
+      <div class="row gap-3"><div class="field grow"><label for="gN">Target number</label><input class="input" id="gN" type="number" min="1" max="100000" inputmode="numeric" placeholder="24"></div><div class="field grow"><label for="gU">Counted in</label><input class="input" id="gU" maxlength="16" placeholder="books"></div></div>
+      <div class="field"><label for="gS">Or list the steps, one per line</label><textarea class="input" id="gS" rows="3" placeholder="Pick a name&#10;Write 3 issues ahead&#10;Hit send"></textarea></div>
+      <div class="row gap-3"><div class="field grow"><label for="gD">Finish by (optional)</label><input class="input" id="gD" type="date"></div><div class="field grow"><label for="gA">Life area (optional)</label><select class="input" id="gA"><option value="">None</option>${AREAS.map((x) => `<option>${esc(x)}</option>`).join('')}</select></div></div>
+      <p class="small c-warn m-0 mt-2" id="gErr" role="alert" hidden></p>
+      <button class="btn block lg mt-4" data-action="life-goal-save">Add goal</button>`);
+  }
+
+  /* ---------- Library (#/library) ---------- */
+  const books = () => list('b:').sort((a, b) => (a.at || 0) - (b.at || 0));
+  function viewLibrary() {
+    const yr = new Date().getFullYear(), by = (s) => books().filter((b) => b.status === s), done = by('done');
+    const thisYear = done.filter((b) => (b.done || '').startsWith(String(yr)));
+    const group = (title, items, empty) => `<h2 class="group-label">${title}</h2>${items.length ? `<div class="list-group">${items.map((b) => `<div class="list-item"><span class="grow">${esc(b.title)}${b.author ? `<span class="li-sub">${esc(b.author)}</span>` : ''}</span>
+        ${b.status === 'want' ? `<button class="btn ghost" data-action="life-book-set" data-id="${b.id}" data-s="reading">Start</button>` : b.status === 'reading' ? `<button class="btn" data-action="life-book-set" data-id="${b.id}" data-s="done">Finished</button>` : ''}<button class="icon-btn round bare" data-action="life-book-del" data-id="${b.id}" aria-label="Remove ${esc(b.title)}">${icon('trash')}</button></div>`).join('')}</div>` : `<p class="card soft muted m-0">${empty}</p>`}`;
+    return `${back('Library')}
+      <h1 class="h1 m-0">Your shelf</h1>
+      <p class="muted m-0 mt-1">${plural(thisYear.length, 'book')} finished in ${yr}.</p>
+      <button class="btn block lg mt-4" data-action="life-book">${icon('plus')} Add a book</button>
+      ${group('Reading now', by('reading'), 'Nothing on the go.')}${group('Want to read', by('want'), 'Add the next one you have in mind.')}${group('Finished', done, 'No finished books yet.')}`;
+  }
+  function bookSheet() {
+    openSheet('Add a book', `
+      <div class="field" style="margin-top:0"><label for="bT">Title</label><input class="input" id="bT" maxlength="80"></div>
+      <div class="field"><label for="bA">Author (optional)</label><input class="input" id="bA" maxlength="60"></div>
+      <div class="field"><label for="bS">Where is it?</label><select class="input" id="bS"><option value="reading">Reading now</option><option value="want">Want to read</option><option value="done">Finished</option></select></div>
+      <p class="small c-warn m-0 mt-2" id="bErr" role="alert" hidden></p>
+      <button class="btn block lg mt-4" data-action="life-book-save">Add book</button>`);
+  }
+
+  /* ---------- Money (#/money) ---------- */
+  let mOff = 0;
+  function viewMoney() {
+    const d = new Date(); d.setDate(1); d.setMonth(d.getMonth() + mOff);
+    const ym = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`;
+    const rows = list('m:').filter((m) => m.day.startsWith(ym)).sort((a, b) => b.day.localeCompare(a.day));
+    const sum = (k) => rows.filter((m) => m.kind === k).reduce((a, m) => a + m.amount, 0), inn = sum('in'), out = sum('out'), b = (L().cfg || {}).budget || 0;
+    return `${back('Money')}
+      <h1 class="h1 m-0">${esc(d.toLocaleDateString('en-GB', { month: 'long', year: 'numeric' }))}</h1>
+      <p class="muted m-0 mt-1">Calm money: what came in, what went out.</p>
+      <div class="row-between mt-4"><span class="row gap-2"><button class="icon-btn round" data-action="life-money-month" data-n="-1" aria-label="Previous month">${icon('chevL')}</button><button class="icon-btn round" data-action="life-money-month" data-n="1" aria-label="Next month" ${mOff >= 0 ? 'disabled' : ''}>${icon('chevR')}</button></span><button class="btn" data-action="life-money">${icon('plus')} Add entry</button></div>
+      <div class="money-grid mt-3"><section class="card"><p class="small muted m-0">In</p><p class="num-lg m-0">${eur(inn)}</p></section><section class="card"><p class="small muted m-0">Out</p><p class="num-lg m-0">${eur(out)}</p></section><section class="card"><p class="small muted m-0">Left</p><p class="num-lg m-0 ${inn - out < 0 ? 'c-warn' : 'c-success'}">${eur(inn - out)}</p></section></div>
+      <section class="card mt-4" aria-label="Spending limit"><div class="row-between"><h2 class="h3 m-0">Spending limit</h2><button class="btn ghost" data-action="life-budget">${b ? 'Change' : 'Set a limit'}</button></div>
+        ${b ? `<div class="mt-3">${bar(Math.min(1, out / b), 'Spent of your limit', '', out > b)}</div><p class="small muted m-0 mt-2">${eur(out)} of ${eur(b)} spent. ${out > b ? `${eur(out - b)} over.` : `${eur(b - out)} to go.`}</p>` : '<p class="muted m-0 mt-2">Set a monthly limit to see how much room is left.</p>'}</section>
+      <h2 class="group-label">Entries</h2>
+      ${rows.length ? `<div class="list-group">${rows.map((m) => `<div class="list-item"><span class="grow">${esc(m.label)}<span class="li-sub">${esc(fmtShort(fromKey(m.day)))}</span></span><b class="${m.kind === 'in' ? 'c-success' : ''}">${m.kind === 'in' ? '+' : '−'}${eur(m.amount)}</b><button class="icon-btn round bare" data-action="life-money-del" data-id="${m.id}" aria-label="Delete ${esc(m.label)}">${icon('trash')}</button></div>`).join('')}</div>` : '<p class="card soft muted m-0">Nothing this month. Add what you earned or spent.</p>'}`;
+  }
+  function moneySheet() {
+    openSheet('Add entry', `
+      <div class="field" style="margin-top:0"><label for="mL">What for</label><input class="input" id="mL" maxlength="50" placeholder="e.g. Groceries"></div>
+      <div class="row gap-3"><div class="field grow"><label for="mA">Amount in €</label><input class="input" id="mA" type="number" min="0.01" step="0.01" inputmode="decimal"></div><div class="field grow"><label for="mK">Type</label><select class="input" id="mK"><option value="out">Spent</option><option value="in">Came in</option></select></div></div>
+      <div class="field"><label for="mD">Day</label><input class="input" id="mD" type="date" value="${todayKey()}" max="${todayKey()}"></div>
+      <p class="small c-warn m-0 mt-2" id="mErr" role="alert" hidden></p>
+      <button class="btn block lg mt-4" data-action="life-money-save">Add entry</button>`);
+  }
+  function budgetSheet() {
+    openSheet('Spending limit', `<div class="field" style="margin-top:0"><label for="bdA">Monthly limit in €</label><input class="input" id="bdA" type="number" min="0" step="1" inputmode="numeric" value="${(L().cfg || {}).budget || ''}" placeholder="Leave empty for no limit"></div>
+      <button class="btn block lg mt-4" data-action="life-budget-save">Save limit</button>`);
+  }
+
+  /* ---------- Vision board (#/vision) ---------- */
+  function viewVision() {
+    const vs = list('v:').sort((a, b) => (a.at || 0) - (b.at || 0));
+    return `${back('Vision board')}
+      <h1 class="h1 m-0">Vision board</h1>
+      <p class="muted m-0 mt-1">Pictures and words for the year you want.</p>
+      <button class="btn block lg mt-4" data-action="life-vision">${icon('plus')} Add a card</button>
+      ${vs.length ? `<div class="board mt-4">${vs.map((v, i) => `<figure class="pin" style="--tone:${TONES[i % TONES.length]}">${v.img ? `<img src="${v.img}" alt="">` : '<div class="pin-blank"></div>'}<figcaption>${esc(v.text)}</figcaption><button class="icon-btn round pin-x" data-action="life-vision-del" data-id="${v.id}" aria-label="Remove ${esc(v.text)}">${icon('trash')}</button></figure>`).join('')}</div>`
+        : '<p class="card soft muted mt-4 m-0">An empty board. Add a photo or a few words for something you want this year.</p>'}`;
+  }
+  function visionSheet() {
+    openSheet('Add a card', `
+      <div class="field" style="margin-top:0"><label for="vT">Words</label><input class="input" id="vT" maxlength="60" placeholder="e.g. A week by the sea"></div>
+      <div class="field"><label for="vF">Picture (optional)</label><input class="input" id="vF" type="file" accept="image/*"></div>
+      <p class="small muted m-0 mt-2">The picture is made smaller before it is saved.</p>
+      <p class="small c-warn m-0 mt-2" id="vErr" role="alert" hidden></p>
+      <button class="btn block lg mt-4" data-action="life-vision-save">Add card</button>`);
+  }
+
+  /* ---------- Notes (#/notes) ---------- */
+  let noteId = null;
+  const notes = () => list('n:').sort((a, b) => (b.at || 0) - (a.at || 0));
+  function viewNotes() {
+    const ns = notes(), cur = ns.find((n) => n.id === noteId) || ns[0];
+    if (cur) noteId = cur.id;
+    return `${back('Notes')}
+      <h1 class="h1 m-0">Notes</h1>
+      <p class="muted m-0 mt-1">${ns.length ? plural(ns.length, 'note') : 'A place for loose thoughts.'}</p>
+      <button class="btn block lg mt-4" data-action="life-note-new">${icon('plus')} New note</button>
+      ${cur ? `<section class="card mt-4" aria-label="Note"><div class="field" style="margin-top:0"><label for="nT">Title</label><input class="input" id="nT" data-life-n="title" maxlength="80" value="${esc(cur.title || '')}" placeholder="Untitled"></div>
+          <div class="field"><label for="nB">Note</label><textarea class="input j-text" id="nB" data-life-n="body" style="min-height:240px" placeholder="Write here. Saved as you type.">${esc(cur.body || '')}</textarea></div>
+          <button class="btn ghost mt-3" data-action="life-note-del">${icon('trash')} Delete this note</button></section>
+        ${ns.length > 1 ? `<h2 class="group-label">All notes</h2><div class="list-group">${ns.map((n) => `<button class="list-item more-item" data-action="life-note-open" data-id="${n.id}" ${n.id === cur.id ? 'aria-current="true"' : ''}><span class="grow">${esc(n.title || 'Untitled')}<span class="li-sub">${esc((n.body || '').split('\n')[0].slice(0, 60) || 'Empty')}</span></span>${icon('chevR')}</button>`).join('')}</div>` : ''}`
+        : '<p class="card soft muted mt-4 m-0">No notes yet.</p>'}`;
+  }
+
+  /* ---------- Sunday reset (#/reset) ---------- */
+  const RESET_STEPS = ["Look back at last week's calendar", 'Check each goal and update the numbers', 'Clear out your notes', "Put next week's events in the calendar", 'Pick three things that matter', 'Tidy your space for ten minutes'];
+  const weekKey = () => { const d = new Date(); d.setDate(d.getDate() - ((d.getDay() + 6) % 7)); return dayKey(d); };
+  const resetGet = () => L()[`r:${weekKey()}`] || {};
+  function viewReset() {
+    const wk = weekKey(), r = resetGet(), checks = r.checks || {}, tk = todayKey(), days = Array.from({ length: 7 }, (_, i) => keyAdd(tk, -i));
+    const habitsDone = days.reduce((a, k) => a + habits().filter((h) => hget(k, `rt:hab:${h.id}`) === 1).length, 0);
+    const moods = days.map((k) => jGet(k).mood).filter((m) => m != null), avg = moods.length ? Math.round(moods.reduce((a, b) => a + b, 0) / moods.length) : null;
+    const n = RESET_STEPS.filter((_, i) => checks[i]).length, ns = keyAdd(wk, 7), nextEvents = events().filter((e) => e.day >= ns && e.day < keyAdd(ns, 7)).length;
+    return `${back('Sunday reset')}
+      <h1 class="h1 m-0">Sunday reset</h1>
+      <p class="muted m-0 mt-1">Week of ${esc(fromKey(wk).toLocaleDateString('en-GB', { day: 'numeric', month: 'long' }))}. ${n} of ${RESET_STEPS.length} done.</p>
+      <div class="money-grid mt-4"><section class="card"><p class="small muted m-0">Your habits done, last 7 days</p><p class="num-lg m-0">${habitsDone}</p></section><section class="card"><p class="small muted m-0">Average mood</p><p class="num-lg m-0">${avg != null ? MOODS[avg] : 'No entries'}</p></section><section class="card"><p class="small muted m-0">Events next week</p><p class="num-lg m-0">${nextEvents}</p></section></div>
+      <h2 class="group-label">The reset</h2>
+      <div class="list-group">${RESET_STEPS.map((s, i) => `<button class="list-item more-item" data-action="life-reset-step" data-i="${i}" aria-pressed="${!!checks[i]}">${tickBox(checks[i])}<span class="grow ${checks[i] ? 'is-done' : ''}">${esc(s)}</span></button>`).join('')}</div>
+      <section class="card mt-4"><h2 class="h3 m-0">Three things that matter</h2>${[0, 1, 2].map((i) => `<input class="input ${i ? 'mt-2' : 'mt-3'}" data-life-r="${i}" maxlength="100" value="${esc((r.top || [])[i] || '')}" placeholder="Next week I will…" aria-label="Thing ${i + 1}">`).join('')}<p class="small muted m-0 mt-2">Saved as you type.</p></section>`;
+  }
+
+  /* ---------- Life areas (#/areas) ---------- */
+  const areaVal = (a) => ((L().areas || {})[a]) ?? 5;
+  function wheel() {
+    const cx = 150, cy = 150, R = 110, pt = (i, v) => { const a = (Math.PI * 2 * i) / AREAS.length - Math.PI / 2, r = (R * v) / 10; return [(cx + Math.cos(a) * r).toFixed(1), (cy + Math.sin(a) * r).toFixed(1)]; };
+    return `<svg class="wheel-svg" viewBox="0 0 300 300" role="img" aria-label="Life areas: ${AREAS.map((a) => `${a} ${areaVal(a)} of 10`).join(', ')}">
+      ${[2.5, 5, 7.5, 10].map((v) => `<polygon points="${AREAS.map((_, i) => pt(i, v).join(',')).join(' ')}" fill="none" style="stroke:var(--border)"/>`).join('')}
+      ${AREAS.map((_, i) => `<line x1="${cx}" y1="${cy}" x2="${pt(i, 10)[0]}" y2="${pt(i, 10)[1]}" style="stroke:var(--border)"/>`).join('')}
+      <polygon points="${AREAS.map((a, i) => pt(i, areaVal(a)).join(',')).join(' ')}" style="fill:var(--accent);fill-opacity:.3;stroke:var(--accent)" stroke-width="2.5" stroke-linejoin="round"/>
+      ${AREAS.map((a, i) => `<circle cx="${pt(i, areaVal(a))[0]}" cy="${pt(i, areaVal(a))[1]}" r="4.5" fill="${TONES[i]}"/>`).join('')}</svg>`;
+  }
+  function viewAreas() {
+    return `${back('Life areas')}
+      <h1 class="h1 m-0">Life areas</h1>
+      <p class="muted m-0 mt-1">Rate each area from 1 to 10. A round wheel rolls best.</p>
+      <section class="card mt-4" aria-label="Your ratings">${AREAS.map((a, i) => { const gs = goals().filter((g) => g.area === a); return `<div class="field" ${i ? '' : 'style="margin-top:0"'}><label for="ar${i}"><span style="color:${TONES[i]}" aria-hidden="true">●</span> ${esc(a)}: <span id="arv${i}">${areaVal(a)}</span> of 10</label><input type="range" class="range" id="ar${i}" min="1" max="10" value="${areaVal(a)}" data-life-a="${i}">${gs.length ? `<p class="small muted m-0">Goals: ${gs.map((g) => esc(g.title)).join(', ')}</p>` : ''}</div>`; }).join('')}
+        <p class="small muted m-0 mt-3">Tie a goal to an area when you <a class="link-btn" href="#/goals">add a goal</a>.</p></section>
+      <section class="card mt-4" aria-label="Wheel"><h2 class="h3 m-0">Your wheel</h2><div id="lifeWheel" class="wheel" role="presentation">${wheel()}</div></section>`;
+  }
+
+  /* ---------- Breathe (#/breathe) ---------- */
+  let breathT = null;
+  const breathBtns = () => [1, 3, 5].map((m) => `<button class="btn ghost" data-action="life-breathe" data-m="${m}">${m} min</button>`).join('');
+  function viewBreathe() {
+    clearInterval(breathT); breathT = null;
+    return `${back('Breathe')}
+      <h1 class="h1 m-0">Breathe</h1>
+      <p class="muted m-0 mt-1">In for 4, out for 6. A few minutes slows your heart rate.</p>
+      <section class="card mt-4 breathe-card"><div class="breath-orb" id="lbOrb" aria-hidden="true"></div><p class="h3 m-0 mt-3" id="lbText" role="status" aria-live="polite">Pick how long.</p><div class="row gap-2 mt-4" id="lbBtns" style="justify-content:center">${breathBtns()}</div></section>`;
+  }
+  function stopBreath(msg) {
+    clearInterval(breathT); breathT = null;
+    const o = document.getElementById('lbOrb'); if (!o) return;
+    o.className = 'breath-orb'; document.getElementById('lbText').textContent = msg || 'Pick how long.'; document.getElementById('lbBtns').innerHTML = breathBtns();
+  }
+
+  /* One-time: bring the rest of the separate planner's data over from this device. */
+  function importPlanner2() {
+    if (state.lifeImported2) return;
+    state.lifeImported2 = true;
+    try {
+      const p = JSON.parse(localStorage.getItem('mizan_planner_v1') || 'null');
+      if (p) {
+        (p.goals || []).forEach((g, i) => { if (g && g.title) L()[`g:${g.id || uid()}`] = { title: g.title, why: g.why || '', due: g.due || '', area: g.area || '', tone: g.tone ?? i, at: i, ...(g.steps ? { steps: g.steps } : { target: g.target || 1, value: g.value || 0, unit: g.unit || '' }) }; });
+        (p.books || []).forEach((b, i) => { if (b && b.title) L()[`b:${b.id || uid()}`] = { title: b.title, author: b.author || '', status: b.status || 'want', done: b.done || '', at: i }; });
+        (p.money || []).forEach((m) => { if (m && m.label && m.day) L()[`m:${m.id || uid()}`] = { label: m.label, amount: Number(m.amount) || 0, kind: m.kind === 'in' ? 'in' : 'out', day: m.day }; });
+        if (p.budget) L().cfg = { ...(L().cfg || {}), budget: Number(p.budget) || 0 };
+        (p.vision || []).forEach((v, i) => { if (v && v.text) L()[`v:${v.id || uid()}`] = { text: v.text, img: v.img || null, at: i }; });
+        (p.notes || []).forEach((n) => { if (n && (n.title || n.body)) L()[`n:${n.id || uid()}`] = { title: n.title || '', body: n.body || '', at: n.at || Date.now() }; });
+        for (const [wk, r] of Object.entries(p.reset || {})) if (r) L()[`r:${wk}`] = { checks: r.checks || {}, top: r.top || [] };
+        if (p.areas && Object.keys(p.areas).length) L().areas = { ...p.areas };
+      }
+    } catch { /* nothing to import */ }
+    save();
+  }
+
+  const actions2 = {
+    'life-goal': () => goalSheet(),
+    'life-goal-save': () => {
+      const title = $('#gT').value.trim(), steps = $('#gS').value.split('\n').map((s) => s.trim()).filter(Boolean), n = Number($('#gN').value), err = $('#gErr');
+      const bad = !title ? 'Give the goal a name.' : !steps.length && !(n > 0) ? 'Give the goal a target number, or list its steps.' : '';
+      if (bad) { err.textContent = bad; err.hidden = false; return; }
+      L()[`g:${uid()}`] = { title, why: $('#gW').value.trim(), due: $('#gD').value || '', area: $('#gA').value, tone: goals().length % TONES.length, at: Date.now(), ...(steps.length ? { steps: steps.map((t) => ({ t, done: false })) } : { target: n, value: 0, unit: $('#gU').value.trim() }) };
+      save(); closeSheet(); rerender(); toast('Goal added');
+    },
+    'life-goal-step': (el) => { const g = L()[`g:${el.dataset.id}`], k = Number(el.dataset.k); if (!g) return; put(`g:${el.dataset.id}`, { ...g, steps: g.steps.map((s, i) => (i === k ? { ...s, done: !s.done } : s)) }); rerender(); },
+    'life-goal-add': (el) => { const g = L()[`g:${el.dataset.id}`]; if (!g) return; put(`g:${el.dataset.id}`, { ...g, value: clamp(g.value + Number(el.dataset.n), 0, g.target * 10) }); rerender(); },
+    'life-goal-del': (el) => { delete L()[`g:${el.dataset.id}`]; save(); rerender(); toast('Goal removed'); },
+    'life-book': () => bookSheet(),
+    'life-book-save': () => {
+      const title = $('#bT').value.trim(), s = $('#bS').value, err = $('#bErr');
+      if (!title) { err.textContent = 'Give the book a title.'; err.hidden = false; return; }
+      L()[`b:${uid()}`] = { title, author: $('#bA').value.trim(), status: s, at: Date.now(), ...(s === 'done' ? { done: todayKey() } : {}) }; save(); closeSheet(); rerender(); toast('Book added');
+    },
+    'life-book-set': (el) => { const b = L()[`b:${el.dataset.id}`]; if (!b) return; put(`b:${el.dataset.id}`, { ...b, status: el.dataset.s, ...(el.dataset.s === 'done' ? { done: todayKey() } : {}) }); rerender(); toast(el.dataset.s === 'done' ? 'Finished. Well done.' : 'Started'); },
+    'life-book-del': (el) => { delete L()[`b:${el.dataset.id}`]; save(); rerender(); toast('Book removed'); },
+    'life-money': () => moneySheet(),
+    'life-money-save': () => {
+      const label = $('#mL').value.trim(), amount = Math.round(Number($('#mA').value) * 100) / 100, day = $('#mD').value, err = $('#mErr');
+      const bad = !label ? 'Say what it was for.' : !(amount > 0) ? 'Enter an amount above zero.' : !day ? 'Pick a day.' : '';
+      if (bad) { err.textContent = bad; err.hidden = false; return; }
+      L()[`m:${uid()}`] = { label, amount, kind: $('#mK').value, day }; save(); closeSheet(); rerender(); toast('Entry added');
+    },
+    'life-money-del': (el) => { delete L()[`m:${el.dataset.id}`]; save(); rerender(); toast('Entry deleted'); },
+    'life-money-month': (el) => { mOff = Math.min(0, mOff + Number(el.dataset.n)); rerender(); },
+    'life-budget': () => budgetSheet(),
+    'life-budget-save': () => { put('cfg', { ...(L().cfg || {}), budget: Math.max(0, Number($('#bdA').value) || 0) }); closeSheet(); rerender(); toast('Limit saved'); },
+    'life-vision': () => visionSheet(),
+    'life-vision-save': async () => {
+      const text = $('#vT').value.trim(), f = $('#vF').files[0], err = $('#vErr'); let img = null;
+      if (!text) { err.textContent = 'Add a few words for the card.'; err.hidden = false; return; }
+      if (f) try { const bmp = await createImageBitmap(f), k = Math.min(1, 420 / Math.max(bmp.width, bmp.height)), c = document.createElement('canvas'); c.width = Math.round(bmp.width * k); c.height = Math.round(bmp.height * k); c.getContext('2d').drawImage(bmp, 0, 0, c.width, c.height); img = c.toDataURL('image/jpeg', 0.7); } catch { toast('That picture could not be read. The card was added without it.'); }
+      L()[`v:${uid()}`] = { text, img, at: Date.now() }; save(); closeSheet(); rerender(); toast('Card added');
+    },
+    'life-vision-del': (el) => { delete L()[`v:${el.dataset.id}`]; save(); rerender(); toast('Card removed'); },
+    'life-note-new': () => { const id = uid(); L()[`n:${id}`] = { title: '', body: '', at: Date.now() }; noteId = id; save(); rerender(); },
+    'life-note-open': (el) => { noteId = el.dataset.id; rerender(); window.scrollTo({ top: 0, behavior: reducedMotion() ? 'auto' : 'smooth' }); },
+    'life-note-del': () => { delete L()[`n:${noteId}`]; noteId = null; save(); rerender(); toast('Note deleted'); },
+    'life-reset-step': (el) => { const wk = weekKey(), r = resetGet(), i = Number(el.dataset.i); put(`r:${wk}`, { ...r, checks: { ...(r.checks || {}), [i]: !(r.checks || {})[i] } }); rerender(); },
+    'life-breathe': (el) => {
+      const m = Number(el.dataset.m), end = Date.now() + m * 60000, o = document.getElementById('lbOrb'), txt = document.getElementById('lbText');
+      clearInterval(breathT);
+      document.getElementById('lbBtns').innerHTML = '<button class="btn ghost" data-action="life-breathe-stop">Stop</button>';
+      const tick = () => {
+        if (!document.getElementById('lbOrb')) { clearInterval(breathT); breathT = null; return; }
+        const left = end - Date.now(); if (left <= 0) { stopBreath('Done. Notice how you feel.'); return; }
+        const inhale = ((m * 60000 - left) / 1000) % 10 < 4; o.className = `breath-orb ${inhale ? 'in' : 'out'}`; txt.textContent = inhale ? 'Breathe in' : 'Breathe out';
+      };
+      tick(); breathT = setInterval(tick, 500);
+    },
+    'life-breathe-stop': () => stopBreath(),
+  };
+
   const actions = {
     'life-mood': (el) => { const day = el.dataset.day, m = Number(el.dataset.m), was = jGet(day).mood; jSet(day, { mood: was === m ? null : m }, true); rerender(); if (was !== m) { popOnce(document.querySelector(`.mood[data-m="${m}"] .face`)); toast(`Feeling ${MOODS[m].toLowerCase()}: noted`); } },
     'life-jday': (el) => { const k = keyAdd(jDay, Number(el.dataset.n)); if (k <= todayKey()) { jDay = k; rerender(); } },
@@ -171,15 +438,21 @@ window.PF_LIFE = (() => {
       L()[`hab:${uid()}`] = { name, ...(t ? { at: t } : {}) }; save(); rerender(); habitsSheet(`${name} added. It is in My day from today.`);
     },
     'life-habit-del': (el) => { delete L()[`hab:${el.dataset.id}`]; save(); rerender(); habitsSheet('Habit removed.'); },
+    ...actions2,
   };
 
   // Journal fields save as you type, without redrawing the page (so the cursor stays where it is).
+  let noteT;
   document.addEventListener('input', (e) => {
-    const f = e.target.dataset && e.target.dataset.lifeJ; if (!f || !jDay) return;
+    const d = e.target.dataset || {};
+    if (d.lifeN && noteId && L()[`n:${noteId}`]) { L()[`n:${noteId}`] = { ...L()[`n:${noteId}`], [d.lifeN]: e.target.value, at: Date.now() }; clearTimeout(noteT); noteT = setTimeout(save, 500); return; }
+    if (d.lifeR != null && d.lifeR !== '') { const r = resetGet(), top = [...(r.top || ['', '', ''])]; top[Number(d.lifeR)] = e.target.value; L()[`r:${weekKey()}`] = { ...r, top }; clearTimeout(noteT); noteT = setTimeout(save, 500); return; }
+    if (d.lifeA != null && d.lifeA !== '') { const a = AREAS[Number(d.lifeA)]; L().areas = { ...(L().areas || {}), [a]: Number(e.target.value) }; const o = document.getElementById(`arv${d.lifeA}`); if (o) o.textContent = e.target.value; const w = document.getElementById('lifeWheel'); if (w) w.innerHTML = wheel(); clearTimeout(noteT); noteT = setTimeout(save, 500); return; }
+    const f = d.lifeJ; if (!f || !jDay) return;
     if (f === 'energy') { jSet(jDay, { energy: Number(e.target.value) }); const o = document.getElementById('jEv'); if (o) o.textContent = e.target.value; }
     else if (f === 'good') { const good = [...(jGet(jDay).good || ['', '', ''])]; good[Number(e.target.dataset.i)] = e.target.value; jSet(jDay, { good }); }
     else jSet(jDay, { text: e.target.value });
   });
 
-  return { views: { more: viewMore, journal: viewJournal, calendar: viewCalendar }, actions, moodCard, timeline, plants, importPlanner, MOODS };
+  return { views: { more: viewMore, journal: viewJournal, calendar: viewCalendar, goals: viewGoals, library: viewLibrary, money: viewMoney, vision: viewVision, notes: viewNotes, reset: viewReset, areas: viewAreas, breathe: viewBreathe }, actions, moodCard, timeline, plants, importPlanner: () => { importPlanner(); importPlanner2(); }, MOODS };
 })();

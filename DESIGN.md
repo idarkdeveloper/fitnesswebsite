@@ -307,3 +307,6 @@ Every interactive component has: a visible focus (global `:focus-visible`, 2px),
 - No duplicates: water, sleep, steps and workout stay the app's own. Own habits become My day rows and garden plants; events are pinned rows in Routine.
 - Garden is the default theme. Existing users are moved to it once (`gardenDefault`); their later choice is kept.
 - Motion: pages rise in with a short stagger (`#view.enter`), plants grow on arrival, sway, and pop when one blooms, the sun or moon rises. All of it is off under `prefers-reduced-motion`.
+
+### 14b. Step 2 (done)
+Goals, Library, Money, Vision board, Notes, Sunday reset, Life areas and Breathe are now app screens (`#/goals` … `#/breathe`), listed on More. Data: `g:`, `b:`, `m:`, `v:`, `n:`, `r:<monday>`, `areas`, `cfg` in `state.life` (synced). Planner data on the device is copied in once (`lifeImported2`). `/planner/` forwards to the matching app screen. Not carried over: the level tree on Today.

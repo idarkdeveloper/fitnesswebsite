@@ -672,7 +672,7 @@ function parseRoute() {
 }
 
 function renderNav(active) {
-  const section = { profile: 'more', journal: 'more', calendar: 'more', movements: 'exercises', category: 'exercises', exercise: 'exercises', progress: 'exercises', activity: 'exercises', challenges: 'exercises', workout: 'today', home: 'today', track: 'today', plan: 'meals' }[active] || active;
+  const section = { profile: 'more', journal: 'more', calendar: 'more', goals: 'more', library: 'more', money: 'more', vision: 'more', notes: 'more', reset: 'more', areas: 'more', breathe: 'more', movements: 'exercises', category: 'exercises', exercise: 'exercises', progress: 'exercises', activity: 'exercises', challenges: 'exercises', workout: 'today', home: 'today', track: 'today', plan: 'meals' }[active] || active;
   const html = NAV.map((n) => `
     <a class="tab" href="#/${n.id}" ${section === n.id ? 'aria-current="page"' : ''}>${icon(n.icon)}<span>${n.label}</span></a>`).join('');
   $$('[data-nav]').forEach((el) => { el.innerHTML = html; });

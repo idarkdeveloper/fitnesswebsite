@@ -22,12 +22,12 @@ const BASE = (process.argv[2] || 'http://localhost:8765/').replace(/\/?$/, '/');
 const OUT = process.argv[3] || 'design-qa';
 const PHONES = [['Galaxy S24', devices['Galaxy S24']], ['Galaxy S8', devices['Galaxy S8']], ['Pixel 7', devices['Pixel 7']]];
 const TEXT_SIZES = [1, 1.3, 1.6, 2];                  // Android font size setting, up to the largest (200%)
-const SCREENS = ['', 'track', 'track/body', 'track/habits', 'movements', 'category/pushups', 'category/db-bench', 'exercise/wall-pushups', 'progress', 'profile', 'plan', 'exercises/progress', 'meals', 'meals/grocery', 'care/skin', 'care/cleaning', 'care/products', 'care/teeth', 'routine', 'more', 'journal', 'calendar'];
+const SCREENS = ['', 'track', 'track/body', 'track/habits', 'movements', 'category/pushups', 'category/db-bench', 'exercise/wall-pushups', 'progress', 'profile', 'plan', 'exercises/progress', 'meals', 'meals/grocery', 'care/skin', 'care/cleaning', 'care/products', 'care/teeth', 'routine', 'more', 'journal', 'calendar', 'goals', 'library', 'money', 'vision', 'notes', 'reset', 'areas', 'breathe'];
 // [name, button that opens it, screen it is on (default Today)]
 const SHEETS = [['Trends sheet', '[data-action="habit-history"]'], ['Add food sheet', '[data-action="track-food"]'],
   ["Foods you don't eat sheet", '[data-action="dislike-sheet"]', 'plan'], ['Body fat & muscle sheet', '[data-action="comp-log"]', 'track/body'],
   ['Wake & sleep times sheet', '[data-action="rt-times"]', 'routine'], ['14-week plan sheet', '.goal-sum'], ['Measurement ruler sheet', '.mb-tile[data-f="waist"]', 'track/body']];
-const BIG_ART = '.garden-hero, .art, .ring-wrap, .wchart, .habit-chart, .medal, .hero, .celebrate, .lv-art, .ex-hero, .thumb, .mb-fig';
+const BIG_ART = '.garden-hero, .art, .ring-wrap, .wchart, .habit-chart, .medal, .hero, .celebrate, .lv-art, .ex-hero, .thumb, .mb-fig, .wheel';
 
 async function check(p, label, scale) {
   return p.evaluate(({ scale, BIG_ART }) => {

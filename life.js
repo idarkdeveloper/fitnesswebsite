@@ -51,7 +51,13 @@ window.PF_LIFE = (() => {
       </div>
       <h2 class="group-label">Planner</h2>
       <div class="list-group">
-        ${link('planner/#/library', 'sprout', 'Library, Money, Notes and more', 'Opens the planner page; these move into the app next')}
+        ${link('planner/#/goals', 'trophy', 'Goals', 'What you are working towards')}
+        ${link('planner/#/library', 'meal', 'Library', 'Books you are reading, want to read and finished')}
+        ${link('planner/#/money', 'chart', 'Money', 'Spending against your budget')}
+        ${link('planner/#/vision', 'star', 'Vision board', 'The life you are building')}
+        ${link('planner/#/notes', 'edit', 'Notes', 'Quick notes and lists')}
+        ${link('planner/#/reset', 'refresh', 'Sunday reset', 'A short weekly check-in')}
+        ${link('planner/#/areas', 'heart', 'Life areas', 'How balanced your life feels')}
       </div>
       <h2 class="group-label">You</h2>
       <div class="list-group">

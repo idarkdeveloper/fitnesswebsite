@@ -6176,6 +6176,19 @@ applyDislikes();
 applyTheme();
 if (movedToGarden) save();   // saved (and synced) once, so another device does not switch it back
 if (window.PF_LIFE) window.PF_LIFE.importPlanner();
+else {
+  // An older saved copy of the page does not list life.js yet: fetch it now, so More still opens.
+  const s = document.createElement('script');
+  s.src = 'life.js';
+  s.onload = () => {
+    if (!window.PF_LIFE) return;
+    Object.assign(VIEWS, window.PF_LIFE.views);
+    Object.assign(ACTIONS, window.PF_LIFE.actions);
+    window.PF_LIFE.importPlanner();
+    render();
+  };
+  document.head.appendChild(s);
+}
 if (!location.hash || location.hash === '#/home') history.replaceState(null, '', '#/today');
 render();
 bootDone();

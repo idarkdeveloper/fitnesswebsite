@@ -2332,3 +2332,8 @@ a.list-item { text-decoration: none; color: inherit; }
 .segmented.theme-seg::before { display: none; }
 .segmented.theme-seg button { white-space: nowrap; overflow-wrap: normal; border-radius: var(--r-sm); min-height: var(--tap); transition: background-color var(--dur-fast) var(--ease), color var(--dur-fast) var(--ease); }
 .segmented.theme-seg button[role="radio"][aria-checked="true"] { background: var(--primary); color: var(--primary-ink); }
+
+/* Today's water tile: the same small jug as the water card (a glass pours in when you add one). */
+.tile-jug .jug { width: 56px; height: 46px; }
+.q-tile .v, .big-v, .num-lg { transform-origin: left center; }
+.q-tile .v { display: inline-block; }

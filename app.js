@@ -1495,7 +1495,7 @@ VIEWS.profile = () => {
     </div>
 
     <h2 class="group-label">Appearance</h2>
-    <div class="segmented theme-seg" role="radiogroup" aria-label="Theme" style="--n:3;--i:${Math.max(0, THEMES.findIndex((t) => t.id === pf.theme))}">
+    <div class="segmented theme-seg" role="radiogroup" aria-label="Theme">
       ${THEMES.map((t) => `<button role="radio" aria-checked="${pf.theme === t.id}" data-action="theme" data-theme="${t.id}"><i class="tdot" style="background:${t.dot}"></i>${t.name}</button>`).join('')}
     </div>
 

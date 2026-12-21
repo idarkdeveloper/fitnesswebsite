@@ -19,6 +19,7 @@ const clamp = (n, a, b) => Math.max(a, Math.min(b, n));
 /** A Google symbol: one filled path, drawn on Google's 960 grid. */
 const G = (d) => `<path fill="currentColor" stroke="none" transform="scale(0.025) translate(0 960)" d="${d}"/>`;
 const ICONS = {
+  more: G('M240-400q-33 0-56.5-23.5T160-480q0-33 23.5-56.5T240-560q33 0 56.5 23.5T320-480q0 33-23.5 56.5T240-400Zm240 0q-33 0-56.5-23.5T400-480q0-33 23.5-56.5T480-560q33 0 56.5 23.5T560-480q0 33-23.5 56.5T480-400Zm240 0q-33 0-56.5-23.5T640-480q0-33 23.5-56.5T720-560q33 0 56.5 23.5T800-480q0 33-23.5 56.5T720-400Z'),
   // Google Material Symbols (Rounded, weight 400, Apache-2.0 licence). Each value is the symbol's path on its
   // 960 grid; icon() scales it to 24 and fills it with the text colour. The symbol's name is in the comment.
   home: G('M240-200h120v-200q0-17 11.5-28.5T400-440h160q17 0 28.5 11.5T600-400v200h120v-360L480-740 240-560v360Zm-80 0v-360q0-19 8.5-36t23.5-28l240-180q21-16 48-16t48 16l240 180q15 11 23.5 28t8.5 36v360q0 33-23.5 56.5T720-120H560q-17 0-28.5-11.5T520-160v-200h-80v200q0 17-11.5 28.5T400-120H240q-33 0-56.5-23.5T160-200Zm320-270Z'),   // home
@@ -321,7 +322,9 @@ const STORAGE_KEY = 'pf2_state';
 function defaultState() {
   return {
     v: 1,
-    profile: { name: '', email: '', theme: 'midnight', pro: false },
+    profile: { name: '', email: '', theme: 'garden', pro: false },
+    life: {},                           // journal entries, calendar events and your own habits (life.js); synced
+    gardenDefault: true,                // this device has been moved to the Garden look once (not synced)
     routineId: 'foundation',
     trainingDays: [1, 2, 4, 5],         // 0 = Sun … 6 = Sat
     restSeconds: 90,
@@ -357,6 +360,7 @@ function loadState() {
     const raw = JSON.parse(localStorage.getItem(STORAGE_KEY) || 'null');
     if (!raw || typeof raw !== 'object') return defaultState();
     const d = defaultState();
+    if (raw.gardenDefault === undefined) raw.gardenDefault = false;   // saved before the Garden look: move over once
     return { ...d, ...raw, progOrder: raw.progOrder ?? 1, profile: { ...d.profile, ...(raw.profile || {}) }, reminder: { ...d.reminder, ...(raw.reminder || {}) }, planReminder: { ...d.planReminder, ...(raw.planReminder || {}) }, waterReminder: { ...d.waterReminder, ...(raw.waterReminder || {}) } };
   } catch {
     return defaultState();
@@ -364,6 +368,9 @@ function loadState() {
 }
 
 let state = loadState();
+/* The planner's dusk-purple look became the app's look (Dec 2026): move each device over once; Profile still offers the others. */
+let movedToGarden = false;
+if (!state.gardenDefault) { state.gardenDefault = true; state.profile.theme = 'garden'; movedToGarden = true; }
 
 /* Progressions were added in the middle of Bridges and Grip (Nov 2026). "current" stores a position in the list,
    so move anyone already on those ladders to the same exercise at its new position. */
@@ -654,7 +661,7 @@ const NAV = [
   { id: 'meals', label: 'Meal', icon: 'meal' },
   { id: 'care', label: 'Care', icon: 'care' },
   { id: 'routine', label: 'Routine', icon: 'calendar' },
-  { id: 'profile', label: 'Profile', icon: 'user' },
+  { id: 'more', label: 'More', icon: 'more' },
 ];
 
 function parseRoute() {
@@ -665,7 +672,7 @@ function parseRoute() {
 }
 
 function renderNav(active) {
-  const section = { movements: 'exercises', category: 'exercises', exercise: 'exercises', progress: 'exercises', activity: 'exercises', challenges: 'exercises', workout: 'today', home: 'today', track: 'today', plan: 'meals' }[active] || active;
+  const section = { profile: 'more', journal: 'more', calendar: 'more', movements: 'exercises', category: 'exercises', exercise: 'exercises', progress: 'exercises', activity: 'exercises', challenges: 'exercises', workout: 'today', home: 'today', track: 'today', plan: 'meals' }[active] || active;
   const html = NAV.map((n) => `
     <a class="tab" href="#/${n.id}" ${section === n.id ? 'aria-current="page"' : ''}>${icon(n.icon)}<span>${n.label}</span></a>`).join('');
   $$('[data-nav]').forEach((el) => { el.innerHTML = html; });
@@ -679,6 +686,7 @@ function updateSidebarFoot() {
 }
 
 const VIEWS = {};
+if (window.PF_LIFE) Object.assign(VIEWS, window.PF_LIFE.views);   // More, Journal, Calendar (life.js)
 let lastRouteKey = '';
 let pendingSummary = null;
 /** A selector that finds "the same" control after the view is rebuilt: its id, or its data-action and data-* values. */
@@ -737,6 +745,7 @@ function render() {
   $('#view').innerHTML = skShown ? skeletonView(r.name) : view(r);
   if (fk) { const el = $(fk, $('#view')); if (el) el.focus({ preventScroll: true }); }
   if (!sameRoute) {
+    const v = $('#view'); v.classList.remove('enter'); void v.offsetWidth; v.classList.add('enter');   // children rise in, once per page
     window.scrollTo(0, 0);
     // A new page: start screen readers at its top (the first load leaves focus where the browser put it).
     if (lastRouteKey !== '') $('#main')?.focus({ preventScroll: true });
@@ -930,6 +939,14 @@ const loggedBtn = (key, label) => `<button class="logged" data-action="plan-unlo
 const levelStates = (p) => [0, 1, 2].map((i) => (levelDone(p.id) > i ? 'done' : i === workingLevel(p.id) - 1 ? 'cur' : 'off'));
 
 /* ---------- Today (Home + Track) ---------- */
+/** Which plants finished since the garden was last drawn: those get a bloom animation. */
+let gardenPrev = null;
+function gardenBloomed(plants) {
+  const now = Object.fromEntries(plants.map((p) => [p.label, p.p >= 1]));
+  const fresh = gardenPrev ? plants.filter((p) => p.p >= 1 && gardenPrev[p.label] === false).map((p) => p.label) : [];
+  gardenPrev = now;
+  return fresh;
+}
 VIEWS.today = () => {
   const tk = todayKey();
   const sel = fromKey(selectedDay);
@@ -1022,12 +1039,13 @@ VIEWS.today = () => {
     { label: 'Steps', p: (steps || 0) / sg },
     { label: 'Sleep', p: (sleep || 0) / lg },
     careToday.length ? { label: 'Care', p: careToday.filter((id) => careDone(tk, id)).length / careToday.length } : null,
+    ...(window.PF_LIFE ? window.PF_LIFE.plants(tk) : []),
   ].filter(Boolean);
   const gardenW = Math.min(760, innerWidth - (innerWidth >= 960 ? 304 : 32));
 
   return `
     <section class="garden-hero" style="background-color:${window.PF_GARDEN ? window.PF_GARDEN.sky(new Date().getHours()).c[0] : '#1d1a3d'}">
-      ${window.PF_GARDEN ? window.PF_GARDEN.scene(plants, { width: gardenW }) : ''}
+      ${window.PF_GARDEN ? window.PF_GARDEN.scene(plants, { width: gardenW, grow: lastRouteKey !== location.hash, bloomed: gardenBloomed(plants) }) : ''}
       <div class="today-head">
         <div><h1 class="h1 m-0">${greeting()}</h1><p class="muted m-0 mt-1">${esc(fmtLong(today()))}</p>${climateLine()}</div>
         <button class="streak-pill" data-action="info-streak" aria-label="${streak} day streak">${icon('flame')} ${streak}</button>
@@ -1037,6 +1055,7 @@ VIEWS.today = () => {
     ${reminderBanner()}
     ${planBanner()}
     ${myDayRow(tk)}
+    ${window.PF_LIFE ? window.PF_LIFE.moodCard(tk) : ''}
     <section class="card session-card workout-card lime-card" aria-labelledby="sessH">${session}</section>
     <div class="wk-strip">${week}</div>
     ${goalPlanCard(tk)}
@@ -1409,10 +1428,10 @@ function badgeHtml(b) {
 }
 
 const THEMES = [
+  { id: 'garden', name: 'Garden', dot: '#c8a8f4' },
   { id: 'midnight', name: 'Graphite', dot: '#c6f432' },
   { id: 'light', name: 'Light', dot: '#ffffff' },
   { id: 'dark', name: 'Dark', dot: '#111111' },
-  { id: 'garden', name: 'Garden', dot: '#c8a8f4' },
 ];
 
 function syncSubline() {
@@ -1443,6 +1462,7 @@ VIEWS.profile = () => {
   const goals = [p.goalWeight ? `${kg(p.goalWeight)} kg` : null, `${nf(p.stepGoal || HDEF.stepGoal)} steps`, fmtSleep(p.sleepGoal || HDEF.sleepGoal), `${L1(p.waterGoal || HDEF.waterGoal)} L`].filter(Boolean).join(' · ');
   const row = (action, title, sub, end = icon('chevR'), cls = '') => `<button class="list-item ${cls}" data-action="${action}"><span>${title}${sub ? `<span class="li-sub">${sub}</span>` : ''}</span>${end}</button>`;
   return `
+    <div class="topbar"><a class="icon-btn bare round" href="#/more" aria-label="Back to More">${icon('chevL')}</a><div class="title">Profile</div></div>
     <h1 class="h1">Profile</h1>
     <button class="card acct-card" data-action="account">
       <span class="avatar" aria-hidden="true">${esc((name[0] || '?').toUpperCase())}</span>
@@ -1484,11 +1504,6 @@ VIEWS.profile = () => {
     <div class="list-group">
       ${row('health', 'Galaxy Watch &amp; Samsung Health', isNativeApp() ? (state.health && state.health.enabled ? `Health Connect · synced ${esc(ago(state.health.last))}` : 'Not connected') : 'Needs the Mizan Android app')}
       ${isNativeApp() ? row('widget', 'Home screen widget', 'Day streak and today\'s session') : ''}
-    </div>
-
-    <h2 class="group-label">Planner</h2>
-    <div class="list-group">
-      <a class="list-item" href="planner/"><span>Mizan Planner<span class="li-sub">Habit garden, calendar, goals, journal, notes and more</span></span>${icon('chevR')}</a>
     </div>
 
     <h2 class="group-label">Data</h2>
@@ -3592,6 +3607,7 @@ function dayTimeline(day) {
     : `30 minutes towards ${nf(sg)} steps (after a meal is best for blood sugar).`) + walkWeather(day, walkAt) });
   add(sh === 'evening' ? S - 8 : S - 45, { key: 'wind', icon: 'moon', title: 'Wind down', sub: `Screens away, dim lights, lay out tomorrow's clothes and food.${day === todayKey() && roomFresh() && room.t > 21 ? ` The room is ${room.t}°: air it now, sleep is best at 16–19°.` : ''}` });
   add(S, { key: 'sleep', icon: 'moon', title: 'Sleep', sub: `Lights out. ${fmtSleep(((W + 1440) - S) % 1440 || 0)} until you wake.` });
+  if (window.PF_LIFE) window.PF_LIFE.timeline(day, add, at, W);   // your calendar events and your own habits
   // Prayer times for this date and place, pinned to their real time.
   const pr = prayerFor(d);
   if (pr) {
@@ -3630,7 +3646,7 @@ function dayTimeline(day) {
   for (let i = 1; i < items.length; i++) {
     if (items[i].min - items[i - 1].min < 5 && items[i].key !== 'sleep' && items[i].key !== 'rest' && items[i - 1].key !== 'rest') {   // the rest-day note takes no time
       // "Start cooking" is tied to its meal, so it stays put like the meal; a prayer can sit next to it (the pot keeps going).
-      const pinned = (it) => it.meal || it.prayer || it.workout || it.cookFor;
+      const pinned = (it) => it.meal || it.prayer || it.workout || it.cookFor || it.event;
       if ((items[i].prayer && items[i - 1].cookFor) || (items[i].cookFor && items[i - 1].prayer)) continue;
       if (pinned(items[i]) && !pinned(items[i - 1]) && i > 1 && items[i].min - items[i - 2].min >= 5) { const t = items[i - 1]; items[i - 1] = items[i]; items[i] = t; }
       items[i].min = items[i - 1].min + 15;
@@ -5534,7 +5550,7 @@ async function syncNativeReminders({ ask = false } = {}) {
 }
 window.PF_notifPush = () => { clearTimeout(notifTimer); notifTimer = setTimeout(() => syncNativeReminders(), 800); };
 
-const TOP_SECTIONS = ['today', 'home', 'exercises', 'movements', 'progress', 'activity', 'meals', 'plan', 'care', 'routine', 'profile'];
+const TOP_SECTIONS = ['today', 'home', 'exercises', 'movements', 'progress', 'activity', 'meals', 'plan', 'care', 'routine', 'more'];
 /** The Android back button (and gesture). Capacitor hands it to us instead of going back in the web history,
     which used to jump between sections: Care → Meal → Care. */
 function handleBack(App) {
@@ -5890,6 +5906,7 @@ const ACTIONS = {
     });
   },
 };
+if (window.PF_LIFE) Object.assign(ACTIONS, window.PF_LIFE.actions);
 
 Object.assign(ACTIONS, TRACK_ACTIONS, PLAN_ACTIONS, WORKOUT_ACTIONS, PROFILE_ACTIONS, HEALTH_ACTIONS, VIDEO_ACTIONS, {
   'mov-filter': (el) => { movFilter = el.dataset.f; rerender(); },
@@ -6046,7 +6063,7 @@ document.addEventListener('change', async (ev) => {
    13. Theme, reminders, boot
    --------------------------------------------------------------- */
 function applyTheme() {
-  const t = THEMES.some((x) => x.id === state.profile.theme) ? state.profile.theme : 'midnight';
+  const t = THEMES.some((x) => x.id === state.profile.theme) ? state.profile.theme : 'garden';
   document.documentElement.setAttribute('data-theme', t);
   const meta = $('meta[name="theme-color"]');
   if (meta) meta.content = { midnight: '#0e1116', light: '#f4f6f8', dark: '#08090b', garden: '#1b1424' }[t];
@@ -6157,6 +6174,8 @@ seedShift();
 seedGoalPlan();
 applyDislikes();
 applyTheme();
+if (movedToGarden) save();   // saved (and synced) once, so another device does not switch it back
+if (window.PF_LIFE) window.PF_LIFE.importPlanner();
 if (!location.hash || location.hash === '#/home') history.replaceState(null, '', '#/today');
 render();
 bootDone();

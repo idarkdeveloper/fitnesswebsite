@@ -2864,6 +2864,7 @@ const TRACK_ACTIONS = {
     const day = tKey(), before = hget(day, 'water');
     hset(day, 'water', (before || 0) + Number(el.dataset.ml));
     save(); rerender();
+    pourWater(before || 0, hget(day, 'water'), Number(el.dataset.ml));
     toast(`Water: ${L1(hget(day, 'water'))} L`, {
       label: 'Undo',
       run: () => { hset(day, 'water', before ?? null); save(); rerender(); toast(`Glass removed · ${L1(hget(day, 'water'))} L`); },
@@ -6101,6 +6102,27 @@ function waterReminderText(d) {
   if (dayKey(d) !== todayKey()) return `A glass now keeps you on track for ${L1(goal)} L today.`;
   const had = hget(todayKey(), 'water') || 0;
   return had ? `${L1(had)} of ${L1(goal)} L so far today. Have a glass now.` : `Nothing logged yet today. Start with a glass, your goal is ${L1(goal)} L.`;
+}
+/** A glass pours into a jug and the water rises: shown for a moment when you add water. Skipped with reduced motion. */
+function pourWater(from, to, ml) {
+  if (reducedMotion()) return;
+  document.querySelector('.pour')?.remove();
+  const goal = hp().waterGoal || HDEF.waterGoal, f0 = Math.min(1, from / goal), f1 = Math.min(1, to / goal);
+  const el = document.createElement('div');
+  el.className = 'pour'; el.setAttribute('aria-hidden', 'true');
+  el.innerHTML = `<div class="pour-box">
+    <svg viewBox="0 0 220 250" width="220" height="250">
+      <defs><clipPath id="pourJug"><rect x="70" y="80" width="100" height="140" rx="16"/></clipPath><clipPath id="pourGlass"><path d="M0 0H36L31 56Q31 61 26 61H10Q5 61 5 56Z"/></clipPath></defs>
+      <path d="M170 110H186Q200 110 200 125V160Q200 175 186 175H170" fill="none" stroke="currentColor" stroke-width="7" stroke-linecap="round" opacity=".55"/>
+      <rect x="70" y="80" width="100" height="140" rx="16" fill="currentColor" opacity=".1"/>
+      <g clip-path="url(#pourJug)"><rect class="pour-water" x="70" y="80" width="100" height="140" style="--from:${f0};--to:${f1}"/></g>
+      <rect x="70" y="80" width="100" height="140" rx="16" fill="none" stroke="currentColor" stroke-width="5" opacity=".6"/>
+      <path class="pour-stream" d="M126 78V212" pathLength="1" fill="none" stroke-linecap="round" stroke-width="5"/>
+      <g class="pour-glass"><g transform="translate(-18 -30)"><path d="M0 0H36L31 56Q31 61 26 61H10Q5 61 5 56Z" fill="currentColor" opacity=".14"/><g clip-path="url(#pourGlass)"><rect class="pour-glass-water" x="0" y="8" width="36" height="55"/></g><path d="M0 0H36L31 56Q31 61 26 61H10Q5 61 5 56Z" fill="none" stroke="currentColor" stroke-width="3.5" stroke-linejoin="round" opacity=".8"/></g></g>
+    </svg>
+    <p class="pour-cap">+${ml} ml · ${L1(to)} of ${L1(goal)} L</p></div>`;
+  document.body.appendChild(el);
+  setTimeout(() => el.remove(), 2500);
 }
 /** Add one glass to today's water (also used by the notification's "+ Glass" button). */
 function addWaterGlass() {

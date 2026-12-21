@@ -2309,3 +2309,19 @@ a.list-item { text-decoration: none; color: inherit; }
 .breath-orb.in { transform: scale(1); }
 .breath-orb.out { transform: scale(0.6); transition-duration: 6s; }
 @media (prefers-reduced-motion: reduce) { .breath-orb, .breath-orb.out { transition: none; } .breath-orb.in { transform: scale(1); } .tick { transition: none; } }
+
+/* ---------- Water: a glass pours into a jug when you add water (off with reduced motion) ---------- */
+.pour { position: fixed; inset: 0; z-index: 90; display: grid; place-items: center; pointer-events: none; background: rgba(10, 8, 18, 0.5); animation: pourFade 2.4s ease both; --water: #7cc4f5; }
+.pour-box { color: #fff; text-align: center; }
+.pour-box svg { display: block; margin: 0 auto; overflow: visible; }
+.pour-cap { margin: var(--space-2) 0 0; font-size: var(--fs-lg); font-weight: 700; }
+.pour-water { fill: var(--water); transform-box: fill-box; transform-origin: 50% 100%; transform: scaleY(var(--from)); animation: pourRise 1s var(--ease) 0.95s forwards; }
+.pour-stream { stroke: var(--water); stroke-dasharray: 1; stroke-dashoffset: 1; animation: pourStream 2.2s linear both; }
+.pour-glass { transform: translate(96px, 42px); transform-box: view-box; animation: pourGlass 2.2s cubic-bezier(0.3, 0.9, 0.4, 1) both; }
+.pour-glass-water { fill: var(--water); transform-box: fill-box; transform-origin: 50% 100%; animation: pourDrain 1.1s ease-in 0.7s forwards; }
+@keyframes pourFade { 0% { opacity: 0; } 10% { opacity: 1; } 85% { opacity: 1; } 100% { opacity: 0; } }
+@keyframes pourRise { to { transform: scaleY(var(--to)); } }
+@keyframes pourDrain { to { transform: scaleY(0.05); } }
+@keyframes pourStream { 0%, 30% { stroke-dashoffset: 1; } 38% { stroke-dashoffset: 0; } 72% { stroke-dashoffset: 0; } 82%, 100% { stroke-dashoffset: -1; } }
+@keyframes pourGlass { 0% { transform: translate(40px, 20px) rotate(0); opacity: 0; } 18% { transform: translate(96px, 42px) rotate(0); opacity: 1; } 34%, 74% { transform: translate(96px, 42px) rotate(-78deg); opacity: 1; } 92%, 100% { transform: translate(96px, 42px) rotate(0); opacity: 0; } }
+@media (prefers-reduced-motion: reduce) { .pour { display: none; } }

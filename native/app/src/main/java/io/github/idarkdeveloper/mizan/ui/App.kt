@@ -1,0 +1,96 @@
+package io.github.idarkdeveloper.mizan.ui
+
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.padding
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.outlined.CalendarMonth
+import androidx.compose.material.icons.outlined.DirectionsRun
+import androidx.compose.material.icons.outlined.Home
+import androidx.compose.material.icons.outlined.MoreHoriz
+import androidx.compose.material.icons.outlined.Restaurant
+import androidx.compose.material.icons.outlined.WaterDrop
+import androidx.compose.material3.Icon
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.NavigationBar
+import androidx.compose.material3.NavigationBarItem
+import androidx.compose.material3.NavigationBarItemDefaults
+import androidx.compose.material3.Scaffold
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.dp
+import io.github.idarkdeveloper.mizan.data.Store
+
+private data class Tab(val label: String, val icon: ImageVector)
+
+private val tabs = listOf(
+    Tab("Today", Icons.Outlined.Home),
+    Tab("Exercise", Icons.Outlined.DirectionsRun),
+    Tab("Meal", Icons.Outlined.Restaurant),
+    Tab("Care", Icons.Outlined.WaterDrop),
+    Tab("Routine", Icons.Outlined.CalendarMonth),
+    Tab("More", Icons.Outlined.MoreHoriz),
+)
+
+/** The app frame: six tabs at the bottom, the chosen screen above. */
+@Composable
+fun MizanApp(store: Store) {
+    var tab by rememberSaveable { mutableIntStateOf(0) }
+    Scaffold(
+        containerColor = Garden.Bg,
+        bottomBar = {
+            NavigationBar(containerColor = Garden.Surface) {
+                tabs.forEachIndexed { i, t ->
+                    NavigationBarItem(
+                        selected = tab == i,
+                        onClick = { tab = i },
+                        icon = { Icon(t.icon, contentDescription = null) },
+                        label = { Text(t.label, maxLines = 1) },
+                        colors = NavigationBarItemDefaults.colors(
+                            selectedIconColor = Garden.Apricot, selectedTextColor = Garden.Apricot,
+                            indicatorColor = Garden.Surface2,
+                            unselectedIconColor = Garden.Muted, unselectedTextColor = Garden.Muted,
+                        ),
+                    )
+                }
+            }
+        },
+    ) { pad ->
+        Box(
+            Modifier
+                .fillMaxSize()
+                .background(Brush.verticalGradient(listOf(Garden.BgTop, Garden.Bg)))
+                .padding(pad),
+        ) {
+            if (tab == 0) TodayScreen(store) else ComingSoon(tabs[tab].label)
+        }
+    }
+}
+
+/** A tab that has not been rebuilt in Kotlin yet. */
+@Composable
+private fun ComingSoon(name: String) {
+    Column(
+        Modifier.fillMaxSize().padding(32.dp),
+        verticalArrangement = Arrangement.Center,
+        horizontalAlignment = Alignment.CenterHorizontally,
+    ) {
+        Text(name, style = MaterialTheme.typography.displaySmall, color = Garden.Text)
+        Text(
+            "This part is still being rebuilt. Use the current Mizan app for it until then.",
+            color = Garden.Muted, textAlign = TextAlign.Center, modifier = Modifier.padding(top = 8.dp),
+        )
+    }
+}

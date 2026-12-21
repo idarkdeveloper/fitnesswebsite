@@ -1,0 +1,68 @@
+plugins {
+    id("com.android.application")
+    id("org.jetbrains.kotlin.android")
+    id("org.jetbrains.kotlin.plugin.compose")
+    id("io.github.takahirom.roborazzi")
+}
+
+// The native (Kotlin + Jetpack Compose) Mizan app. It installs beside the web-based app until it has caught up.
+val mzVersionCode = (project.findProperty("mzVersionCode") as String?)?.toIntOrNull() ?: 1
+val ksFile = System.getenv("PF_KEYSTORE_FILE")
+val ksPass = System.getenv("PF_KEYSTORE_PASSWORD")
+
+android {
+    namespace = "io.github.idarkdeveloper.mizan"
+    compileSdk = 36
+
+    defaultConfig {
+        applicationId = "io.github.idarkdeveloper.mizan"
+        minSdk = 26
+        targetSdk = 36
+        versionCode = mzVersionCode
+        versionName = "0.1.$mzVersionCode"
+    }
+    signingConfigs {
+        if (ksFile != null && ksPass != null) create("release") {
+            storeFile = file(ksFile); storePassword = ksPass; keyAlias = "pulsefit"; keyPassword = ksPass
+        }
+    }
+    buildTypes {
+        release {
+            isMinifyEnabled = true
+            isShrinkResources = true
+            proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"))
+            signingConfig = signingConfigs.findByName("release") ?: signingConfigs.getByName("debug")
+        }
+    }
+    compileOptions { sourceCompatibility = JavaVersion.VERSION_21; targetCompatibility = JavaVersion.VERSION_21 }
+    kotlin { jvmToolchain(21) }
+    buildFeatures { compose = true }
+    testOptions {
+        unitTests {
+            isIncludeAndroidResources = true
+            all { test ->
+                // Screenshot tests render the screens on the build machine (no phone needed).
+                test.systemProperty("robolectric.graphicsMode", "NATIVE")
+                System.getenv("ROBOLECTRIC_REPO")?.let { test.systemProperty("robolectric.dependency.repo.url", it) }
+                System.getenv("ROBOLECTRIC_PROXY_PORT")?.let { test.systemProperty("robolectric.dependency.proxy.host", "127.0.0.1"); test.systemProperty("robolectric.dependency.proxy.port", it) }
+            }
+        }
+    }
+}
+
+dependencies {
+    implementation(platform("androidx.compose:compose-bom:2025.09.00"))
+    implementation("androidx.core:core-ktx:1.17.0")
+    implementation("androidx.activity:activity-compose:1.11.0")
+    implementation("androidx.compose.ui:ui")
+    implementation("androidx.compose.foundation:foundation")
+    implementation("androidx.compose.material3:material3")
+    implementation("androidx.compose.material:material-icons-extended")
+
+    debugImplementation("androidx.compose.ui:ui-test-manifest")
+    testImplementation("junit:junit:4.13.2")
+    testImplementation("org.robolectric:robolectric:4.16")
+    testImplementation("androidx.compose.ui:ui-test-junit4")
+    testImplementation("io.github.takahirom.roborazzi:roborazzi:1.50.0")
+    testImplementation("io.github.takahirom.roborazzi:roborazzi-compose:1.50.0")
+}

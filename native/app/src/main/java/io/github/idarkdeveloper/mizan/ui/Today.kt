@@ -88,6 +88,7 @@ import io.github.idarkdeveloper.mizan.data.Content
 import io.github.idarkdeveloper.mizan.data.Store
 import io.github.idarkdeveloper.mizan.data.todayKey
 import io.github.idarkdeveloper.mizan.data.with
+import io.github.idarkdeveloper.mizan.data.shiftOn
 import io.github.idarkdeveloper.mizan.data.healthDenied
 import io.github.idarkdeveloper.mizan.data.watchText
 import java.time.LocalTime
@@ -127,13 +128,16 @@ fun TodayScreen(store: Store, content: Content, onRoutine: () -> Unit, onWorkout
     val training = content.training(store)
     inner?.let { route ->
         val back = { inner = null }
-        BackHandler { back() }
+        BackHandler { if (route.startsWith("care:")) inner = "care" else back() }
         MealPage {
             when {
                 route == "plan" -> PlanPage(store, content, day, back) { inner = "routine" }
                 route == "routine" -> RoutinePicker(training, back)
                 route == "intro" -> IntroPage(store, back)
                 route == "health" -> HealthPage(store, content, back)
+                route == "care" -> SelfCarePage(store, content, day, back) { inner = "care:$it" }
+                route.startsWith("care:") -> content.care(store).routine(route.removePrefix("care:"))
+                    ?.let { CareRoutineView(store, content, it, day) { inner = "care" } } ?: back()
                 else -> GroceryPage(store, content, day, route.substringAfter(':').toIntOrNull() ?: 0, back)
             }
         }
@@ -165,6 +169,7 @@ fun TodayScreen(store: Store, content: Content, onRoutine: () -> Unit, onWorkout
             climate = store.weatherNow().let { if (it.isEmpty()) "" else "Outside $it" },
             onName = { naming = true },
             onStreak = { streakInfo = !streakInfo },
+            onCare = { inner = "care" },
         )
         if (streakInfo) Panel {
             Text("Activity streak", style = MaterialTheme.typography.titleMedium, color = Garden.Text)
@@ -258,6 +263,40 @@ private fun WatchLine(store: Store, day: String, onOpen: () -> Unit) {
     val title = if (watch.isEmpty()) "Steps, sleep and weight come from Samsung Health" else "Watch today: $watch"
     val sub = "Health Connect · synced ${healthAgo(store.healthState.optString("last"))}"
     RowGroup(listOf({ ListRow(title, sub, onOpen) { Chevron() } }))
+}
+
+/** "Self-care & home" (the web app's careCard): today's routines with their ticks, opened from the Care plant. */
+@Composable
+internal fun SelfCarePage(store: Store, content: Content, day: String, back: () -> Unit, onOpen: (String) -> Unit) {
+    val list = content.care(store).forDay(day)
+    val shift = content.shifts[store.shiftOn(day)]
+    val weekend = LocalDate.parse(day).dayOfWeek.value >= 6
+    ScreenHeader("Self-care & home", shift?.let { "${it.name} · timed around it" } ?: if (weekend) "Weekend: deeper care, laundry and cleaning" else "Day off", back)
+    Text("${list.count { isDone(store, day, "care:${it.id}") }} of ${list.size} done", color = Garden.Muted, fontSize = 14.sp)
+    RowGroup(list.map { r ->
+        {
+            val on = isDone(store, day, "care:${r.id}")
+            val kind = r.kind.ifEmpty { if ("hair" in r.id) "Hair" else if ("beard" in r.id) "Beard" else "Skin" }
+            Row(Modifier.fillMaxWidth().padding(start = 6.dp, end = 12.dp), verticalAlignment = Alignment.CenterVertically) {
+                Box(
+                    Modifier.size(48.dp).clip(CircleShape).clickable(role = Role.Checkbox) { tickCare(store, content, day, r.id, if (on) 0 else r.full) }
+                        .semantics(mergeDescendants = true) { contentDescription = "${r.title}: ${if (on) "done, tap to undo" else "mark done"}" },
+                    contentAlignment = Alignment.Center,
+                ) { Tick(on) }
+                Row(Modifier.weight(1f).clickable(role = Role.Button) { onOpen(r.id) }.heightIn(min = 56.dp).padding(start = 6.dp, top = 10.dp, bottom = 10.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Column(Modifier.weight(1f)) {
+                        Text(r.at, color = Garden.Lilac, fontFamily = FontFamily.Serif, fontSize = 14.sp)
+                        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            Text(r.title, color = if (on) Garden.Muted else Garden.Text, fontSize = 17.sp, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f, fill = false))
+                            if (!r.title.startsWith(kind)) Text(kind, color = Garden.Text, fontSize = 12.sp, modifier = Modifier.clip(CircleShape).background(Garden.Surface2).padding(horizontal = 8.dp, vertical = 2.dp))
+                        }
+                        if (r.sub.isNotEmpty()) Text(r.sub, color = Garden.Muted, fontSize = 14.sp)
+                    }
+                    Chevron()
+                }
+            }
+        }
+    })
 }
 
 /* ---------- Mood ---------- */

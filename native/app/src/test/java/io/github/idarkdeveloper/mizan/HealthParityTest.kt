@@ -1,7 +1,13 @@
 package io.github.idarkdeveloper.mizan
 
 import androidx.activity.ComponentActivity
+import androidx.compose.ui.semantics.SemanticsActions
+import androidx.compose.ui.semantics.getOrNull
+import androidx.compose.ui.test.SemanticsMatcher
+import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
+import androidx.compose.ui.test.onFirst
+import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.onRoot
@@ -228,5 +234,21 @@ class HealthParityTest {
         rule.runOnUiThread { sync(store, Fake(todaySteps = 9100.0), LocalDateTime.now()) }
         rule.mainClock.advanceTimeBy(1500)
         rule.onNodeWithText("9,100", useUnmergedTree = true).assertExists()
+    }
+
+    @Test fun selfCareOpensFromTheCarePlant() {
+        val store = store()
+        val content = Content(rule.activity)
+        rule.setContent { MizanTheme { MizanApp(store, content) } }
+        rule.mainClock.advanceTimeBy(3000)
+        rule.onNode(SemanticsMatcher("opens Self-care") { it.config.getOrNull(SemanticsActions.OnClick)?.label == "Open Self-care & home" }).performClick()
+        rule.mainClock.advanceTimeBy(600)
+        rule.onNodeWithText("Self-care & home").assertExists()
+        val routines = content.care(store).forDay(day(0))
+        rule.onNodeWithText("0 of ${routines.size} done").assertExists()
+        rule.onAllNodes(hasContentDescription("${routines.first().title}: mark done")).onFirst().performClick()
+        rule.mainClock.advanceTimeBy(600)
+        rule.onNodeWithText("1 of ${routines.size} done").assertExists()
+        shot("self-care")
     }
 }

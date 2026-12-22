@@ -442,13 +442,13 @@ internal fun RestChips(seconds: Int, onPick: (Int) -> Unit) = Chips(REST_OPTIONS
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
 internal fun Chips(options: List<Pair<String, String>>, chosen: String, onPick: (String) -> Unit) {
-    FlowRow(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+    FlowRow(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
         options.forEach { (id, label) ->
             val on = id == chosen
             Box(
                 Modifier.clip(RoundedCornerShape(50)).background(if (on) Garden.Apricot else Garden.Surface2)
                     .clickable(role = Role.RadioButton) { onPick(id) }.semantics { contentDescription = if (on) "$label, chosen" else label }
-                    .heightIn(min = 48.dp).padding(horizontal = 16.dp),
+                    .heightIn(min = 48.dp).padding(horizontal = 12.dp),
                 contentAlignment = Alignment.Center,
             ) { Text(if (on) "✓ $label" else label, color = if (on) Garden.Ink else Garden.Text, fontWeight = if (on) FontWeight.Bold else FontWeight.Normal) }
         }

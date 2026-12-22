@@ -13,6 +13,15 @@ import androidx.compose.ui.test.performScrollTo
 import com.github.takahirom.roborazzi.captureRoboImage
 import io.github.idarkdeveloper.mizan.data.Content
 import io.github.idarkdeveloper.mizan.data.Draft
+import io.github.idarkdeveloper.mizan.data.ReminderSettings
+import io.github.idarkdeveloper.mizan.data.Reminders
+import io.github.idarkdeveloper.mizan.data.nextPlan
+import io.github.idarkdeveloper.mizan.data.nextWater
+import io.github.idarkdeveloper.mizan.data.nextWorkout
+import io.github.idarkdeveloper.mizan.data.planText
+import io.github.idarkdeveloper.mizan.data.planTitle
+import io.github.idarkdeveloper.mizan.data.trainText
+import io.github.idarkdeveloper.mizan.data.waterTimes
 import io.github.idarkdeveloper.mizan.data.Store
 import io.github.idarkdeveloper.mizan.data.Workout
 import io.github.idarkdeveloper.mizan.data.WorkoutEntry
@@ -21,6 +30,7 @@ import io.github.idarkdeveloper.mizan.data.average7
 import io.github.idarkdeveloper.mizan.data.weeklyRate
 import io.github.idarkdeveloper.mizan.data.deleteWorkout
 import io.github.idarkdeveloper.mizan.data.evaluate
+import io.github.idarkdeveloper.mizan.data.inWaterHours
 import io.github.idarkdeveloper.mizan.data.obj
 import io.github.idarkdeveloper.mizan.data.streakOf
 import io.github.idarkdeveloper.mizan.data.todayKey
@@ -42,6 +52,9 @@ import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
 import java.time.Instant
 import java.time.LocalDate
+import java.time.LocalDateTime
+import java.time.LocalTime
+import org.robolectric.Shadows.shadowOf
 
 /** The web app's training rules, and pictures of the workout screens. */
 @RunWith(RobolectricTestRunner::class)
@@ -201,5 +214,55 @@ class TrainingTest {
         assertEquals(3, store.life("cur")!!.optInt("pushups"))
         rule.onNodeWithText("Form cues").performScrollTo().performClick()
         shot("progression-cues")
+    }
+
+    private fun at(day: Int, hour: Int, minute: Int = 0) = LocalDateTime.of(2026, 12, day, hour, minute)      // 22 December is a Tuesday
+
+    @Test fun reminderTimes() {
+        val daily = ReminderSettings.Daily(true, "18:00"); val tts = listOf(2, 4, 6)
+        assertNull(nextWorkout(at(22, 9), daily.copy(enabled = false), tts) { false })
+        assertEquals(at(22, 18), nextWorkout(at(22, 9), daily, tts) { false })
+        assertEquals(at(24, 18), nextWorkout(at(22, 18), daily, tts) { false })                  // the time has passed
+        assertEquals(at(24, 18), nextWorkout(at(22, 9), daily, tts) { it.dayOfMonth == 22 })     // already trained
+        assertNull(nextWorkout(at(22, 9), daily, emptyList()) { false })
+        val plan = ReminderSettings.Plan()                                                       // default: on, Friday 18:00
+        assertEquals(at(25, 18), nextPlan(at(22, 9), plan))
+        assertEquals(LocalDateTime.of(2027, 1, 1, 18, 0), nextPlan(at(25, 18), plan))
+        assertEquals(at(27, 10, 30), nextPlan(at(22, 9), ReminderSettings.Plan(true, 0, "10:30")))   // 0 is Sunday
+        val water = ReminderSettings.Water(true, 1.5, "09:00", "13:00")
+        assertEquals(listOf("09:00", "10:30", "12:00"), waterTimes(water).map { it.toString() })
+        assertEquals(at(22, 10, 30), nextWater(at(22, 9), water, false))
+        assertEquals(at(23, 9), nextWater(at(22, 12), water, false))
+        assertEquals(at(23, 9), nextWater(at(22, 9), water, true))                               // goal reached: nothing more today
+        assertTrue(inWaterHours(water, LocalTime.of(12, 30)))
+        assertTrue(!inWaterHours(water, LocalTime.of(3, 0)) && !inWaterHours(water, LocalTime.of(14, 0)))
+        assertEquals(24, waterTimes(ReminderSettings.Water(true, 0.5, "00:00", "23:59")).size)
+    }
+
+    @Test fun reminderWordingAndSettings() {
+        assertEquals("Pushups and Leg Raises today. A few sets is all it takes!", trainText(listOf("Pushups", "Leg Raises")))
+        assertEquals("Groceries for next week", planTitle(5))
+        assertEquals("Next week's meal plan is ready. Check the grocery list and shop tomorrow.", planText(5))
+        assertEquals("This week's groceries", planTitle(1))
+        val store = Store(rule.activity)
+        assertEquals(ReminderSettings(), store.reminders)
+        store.importCloud(JSONObject("""{"reminders":{"daily":{"enabled":true,"time":"07:30"},"plan":{"enabled":false,"day":6,"time":"09:00"},"water":{"enabled":true,"every":3,"from":"08:00","to":"20:00"}}}"""))
+        val saved = Store(rule.activity).reminders
+        assertEquals("07:30", saved.daily.time); assertEquals(false, saved.plan.enabled); assertEquals(3.0, saved.water.every, 0.0); assertTrue(store.waterReminder)
+        Reminders.schedule(rule.activity, store, Content(rule.activity))
+        val alarms = shadowOf(rule.activity.getSystemService(android.app.AlarmManager::class.java))
+        assertEquals(2, alarms.scheduledAlarms.size)                                             // workout and water; the plan is off
+        Reminders.test(rule.activity)
+        assertEquals(1, shadowOf(rule.activity.getSystemService(android.app.NotificationManager::class.java)).size())
+    }
+
+    @Test fun reminderSettingsInProfile() {
+        val store = Store(rule.activity)
+        rule.setContent { MizanTheme { MizanApp(store, Content(rule.activity)) } }
+        rule.onNodeWithText("More").performClick()
+        rule.onNodeWithText("Profile & settings").performScrollTo().performClick()
+        rule.onNodeWithContentDescription("Daily reminder").performScrollTo().performClick()
+        assertEquals(true, store.reminders.daily.enabled)
+        shot("profile-reminders")
     }
 }

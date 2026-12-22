@@ -48,6 +48,7 @@ class Store(context: Context) {
     fun export(): String = JSONObject().apply {
         put("app", "mizan-native"); put("name", name)
         put("goals", JSONObject().put("water", waterGoal.toDouble()).put("steps", stepGoal.toDouble()).put("sleep", sleepGoal.toDouble()).put("weight", (goalWeight ?: 0f).toDouble()))
+        put("reminders", reminders.json())
         put("log", JSONObject().also { o -> for ((k, v) in log) o.put(k, v.toDouble()) })
         put("life", JSONObject().also { o -> for ((k, v) in life) o.put(k, v) })
     }.toString(2)
@@ -71,9 +72,14 @@ class Store(context: Context) {
     fun changeDraft(json: String?) { draft = json; prefs.edit().apply { if (json == null) remove("draft") else putString("draft", json) }.apply() }
 
     /* ---------- Phone features ---------- */
-    var waterReminder by mutableStateOf(prefs.getBoolean("waterReminder", false)); private set
+    /** The reminder settings (the web app's `reminders`). An earlier version only had a water on/off switch. */
+    var reminders by mutableStateOf(prefs.getString("reminders", null)?.let { runCatching { ReminderSettings.from(JSONObject(it)) }.getOrNull() }
+        ?: ReminderSettings(water = ReminderSettings.Water(enabled = prefs.getBoolean("waterReminder", false)))); private set
+    fun changeReminders(value: ReminderSettings) { reminders = value; prefs.edit().putString("reminders", value.json().toString()).apply() }
+    /** True once, the first time the app is opened: the moment to ask Android for permission to notify. */
+    fun firstNotificationAsk(): Boolean = !prefs.getBoolean("askedNotify", false).also { prefs.edit().putBoolean("askedNotify", true).apply() }
+    val waterReminder: Boolean get() = reminders.water.enabled
     var healthConnected by mutableStateOf(prefs.getBoolean("health", false)); private set
-    fun changeWaterReminder(on: Boolean) { waterReminder = on; prefs.edit().putBoolean("waterReminder", on).apply() }
     fun changeHealth(on: Boolean) { healthConnected = on; prefs.edit().putBoolean("health", on).apply() }
 
     /** Read the daily log again from the phone's storage (a notification button may have added a glass while the app was closed). */
@@ -126,6 +132,7 @@ class Store(context: Context) {
     private fun importTraining(data: JSONObject) {
         if (data.has("restSeconds")) changeRest(data.optInt("restSeconds", restSeconds))
         if (data.has("warmup")) changeWarmup(data.optBoolean("warmup", true))
+        data.optJSONObject("reminders")?.let { changeReminders(ReminderSettings.from(it)) }
         data.optJSONObject("joined")?.takeIf { it.length() > 0 }?.let { life["joined"] = it }
         data.optJSONObject("videos")?.takeIf { it.length() > 0 }?.let { life["videos"] = it }
         val deleted = life["wo-del"]
@@ -142,7 +149,7 @@ class Store(context: Context) {
     fun reset() {
         log.clear(); life.clear(); prefs.edit().clear().apply()
         restSeconds = 90; rate = 1f; warmup = true; voice = true; draft = null
-        name = ""; email = ""; lastImport = 0L; waterReminder = false; healthConnected = false; goalWeight = null; waterGoal = 2500f; stepGoal = 9000f; sleepGoal = 450f; theme = "garden"
+        name = ""; email = ""; lastImport = 0L; reminders = ReminderSettings(); healthConnected = false; goalWeight = null; waterGoal = 2500f; stepGoal = 9000f; sleepGoal = 450f; theme = "garden"
     }
 
     var goalWeight by mutableStateOf(prefs.getFloat("goalWeight", 0f).takeIf { it > 0f })

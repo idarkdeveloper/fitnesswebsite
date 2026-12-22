@@ -1,5 +1,6 @@
 package io.github.idarkdeveloper.mizan.ui
 
+import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -58,8 +59,7 @@ import io.github.idarkdeveloper.mizan.data.average7
 import io.github.idarkdeveloper.mizan.data.latestOn
 import io.github.idarkdeveloper.mizan.data.mondayOfDay
 import io.github.idarkdeveloper.mizan.data.str
-import io.github.idarkdeveloper.mizan.data.topUps
-import io.github.idarkdeveloper.mizan.data.targets
+import io.github.idarkdeveloper.mizan.data.groceryList
 import io.github.idarkdeveloper.mizan.data.weighIns
 import io.github.idarkdeveloper.mizan.data.workouts
 import java.time.LocalDate
@@ -111,19 +111,24 @@ internal fun planBanner(store: Store, today: String, now: LocalTime = LocalTime.
     if (!dueNow && !(t > r && t <= 5)) return null
     val week = if (t >= 4) 1 else 0
     val start = LocalDate.parse(mondayOfDay(today)).plusWeeks(week.toLong()).toString()
-    if ((store.life("gro:$start")?.length() ?: 0) > 0) return null     // already shopping from the list
+    if (store.grocery.keys().asSequence().any { it.startsWith("$start|") }) return null     // already shopping from the list
     val whenText = when (t) { 5 -> " Shops are closed tomorrow, so shop today."; 4 -> " Shop tomorrow: shops are closed on Sunday."; else -> "" }
     return (if (week == 1) "Next week's meal plan is ready." else "This week's meal plan is ready.") + whenText to week
 }
 
-/** The grocery list of this week (0) or next week (1), opened from the banner. */
+/** The grocery list of this week (0) or next week (1), opened from the banner; a row's name opens its sheet. */
 @Composable
 internal fun GroceryPage(store: Store, content: Content, today: String, week: Int, back: () -> Unit) {
     val start = LocalDate.parse(mondayOfDay(today)).plusWeeks(week.toLong()).toString()
-    val target = store.targets(today)
-    val list = content.grocery(start, store) { topUps(it, target, content.dishes) }
+    var item by rememberSaveable { mutableStateOf<String?>(null) }      // "<ingredient>|<need>"
+    item?.let {
+        BackHandler { item = null }
+        val (ing, need) = it.split('|')
+        GroceryItemView(store, content, start, ing, need.toDouble()) { item = null }
+        return
+    }
     ScreenHeader("Groceries", "${if (week == 1) "Next week" else "This week"} · ${LocalDate.parse(start).format(DAY_MONTH)} – ${LocalDate.parse(start).plusDays(6).format(DAY_MONTH)}", back)
-    GroceryList(store, content, start, week == 1, list)
+    GroceryList(store, content, start, week == 1, content.groceryList(store, start)) { ing, need -> item = "$ing|$need" }
 }
 
 /* ---------- My day ---------- */

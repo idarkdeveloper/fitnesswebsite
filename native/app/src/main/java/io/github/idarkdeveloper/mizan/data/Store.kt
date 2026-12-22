@@ -101,6 +101,7 @@ class Store(context: Context) {
         put("log", JSONObject().also { o -> for ((k, v) in log) o.put(k, v.toDouble()) })
         put("life", JSONObject().also { o -> for ((k, v) in life) o.put(k, v) })
         put("meals", JSONArray(mealLog))
+        put("grocery", grocery)
         put("foods", JSONObject().also { o -> for ((k, v) in savedFoods) o.put(k, v) })
     }.toString(2)
 
@@ -173,6 +174,7 @@ class Store(context: Context) {
         }
         data.optJSONObject("hprofile")?.let { importProfile(it) }
         importFood(data)
+        importGrocery(data)
         var logs = 0; var entries = 0
         data.optJSONObject("hlog")?.let { h ->
             for (k in h.keys()) {
@@ -255,6 +257,43 @@ class Store(context: Context) {
         data.optJSONObject("foods")?.let { f -> for (k in f.keys()) f.optJSONObject(k)?.let { foodPut(k, it) } }
     }
 
+    /* ---------- What you recorded on the grocery list: the web app's state.grocery (see Grocery.kt) ---------- */
+    /** "<monday>|<ingredient>" -> 1, or an object. Replaced on every change, never edited in place. */
+    var grocery by mutableStateOf(runCatching { JSONObject(prefs.getString("grocery", "{}") ?: "{}") }.getOrDefault(JSONObject())); private set
+
+    private fun keepGrocery(next: JSONObject) { grocery = next; prefs.edit().putString("grocery", next.toString()).apply() }
+
+    fun groceryPut(key: String, value: Any?) {
+        if (value == null && !grocery.has(key)) return
+        if (value == null) gone("grocery.$key")
+        keepGrocery(grocery.with(key to value))
+    }
+
+    /**
+     * The account's grocery notes. They are not uploaded yet, so this is a three-way merge against what the account
+     * held last time ("grocerySeen"): only what changed there since then replaces or removes what is on this phone.
+     */
+    private fun importGrocery(data: JSONObject) {
+        val theirs = data.optJSONObject("grocery") ?: return
+        val seen = runCatching { JSONObject(prefs.getString("grocerySeen", "{}") ?: "{}") }.getOrDefault(JSONObject())
+        fun same(a: Any?, b: Any?) = SyncCore.stable(a) == SyncCore.stable(b)
+        var next = grocery
+        for (k in theirs.keys()) if (!seen.has(k) || !same(seen.opt(k), theirs.opt(k))) next = next.with(k to SyncCore.copy(theirs.opt(k)))
+        for (k in seen.keys()) if (!theirs.has(k) && same(next.opt(k), seen.opt(k))) next = next.with(k to null)
+        keepGrocery(next)
+        prefs.edit().putString("grocerySeen", theirs.toString()).apply()
+    }
+
+    /** Once: earlier versions kept the ticks in the planner map as "gro:<monday>" { ingredient: true }. */
+    private fun migrateGroceryTicks() {
+        for ((monday, ticks) in lifeList("gro:")) {
+            var next = grocery
+            for (ing in ticks.keys()) if (ticks.optBoolean(ing) && !next.has("$monday|$ing")) next = next.with("$monday|$ing" to 1)
+            keepGrocery(next)
+            quietly { lifePut("gro:$monday", null) }
+        }
+    }
+
     /** All logged values of one field between two days, oldest first. */
     fun series(field: String, from: String, to: String): List<Pair<String, Float>> =
         log.entries.filter { it.key.substringAfter('|') == field && it.key.substringBefore('|').let { d -> d >= from && d <= to } }
@@ -279,14 +318,14 @@ class Store(context: Context) {
 
     /** Empty the log, planner, food and goal weight, keeping the sign-in and the backups: a backup file is about to replace them. Nothing is recorded as removed. */
     fun clearData() {
-        log.clear(); life.clear(); changeMealLog(emptyList()); myFoods.clear(); prefs.edit().remove("foods").apply()
+        log.clear(); life.clear(); changeMealLog(emptyList()); myFoods.clear(); grocery = JSONObject(); prefs.edit().remove("foods").remove("grocery").remove("grocerySeen").apply()
         goalWeight = null; prefs.edit().putFloat("goalWeight", 0f).apply(); persist()
     }
 
     /** Delete everything and start again. */
     fun reset() {
         epoch++; syncDir.deleteRecursively(); removed.clear(); syncOn = false; lastSync = 0L; lastSyncResult = ""
-        log.clear(); life.clear(); eaten.clear(); myFoods.clear(); prefs.edit().clear().apply()
+        log.clear(); life.clear(); eaten.clear(); myFoods.clear(); grocery = JSONObject(); prefs.edit().clear().apply()
         restSeconds = 90; rate = 1f; warmup = true; voice = true; draft = null
         name = ""; email = ""; lastImport = 0L; reminders = ReminderSettings(); healthConnected = false; goalWeight = null; waterGoal = 2500f; stepGoal = 9000f; sleepGoal = 450f; theme = "garden"
         seed()
@@ -323,7 +362,7 @@ class Store(context: Context) {
     /* ---------- The planner map: the same keys as the web app's state.life ----------
        "j:<day>" journal · "ev:<id>" event · "hab:<id>" habit · "g:<id>" goal · "b:<id>" book · "m:<id>" money entry
        "v:<id>" vision card · "n:<id>" note · "r:<monday>" Sunday reset · "areas" ratings · "cfg" { budget }
-       Native only (never written to the account's life): "tr" { routineId, trainingDays }, "hp", "gro:<monday>", and below.
+       Native only (never written to the account's life): "tr" { routineId, trainingDays }, "hp", and below.
        Training (not in the web's state.life): "cur", "lv", "joined", "videos" mirror the web's state.current / levels / joined / videos,
        "wo:<id>" is one entry of the web's state.workouts, "wo-del" remembers workouts deleted on this phone            */
     private val life = mutableStateMapOf<String, JSONObject>()
@@ -335,6 +374,7 @@ class Store(context: Context) {
         }
         // Once: earlier versions kept the plan and training days inside "cfg", which is the web app's budget entry.
         life["cfg"]?.let { if (it.has("routineId") || it.has("trainingDays")) quietly { lifePut("cfg", it) } }
+        migrateGroceryTicks()
         seed()
     }
 

@@ -84,7 +84,7 @@ internal fun deleteFood(store: Store, m: JSONObject) {
 }
 
 @Composable
-private fun Ring(fraction: Float, center: String) {
+internal fun Ring(fraction: Float, center: String) {
     Box(Modifier.size(84.dp), contentAlignment = Alignment.Center) {
         val track = Garden.Surface2; val fill = Garden.Apricot
         Canvas(Modifier.size(84.dp)) {

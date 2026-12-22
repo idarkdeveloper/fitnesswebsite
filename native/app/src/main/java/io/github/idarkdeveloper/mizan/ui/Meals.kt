@@ -51,6 +51,13 @@ import io.github.idarkdeveloper.mizan.data.Content
 import io.github.idarkdeveloper.mizan.data.PlannedMeal
 import io.github.idarkdeveloper.mizan.data.ShiftInfo
 import io.github.idarkdeveloper.mizan.data.Store
+import io.github.idarkdeveloper.mizan.data.breadKind
+import io.github.idarkdeveloper.mizan.data.changeBread
+import io.github.idarkdeveloper.mizan.data.dislikes
+import io.github.idarkdeveloper.mizan.data.groceryList
+import io.github.idarkdeveloper.mizan.data.ingShort
+import io.github.idarkdeveloper.mizan.data.subsFor
+import io.github.idarkdeveloper.mizan.data.toggleDislike
 import io.github.idarkdeveloper.mizan.data.mondayOfDay
 import io.github.idarkdeveloper.mizan.data.qtyName
 import io.github.idarkdeveloper.mizan.data.shiftDays
@@ -93,7 +100,7 @@ fun MealsScreen(store: Store, content: Content) {
     var tab by rememberSaveable { mutableIntStateOf(0) }            // 0 = Meals, 1 = Grocery
     var weekPick by rememberSaveable { mutableIntStateOf(-1) }      // -1 = automatic: the Grocery tab shows next week from Friday
     var picked by rememberSaveable { mutableIntStateOf(-1) }        // the day of the week on screen, -1 = the usual one
-    var inner by rememberSaveable { mutableStateOf<String?>(null) } // null, "shift" or "recipe|<dish>|<portions>"
+    var inner by rememberSaveable { mutableStateOf<String?>(null) } // null, "shift", "dislikes", "recipe|<dish>|<portions>" or "item|<ingredient>|<need>"
     var logPick by rememberSaveable { mutableStateOf<String?>(null) }   // the day of the food log on screen, null = today
     var food by rememberSaveable { mutableStateOf<String?>(null) }      // a food screen, or "history"
     var pours by remember { mutableIntStateOf(0) }
@@ -114,10 +121,12 @@ fun MealsScreen(store: Store, content: Content) {
     val v = inner
     if (v != null) {
         MealPage {
-            if (v == "shift") ShiftView(store, content, start) { inner = null }
-            else {
-                val (_, id, n) = v.split('|')
-                content.dishes[id]?.let { RecipeView(content, it, n.toDouble()) { inner = null } } ?: run { inner = null }
+            val part = v.split('|')
+            when (part[0]) {
+                "shift" -> ShiftView(store, content, start) { inner = null }
+                "dislikes" -> DislikesView(store, content) { inner = null }
+                "item" -> GroceryItemView(store, content, start, part[1], part[2].toDouble()) { inner = null }
+                else -> content.dishes[part[1]]?.let { RecipeView(content, it, part[2].toDouble(), content.subsFor(store, start)) { inner = null } } ?: run { inner = null }
             }
         }
         return
@@ -126,18 +135,17 @@ fun MealsScreen(store: Store, content: Content) {
     var editWater by remember { mutableStateOf(false) }
     if (editWater) NumberDialog(if (logDay == today) "Water today" else "Water on ${shortDate(logDay)}", "ml", store.get(logDay, "water"), 0f, 10000f, false, { editWater = false }) { store.set(logDay, "water", it); editWater = false }
     val sel = if (picked >= 0) picked else if (week == 1) 0 else ti
-    val target = store.targets(today)          // today's target applies to the whole week
-    val grocery = content.grocery(start, store) { topUps(it, target, content.dishes) }
+    val grocery = content.groceryList(store, start)
     MealPage(scroll) {
         val short = DateTimeFormatter.ofPattern("d MMM", Locale.UK)
         ScreenHeader("Meal", "Indian, from German shops · ${LocalDate.parse(start).format(short)} – ${LocalDate.parse(start).plusDays(6).format(short)}")
-        Segmented(listOf("Meals", "Grocery · ${grocery.sumOf { it.second.size }}"), tab) { i ->
+        Segmented(listOf("Meals", "Grocery · ${grocery.items.size}"), tab) { i ->
             if (i == 0 && weekPick < 0) weekPick = week       // coming back keeps the week you were looking at
             if (tab != i) picked = -1
             tab = i
         }
         Segmented(listOf("This week", if (ti >= 4) "Next week · ready" else "Next week"), week, Role.RadioButton) { weekPick = it; picked = -1 }
-        if (tab == 1) GroceryList(store, content, start, week == 1, grocery)
+        if (tab == 1) GroceryList(store, content, start, week == 1, grocery) { ing, need -> inner = "item|$ing|$need" }
         else {
             if (week == 0) {
                 DayNavigator(logDay, today) { logPick = it.takeIf { d -> d < today } }
@@ -146,7 +154,7 @@ fun MealsScreen(store: Store, content: Content) {
                 FoodCard(store, content, logDay, planTicks = false) { food = it }
                 RowGroup(listOf({ ListRow("History", "Calories and protein, last 14 days", onClick = { food = "history" }) { Chevron() } }))
             }
-            WeekPlan(store, content, today, start, sel, onPick = { picked = it }, onShift = { inner = "shift" }, onRecipe = { id, n -> inner = "recipe|$id|$n" })
+            WeekPlan(store, content, today, start, sel, onPick = { picked = it }, onShift = { inner = "shift" }, onDislikes = { inner = "dislikes" }, onRecipe = { id, n -> inner = "recipe|$id|$n" })
         }
         Text("General healthy-eating guidance, not medical advice. If you have diabetes, kidney problems or take regular medication, check the plan with your doctor or a dietitian first.", color = Garden.Muted, fontSize = 13.sp)
     }
@@ -154,12 +162,16 @@ fun MealsScreen(store: Store, content: Content) {
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-private fun WeekPlan(store: Store, content: Content, today: String, start: String, sel: Int, onPick: (Int) -> Unit, onShift: () -> Unit, onRecipe: (String, Double) -> Unit) {
+private fun WeekPlan(store: Store, content: Content, today: String, start: String, sel: Int, onPick: (Int) -> Unit, onShift: () -> Unit, onDislikes: () -> Unit, onRecipe: (String, Double) -> Unit) {
     Text("Meal plan", style = MaterialTheme.typography.headlineSmall, color = Garden.Text)
     val weekShift = content.shifts[store.shiftForWeek(start)]
     RowGroup(listOf({
         ListRow(weekShift?.let { "${it.name}, ${it.hours}" } ?: "No shift this week",
             if (weekShift != null) "${daysText(store.shiftDays())} · meals timed around it" else "Working shifts? Set them and meals are timed around them", onClick = onShift) { Chevron() }
+    }, {
+        val dl = store.dislikes()
+        ListRow("Foods you don't eat", (if (dl.isNotEmpty()) "${dl.joinToString(", ") { dislikeName(content, it) }} · left out of the plan" else "None. Tap to leave something out") +
+            (if (store.breadKind() == "durum") " · Dürüm instead of roti" else ""), onClick = onDislikes) { Chevron() }
     }))
 
     val days = (0..6).map { LocalDate.parse(start).plusDays(it.toLong()) }
@@ -183,7 +195,8 @@ private fun WeekPlan(store: Store, content: Content, today: String, start: Strin
     }
 
     val meals = plans[sel]; val day = days[sel].toString(); val shift = shifts[sel]; val isToday = day == today
-    if (meals.isEmpty()) { EmptyNote("The meal plan does not cover this week. Update the app to get new weeks."); return }
+    val subs = content.subsFor(store, start)
+    val dishes = content.dishesFor(start, store)
     Panel(label = null) {
         val name = days[sel].dayOfWeek.getDisplayName(TextStyle.FULL, Locale.UK)
         Text(if (isToday) "Today · $name" else shortDate(day), color = Garden.Lilac, fontWeight = FontWeight.Bold, fontSize = 13.sp)
@@ -207,7 +220,9 @@ private fun WeekPlan(store: Store, content: Content, today: String, start: Strin
         }
     }
     if (shift != null) Panel { Text(shift.tip, color = Garden.Text, fontSize = 15.sp) }
-    val ups = topUps(meals, store.targets(today), content.dishes)
+    if (subs != null && meals.map { it.title } != content.meals(day, store, raw = true).map { it.title })
+        Text("Using what you bought: ${subs.entries.joinToString(", ") { (a, b) -> "${content.ingShort(b).lowercase()} instead of ${content.ingShort(a).lowercase()}" }}.", color = Garden.Muted, fontSize = 14.sp)
+    val ups = topUps(meals, store.targets(today), dishes)
     if (ups.isNotEmpty()) Panel {
         val text = ups.joinToString(", ") { (d, n) -> if (n == 1.0) "${d.name} (${d.serving})" else qtyName(n, d.name) }
         Text("To reach your target, add: $text. About +${thousands(ups.sumOf { it.first.kcal * it.second })} kcal, +${thousands(ups.sumOf { it.first.protein * it.second })} g protein.", color = Garden.Text, fontSize = 15.sp)
@@ -225,6 +240,26 @@ private fun WeekPlan(store: Store, content: Content, today: String, start: Strin
             }
         }
     }
+}
+
+private fun dislikeName(content: Content, id: String) = if (id == "tea") "Tea and chai" else content.ingShort(id)
+
+/** "Foods you don't eat" and the bread choice: the plan, recipes and grocery list are worked out again at once. */
+@Composable
+internal fun DislikesView(store: Store, content: Content, back: () -> Unit) {
+    val dl = store.dislikes()
+    val used = content.dishes.values.flatMap { it.ing.keys }.toSet()
+    fun pick(group: String) = content.planner.groups.firstOrNull { it.first == group }?.second.orEmpty().filter { it in used && it in content.ingredients }
+    ScreenHeader("Foods you don't eat", "Tap what you don't eat. Plans, recipes and the grocery list leave out every dish with it and pick others. Tap again to bring it back.", back)
+    listOf("Vegetables" to pick("veg"), "Protein" to pick("protein"), "Drinks" to listOf("tea")).forEach { (title, list) ->
+        GroupLabel(title)
+        Chips { list.forEach { x -> Chip((if (x in dl) "Not for me: " else "") + dislikeName(content, x), x in dl, Role.Checkbox) { store.toggleDislike(x) } } }
+    }
+    GroupLabel("Bread with meals")
+    Chips {
+        listOf("durum" to "Dürüm, shop-bought", "roti" to "Home-made roti").forEach { (k, label) -> Chip(label, store.breadKind() == k, Role.RadioButton) { store.changeBread(k) } }
+    }
+    Text("Dürüm: half a flatbread wherever the plan had a roti.", color = Garden.Muted, fontSize = 14.sp)
 }
 
 /** "‹ Today ›": which day the water card and the food log show. */

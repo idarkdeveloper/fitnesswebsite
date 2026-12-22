@@ -188,7 +188,7 @@ class TodayParityTest {
         assertEquals("Next week's meal plan is ready. Shop tomorrow: shops are closed on Sunday." to 1, planBanner(store, "2026-12-18", LocalTime.of(18, 0)))
         assertEquals("Next week's meal plan is ready. Shops are closed tomorrow, so shop today." to 1, planBanner(store, "2026-12-19", LocalTime.of(9, 0)))
         assertNull(planBanner(store, "2026-12-20", LocalTime.of(19, 0)))
-        store.lifePut("gro:2026-12-21", obj("onion" to true))
+        store.groceryPut("2026-12-21|onion", 1)
         assertNull(planBanner(store, "2026-12-19", LocalTime.of(9, 0)))
 
         // each new phase sets the step goal once; your own goal stays until the next one
@@ -241,7 +241,7 @@ class TodayParityTest {
         store.lifePut("j:$today", obj("mood" to 3, "text" to "Fine"))
         store.lifePut("wo:w1", obj("id" to "w1", "at" to "2026-12-01T10:00:00.000Z", "routineName" to "Full body", "entries" to org.json.JSONArray()))
         store.lifePut("lv", obj("wall-pushups" to 2)); store.lifePut("cur", obj("pushups" to 1))
-        store.lifePut("gro:2026-12-21", obj("onion" to true))
+        store.groceryPut("2026-12-21|onion", 1)
         store.lifePut("tr", obj("routineId" to "full-body", "trainingDays" to org.json.JSONArray(listOf(2, 7))))
         store.changeProfileEmail("me@example.com")
         val file = store.webBackup()
@@ -257,7 +257,7 @@ class TodayParityTest {
         val again = Store(rule.activity)
         assertNull(again.get("2020-01-01", "steps")); assertEquals(43f, again.get(day(2), "neck")); assertEquals(36f, again.get(day(20), "bodyfat"))
         assertEquals("sam rivers", again.name); assertEquals("me@example.com", again.profileEmail); assertEquals(85f, again.goalWeight)
-        assertEquals("Fine", again.life("j:$today")!!.getString("text")); assertNotNull(again.life("wo:w1")); assertEquals(true, again.life("gro:2026-12-21")!!.getBoolean("onion"))
+        assertEquals("Fine", again.life("j:$today")!!.getString("text")); assertNotNull(again.life("wo:w1")); assertEquals(1, again.grocery.getInt("2026-12-21|onion"))
         assertEquals(0L, again.lastImport); assertEquals(emptySet<String>(), again.removedPaths)
         assertEquals("[2,7]", again.life("tr")!!.getJSONArray("trainingDays").toString())
 

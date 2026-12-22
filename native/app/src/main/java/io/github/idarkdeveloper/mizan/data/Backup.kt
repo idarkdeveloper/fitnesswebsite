@@ -23,11 +23,7 @@ fun Store.webBackup(): JSONObject {
     val profile = copyOf(hp()).with("waterGoal" to jsonNumber(waterGoal), "stepGoal" to jsonNumber(stepGoal), "sleepGoal" to jsonNumber(sleepGoal),
         "goalWeight" to goalWeight?.let { jsonNumber(it) }, "goalPlanSeeded" to 1)
     val planner = JSONObject()
-    val grocery = JSONObject()
-    for ((k, v) in lifeEntries()) {
-        if (syncedLifeKey(k)) planner.put(k, if (k == "cfg") v.with("routineId" to null, "trainingDays" to null) else copyOf(v))
-        if (k.startsWith("gro:")) v.keys().forEach { grocery.put("${k.removePrefix("gro:")}|$it", 1) }
-    }
+    for ((k, v) in lifeEntries()) if (syncedLifeKey(k)) planner.put(k, if (k == "cfg") v.with("routineId" to null, "trainingDays" to null) else copyOf(v))
     val r = reminders
     val tr = life("tr")
     val out = obj(
@@ -44,7 +40,7 @@ fun Store.webBackup(): JSONObject {
         "hprofile" to profile, "hlog" to log,
         "foods" to JSONObject().also { o -> for ((k, v) in savedFoods) o.put(k, copyOf(v)) },
         "meals" to JSONArray(mealLog.map { copyOf(it) }),
-        "grocery" to grocery,
+        "grocery" to copyOf(grocery),
         "foodsSeeded" to true, "foodsSeededDE" to true, "foodsSeededOut" to true, "foodsSeededDrinks" to true,
         "hmigrated" to true, "progOrder" to 2,
     )
@@ -68,7 +64,7 @@ private fun fromNative(o: JSONObject): JSONObject {
     val goals = o.optJSONObject("goals") ?: JSONObject()
     var hp = copyOf(life.optJSONObject("hp"))
     for ((from, to) in listOf("water" to "waterGoal", "steps" to "stepGoal", "sleep" to "sleepGoal", "weight" to "goalWeight")) if (goals.optDouble(from, 0.0) > 0) hp = hp.with(to to goals.get(from))
-    val planner = JSONObject(); val workouts = JSONArray(); val grocery = JSONObject()
+    val planner = JSONObject(); val workouts = JSONArray(); val grocery = copyOf(o.optJSONObject("grocery"))
     for (k in life.keys()) {
         val v = life.optJSONObject(k) ?: continue
         when {
@@ -94,14 +90,13 @@ fun Store.replaceWithBackup(file: JSONObject) = quietly {
     val data = copyOf(file)
     // the web keeps the three reminders apart; the sync document and this app keep them together
     if (!data.has("reminders") && data.has("reminder")) data.put("reminders", obj("daily" to data.optJSONObject("reminder"), "plan" to data.optJSONObject("planReminder"), "water" to data.optJSONObject("waterReminder")))
+    // the grocery notes are put in one by one: importCloud would take them for what the account held
+    val bought = data.optJSONObject("grocery")
+    data.remove("grocery")
     importCloud(data, fromAccount = false)
     changeProfileEmail(data.optJSONObject("profile")?.optString("email").orEmpty())
     if (data.has("voice")) changeVoice(data.optBoolean("voice", true))
-    data.optJSONObject("grocery")?.let { g ->
-        g.keys().asSequence().filter { '|' in it }.groupBy { it.substringBefore('|') }.forEach { (monday, keys) ->
-            lifePut("gro:$monday", JSONObject().also { o -> keys.forEach { o.put(it.substringAfter('|'), true) } })
-        }
-    }
+    bought?.let { g -> for (k in g.keys()) groceryPut(k, g.get(k)) }
     markFoodsSeeded()
 }
 

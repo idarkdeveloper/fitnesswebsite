@@ -4,18 +4,32 @@ import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
+import androidx.lifecycle.lifecycleScope
 import io.github.idarkdeveloper.mizan.data.Content
+import io.github.idarkdeveloper.mizan.data.Health
+import io.github.idarkdeveloper.mizan.data.Reminders
+import kotlinx.coroutines.launch
 import io.github.idarkdeveloper.mizan.data.Store
 import io.github.idarkdeveloper.mizan.ui.Garden
 import io.github.idarkdeveloper.mizan.ui.MizanApp
 import io.github.idarkdeveloper.mizan.ui.MizanTheme
 
 class MainActivity : ComponentActivity() {
+    private lateinit var store: Store
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
-        val store = Store(applicationContext)
+        store = Store(applicationContext)
+        Reminders.schedule(this, store.waterReminder)
         val content = Content(applicationContext)
         setContent { Garden.use(store.theme); MizanTheme { MizanApp(store, content) } }
+    }
+
+    /** Coming back to the app: pick up a glass added from the notification, and fresh numbers from Health Connect. */
+    override fun onResume() {
+        super.onResume()
+        store.reload()
+        if (store.healthConnected) lifecycleScope.launch { Health.read(applicationContext, store) }
     }
 }

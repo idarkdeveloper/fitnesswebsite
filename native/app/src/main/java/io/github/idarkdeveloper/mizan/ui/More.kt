@@ -19,13 +19,13 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.outlined.Cloud
+import androidx.compose.material.icons.automirrored.outlined.TrendingUp
+import androidx.compose.material.icons.outlined.Yard
 import androidx.compose.material.icons.automirrored.outlined.KeyboardArrowLeft
 import androidx.compose.material.icons.automirrored.outlined.KeyboardArrowRight
-import androidx.compose.material.icons.automirrored.outlined.MenuBook
-import androidx.compose.material.icons.automirrored.outlined.StickyNote2
 import androidx.compose.material.icons.outlined.AccountCircle
 import androidx.compose.material.icons.outlined.Add
-import androidx.compose.material.icons.outlined.Air
 import androidx.compose.material.icons.outlined.CalendarMonth
 import androidx.compose.material.icons.outlined.CheckCircle
 import androidx.compose.material.icons.outlined.Delete
@@ -34,7 +34,6 @@ import androidx.compose.material.icons.outlined.EmojiEvents
 import androidx.compose.material.icons.outlined.FavoriteBorder
 import androidx.compose.material.icons.outlined.Refresh
 import androidx.compose.material.icons.outlined.Remove
-import androidx.compose.material.icons.outlined.Savings
 import androidx.compose.material.icons.outlined.StarBorder
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -182,13 +181,13 @@ private fun MoreMenu(store: Store, go: (String) -> Unit) {
         GroupLabel("Plan and reflect")
         RowGroup(listOf(
             { ListRow("Goals", "What you are working towards", { go("goals") }, leading = { IconBadge(Icons.Outlined.EmojiEvents) }) { Chevron() } },
-            { ListRow("Library", "Books you are reading, want to read and finished", { go("library") }, leading = { IconBadge(Icons.AutoMirrored.Outlined.MenuBook) }) { Chevron() } },
-            { ListRow("Money", "Spending against your budget", { go("money") }, leading = { IconBadge(Icons.Outlined.Savings) }) { Chevron() } },
+            { ListRow("Library", "Books you are reading, want to read and finished", { go("library") }, leading = { IconBadge(Icons.Outlined.Yard) }) { Chevron() } },
+            { ListRow("Money", "Spending against your budget", { go("money") }, leading = { IconBadge(Icons.AutoMirrored.Outlined.TrendingUp) }) { Chevron() } },
             { ListRow("Vision board", "The life you are building", { go("vision") }, leading = { IconBadge(Icons.Outlined.StarBorder) }) { Chevron() } },
-            { ListRow("Notes", "Quick notes and lists", { go("notes") }, leading = { IconBadge(Icons.AutoMirrored.Outlined.StickyNote2) }) { Chevron() } },
+            { ListRow("Notes", "Quick notes and lists", { go("notes") }, leading = { IconBadge(Icons.Outlined.Edit) }) { Chevron() } },
             { ListRow("Sunday reset", "A short weekly check-in", { go("reset") }, leading = { IconBadge(Icons.Outlined.Refresh) }) { Chevron() } },
             { ListRow("Life areas", "How balanced your life feels", { go("areas") }, leading = { IconBadge(Icons.Outlined.FavoriteBorder) }) { Chevron() } },
-            { ListRow("Breathe", "In for 4, out for 6", { go("breathe") }, leading = { IconBadge(Icons.Outlined.Air) }) { Chevron() } },
+            { ListRow("Breathe", "In for 4, out for 6", { go("breathe") }, leading = { IconBadge(Icons.Outlined.Cloud) }) { Chevron() } },
         ))
         GroupLabel("You")
         RowGroup(listOfNotNull<@Composable () -> Unit>(
@@ -558,7 +557,7 @@ private fun MoneyScreen(store: Store, back: () -> Unit) {
             OutlinedButton(onClick = { dialog = "entry" }, modifier = Modifier.heightIn(min = 48.dp)) { Text("+ Add entry") }
         }
         Panel {
-            listOf(Triple("In", inn, Garden.Text), Triple("Out", out, Garden.Text), Triple("Left", inn - out, if (inn - out < 0) Garden.Apricot else Garden.Leaf)).forEach { (label, v, color) ->
+            listOf(Triple("In", inn, Garden.Text), Triple("Out", out, Garden.Text), Triple("Left", inn - out, if (inn - out < 0) Garden.Warn else Garden.Leaf)).forEach { (label, v, color) ->
                 Row(Modifier.fillMaxWidth().semantics(mergeDescendants = true) { }, verticalAlignment = Alignment.CenterVertically) {
                     Text(label, color = Garden.Muted, modifier = Modifier.weight(1f))
                     Text(euro(v), color = color, style = MaterialTheme.typography.headlineMedium)
@@ -571,7 +570,7 @@ private fun MoneyScreen(store: Store, back: () -> Unit) {
                 TextButton(onClick = { dialog = "budget" }, modifier = Modifier.heightIn(min = 48.dp)) { Text(if (budget > 0) "Change" else "Set a limit") }
             }
             if (budget > 0) {
-                Box(Modifier.padding(vertical = 8.dp).semantics { contentDescription = "Spent of your limit" }) { Bar((out / budget).toFloat().coerceAtMost(1f), if (out > budget) Garden.Apricot else Garden.Lilac) }
+                Box(Modifier.padding(vertical = 8.dp).semantics { contentDescription = "Spent of your limit" }) { Bar((out / budget).toFloat().coerceAtMost(1f), if (out > budget) Garden.Warn else Garden.Lilac) }
                 Text("${euro(out)} of ${euro(budget)} spent. ${if (out > budget) "${euro(out - budget)} over." else "${euro(budget - out)} to go."}", color = Garden.Muted, fontSize = 14.sp)
             } else Text("Set a monthly limit to see how much room is left.", color = Garden.Muted)
         }
@@ -660,7 +659,7 @@ private fun VisionScreen(store: Store, back: () -> Unit) {
             OutlinedTextField(value = words, onValueChange = { words = it.take(60); problem = "" }, label = { Text("Words") }, placeholder = { Text("e.g. A week by the sea") }, singleLine = true, modifier = Modifier.fillMaxWidth())
             OutlinedButton(onClick = { choose.launch("image/*") }, modifier = Modifier.fillMaxWidth().padding(top = 8.dp).heightIn(min = 48.dp)) { Text(if (picked == null) "Picture (optional)" else "✓ Picture chosen · change") }
             Text("The picture is made smaller before it is saved.", color = Garden.Muted, fontSize = 13.sp)
-            if (problem.isNotEmpty()) Text(problem, color = Garden.Apricot, modifier = Modifier.padding(top = 6.dp).semantics { liveRegion = LiveRegionMode.Polite })
+            if (problem.isNotEmpty()) Text(problem, color = Garden.Warn, modifier = Modifier.padding(top = 6.dp).semantics { liveRegion = LiveRegionMode.Polite })
             Box(Modifier.padding(top = 10.dp)) { BigButton("Add card", ::save) }
             TextButton(onClick = { adding = false; words = ""; picked = null; problem = "" }, modifier = Modifier.heightIn(min = 48.dp)) { Text("Cancel") }
         }
@@ -704,7 +703,7 @@ private fun NotesScreen(store: Store, back: () -> Unit) {
             Panel {
                 OutlinedTextField(value = n.str("title"), onValueChange = { edit("title", it.take(80)) }, label = { Text("Title") }, placeholder = { Text("Untitled") }, singleLine = true, modifier = Modifier.fillMaxWidth())
                 OutlinedTextField(value = n.str("body"), onValueChange = { edit("body", it) }, label = { Text("Note") }, placeholder = { Text("Write here. Saved as you type.") }, minLines = 9, modifier = Modifier.fillMaxWidth().padding(top = 8.dp))
-                TextButton(onClick = { store.lifePut("n:$id", null); open = ""; Toasts.show("Note deleted") }, modifier = Modifier.heightIn(min = 48.dp)) { Text("Delete this note", color = Garden.Apricot) }
+                TextButton(onClick = { store.lifePut("n:$id", null); open = ""; Toasts.show("Note deleted") }, modifier = Modifier.heightIn(min = 48.dp)) { Text("Delete this note", color = Garden.Danger) }
             }
             if (notes.size > 1) {
                 GroupLabel("All notes")

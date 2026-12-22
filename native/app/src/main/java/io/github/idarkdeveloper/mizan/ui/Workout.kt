@@ -191,7 +191,7 @@ internal fun WorkoutScreen(t: Training, content: Content, onSaved: (Summary?) ->
     if (confirmCancel) AlertDialog(
         onDismissRequest = { confirmCancel = false }, containerColor = Garden.Surface,
         title = { Text("Discard this workout?") }, text = { Text("Sets you marked will not be saved.") },
-        confirmButton = { Button(onClick = { confirmCancel = false; discard() }) { Text("Discard workout") } },
+        confirmButton = { Button(onClick = { confirmCancel = false; discard() }, colors = dangerButtonColors()) { Text("Discard workout") } },
         dismissButton = { TextButton(onClick = { confirmCancel = false }) { Text("Keep going") } },
     )
 

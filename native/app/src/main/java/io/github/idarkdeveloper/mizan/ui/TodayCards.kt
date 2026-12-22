@@ -47,7 +47,6 @@ import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -126,14 +125,15 @@ internal fun MyDayCard(store: Store, content: Content, day: String, onOpen: () -
                     .semantics(mergeDescendants = true) { contentDescription = "My day: $done of $total done.${if (next != null) " Next at ${next.time}: ${next.title}." else ""} Open the routine" },
                 verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp),
             ) {
+                val grown = rememberGrown(pct.toFloat())
                 Box(Modifier.size(48.dp), contentAlignment = Alignment.Center) {
                     val track = Garden.Surface2; val fill = Garden.Apricot
                     Canvas(Modifier.size(48.dp)) {
                         val w = 5.dp.toPx()
                         drawCircle(track, (size.minDimension - w) / 2, style = Stroke(w))
-                        if (pct > 0) drawArc(fill, -90f, 3.6f * pct, false, Offset(w / 2, w / 2), Size(size.width - w, size.height - w), style = Stroke(w, cap = StrokeCap.Round))
+                        if (grown > 0f) drawArc(fill, -90f, 3.6f * grown, false, Offset(w / 2, w / 2), Size(size.width - w, size.height - w), style = Stroke(w, cap = StrokeCap.Round))
                     }
-                    Text("$pct%", color = Garden.Text, fontWeight = FontWeight.Bold, fontSize = 13.sp)
+                    Text("$pct%", color = Garden.Text, fontWeight = FontWeight.Bold, fontSize = 13.sp, modifier = Modifier.popOnChange(pct))
                 }
                 Column(Modifier.weight(1f)) {
                     Text("My day", style = MaterialTheme.typography.titleMedium, color = Garden.Text)
@@ -252,7 +252,7 @@ internal fun WeekStrip(training: Training, today: String, selected: String, onPi
                 horizontalAlignment = Alignment.CenterHorizontally,
             ) {
                 Text(d.dayOfWeek.getDisplayName(TextStyle.SHORT, Locale.UK), color = if (on) Garden.Ink else Garden.Muted, fontSize = 12.sp, maxLines = 1)
-                Text(d.dayOfMonth.toString(), color = if (on) Garden.Ink else Garden.Text, fontFamily = FontFamily.Serif, fontSize = 17.sp)
+                Text(d.dayOfMonth.toString(), color = if (on) Garden.Ink else Garden.Text, fontFamily = Garden.Display, fontSize = 17.sp)
                 Text(if (did) "✓" else if (trains && k >= today) "•" else " ", color = if (on) Garden.Ink else if (did) Garden.Leaf else Garden.Apricot, fontSize = 12.sp)
             }
         }

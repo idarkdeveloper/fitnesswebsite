@@ -85,14 +85,15 @@ internal fun deleteFood(store: Store, m: JSONObject) {
 
 @Composable
 internal fun Ring(fraction: Float, center: String) {
+    val grown = rememberGrown(fraction.coerceIn(0f, 1f))
     Box(Modifier.size(84.dp), contentAlignment = Alignment.Center) {
         val track = Garden.Surface2; val fill = Garden.Apricot
         Canvas(Modifier.size(84.dp)) {
             val w = 9.dp.toPx()
             drawCircle(track, (size.minDimension - w) / 2, style = Stroke(w))
-            if (fraction > 0f) drawArc(fill, -90f, 360f * fraction.coerceAtMost(1f), false, Offset(w / 2, w / 2), Size(size.width - w, size.height - w), style = Stroke(w, cap = StrokeCap.Round))
+            if (grown > 0f) drawArc(fill, -90f, 360f * grown, false, Offset(w / 2, w / 2), Size(size.width - w, size.height - w), style = Stroke(w, cap = StrokeCap.Round))
         }
-        Text(center, color = Garden.Text, fontWeight = FontWeight.Bold)
+        Text(center, color = Garden.Text, fontWeight = FontWeight.Bold, modifier = Modifier.popOnChange(center))
     }
 }
 
@@ -105,10 +106,10 @@ private fun MacroTiles(t: Targets?, totals: DayTotals) {
             val v = totals.of(k); val max = ref.getValue(k); val over = k != "protein" && v > max
             Column(Modifier.weight(1f).clip(RoundedCornerShape(12.dp)).background(Garden.Surface2).padding(8.dp)
                 .semantics(mergeDescendants = true) { contentDescription = "$label: ${grams(k, v)} of $max grams${if (over) ", over" else ""}" }) {
-                Text(if (over) "$label over" else label, color = if (over) Garden.Apricot else Garden.Muted, fontSize = 12.sp, maxLines = 1)
+                Text(if (over) "$label over" else label, color = if (over) Garden.Warn else Garden.Muted, fontSize = 12.sp, maxLines = 1)
                 Text(grams(k, v), color = Garden.Text, fontWeight = FontWeight.Bold, fontSize = 17.sp, maxLines = 1)
                 Text("/$max g", color = Garden.Muted, fontSize = 12.sp, maxLines = 1)
-                Bar(if (max == 0) 0f else (v / max).toFloat(), if (over) Garden.Apricot else Garden.Leaf)
+                Bar(if (max == 0) 0f else (v / max).toFloat(), if (over) Garden.Warn else Garden.Leaf)
             }
         }
     }
@@ -200,9 +201,9 @@ internal fun NutrientsView(store: Store, day: String, back: () -> Unit) {
             Column(Modifier.padding(vertical = 8.dp, horizontal = if (k == "sat" || k == "sugar") 12.dp else 0.dp).semantics(mergeDescendants = true) {}) {
                 Row {
                     Text(name, color = Garden.Text, modifier = Modifier.weight(1f))
-                    Text("${grams(k, v)} / ${grams(k, r.toDouble())} g $word${if (over) " · over" else ""}", color = if (over) Garden.Apricot else Garden.Muted)
+                    Text("${grams(k, v)} / ${grams(k, r.toDouble())} g $word${if (over) " · over" else ""}", color = if (over) Garden.Warn else Garden.Muted)
                 }
-                Bar(if (r == 0) 0f else (v / r).toFloat(), if (over) Garden.Apricot else Garden.Leaf)
+                Bar(if (r == 0) 0f else (v / r).toFloat(), if (over) Garden.Warn else Garden.Leaf)
             }
         }
     }
@@ -234,7 +235,7 @@ internal fun FoodHistory(store: Store, selected: String, back: () -> Unit, onDay
                 .semantics(mergeDescendants = true) { contentDescription = "$label: ${if (ms.isEmpty()) "nothing logged" else "${thousands(kcal)} kcal, ${thousands(protein)} grams protein"}. Open this day" },
                 verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                 Text(label, color = Garden.Text, modifier = Modifier.weight(1f))
-                Box(Modifier.weight(1f)) { if (ms.isNotEmpty() && t != null) Bar((kcal / t.kcal).toFloat(), if (kcal > t.kcal * 1.05) Garden.Apricot else Garden.Leaf) }
+                Box(Modifier.weight(1f)) { if (ms.isNotEmpty() && t != null) Bar((kcal / t.kcal).toFloat(), if (kcal > t.kcal * 1.05) Garden.Warn else Garden.Leaf) }
                 Text(if (ms.isEmpty()) "–" else "${thousands(kcal)} kcal\n${thousands(protein)} g protein", color = Garden.Muted, fontSize = 14.sp)
             }
         }

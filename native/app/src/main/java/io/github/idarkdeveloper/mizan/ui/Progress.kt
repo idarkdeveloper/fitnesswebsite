@@ -197,12 +197,12 @@ internal fun WorkoutDetail(t: Training, w: Workout, back: () -> Unit) {
             ListRow("${step?.name ?: e.progId} · Level ${e.level}", "${e.values.joinToString(" · ")} ${if (step == null) "" else if (step.hold) "sec" else "reps"}${if (e.passed) " · target hit" else ""}", leading = { Tick(e.passed) })
         }
     })
-    OutlinedButton(onClick = { asking = true }, modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)) { Text("Delete workout") }
+    Button(onClick = { asking = true }, colors = dangerButtonColors(), modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)) { Text("Delete workout") }
     Text("Deleting a workout does not undo levels already earned.", color = Garden.Muted, fontSize = 13.sp)
     if (asking) AlertDialog(
         onDismissRequest = { asking = false }, containerColor = Garden.Surface,
         title = { Text("Delete this workout?") }, text = { Text("It is removed from your history and streak.") },
-        confirmButton = { Button(onClick = { asking = false; t.store.deleteWorkout(w.id); back() }) { Text("Delete workout") } },
+        confirmButton = { Button(onClick = { asking = false; t.store.deleteWorkout(w.id); back() }, colors = dangerButtonColors()) { Text("Delete workout") } },
         dismissButton = { TextButton(onClick = { asking = false }) { Text("Cancel") } },
     )
 }

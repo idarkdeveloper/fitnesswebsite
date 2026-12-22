@@ -73,7 +73,7 @@ internal fun TargetsView(store: Store, content: Content, back: () -> Unit) {
     Input(steps, "Steps", true) { steps = it }
     Input(sleep, "Sleep (h)", true) { sleep = it }
     Input(water, "Water (L)", true) { water = it }
-    if (error.isNotEmpty()) Text(error, color = Garden.Apricot)
+    if (error.isNotEmpty()) Text(error, color = Garden.Warn)
     BigButton("Save") {
         val a = parseNum(age); val h = parseNum(height); val g = parseNum(goal)
         error = when {

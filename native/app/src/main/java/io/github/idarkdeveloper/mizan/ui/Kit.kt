@@ -1,6 +1,35 @@
 package io.github.idarkdeveloper.mizan.ui
 
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.core.LinearEasing
+import androidx.compose.animation.core.animateFloat
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.infiniteRepeatable
+import androidx.compose.animation.core.rememberInfiniteTransition
+import androidx.compose.animation.core.tween
+import androidx.compose.foundation.layout.IntrinsicSize
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.height
+import androidx.compose.material3.ButtonDefaults
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.geometry.CornerRadius
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.selected
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.style.TextAlign
+import io.github.idarkdeveloper.mizan.data.Store
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -104,9 +133,9 @@ internal fun IconBadge(icon: ImageVector) {
 @Composable
 internal fun Tick(on: Boolean) {
     Box(
-        Modifier.size(26.dp).clip(CircleShape).background(if (on) Garden.Leaf else Color.Transparent).border(2.dp, if (on) Garden.Leaf else Garden.Muted, CircleShape),
+        Modifier.popOnChange(on, on).size(26.dp).clip(CircleShape).background(if (on) Garden.Leaf else Color.Transparent).border(2.dp, if (on) Garden.Leaf else Garden.Muted, CircleShape),
         contentAlignment = Alignment.Center,
-    ) { if (on) Icon(Icons.Outlined.Check, contentDescription = null, tint = Garden.Ink, modifier = Modifier.size(16.dp)) }
+    ) { if (on) Icon(Icons.Outlined.Check, contentDescription = null, tint = Garden.SuccessInk, modifier = Modifier.size(16.dp)) }
 }
 
 @Composable
@@ -118,5 +147,89 @@ internal fun BigButton(text: String, onClick: () -> Unit) {
 internal fun EmptyNote(text: String) {
     Surface(shape = RoundedCornerShape(22.dp), color = Garden.Surface, border = BorderStroke(1.dp, Garden.Border), modifier = Modifier.fillMaxWidth()) {
         Text(text, color = Garden.Muted, modifier = Modifier.padding(16.dp))
+    }
+}
+
+/* ---------- Motion. Compose scales every animation by the system's animator duration, so with
+   "remove animations" on (scale 0) all of these jump straight to their end. ---------- */
+
+/** [target], reached from empty when the screen opens and gliding there when it changes: bars and rings. */
+@Composable
+internal fun rememberGrown(target: Float): Float {
+    val value = remember { Animatable(0f) }
+    LaunchedEffect(target) { value.animateTo(target, tween(600, easing = FastOutSlowInEasing)) }
+    return value.value
+}
+
+/** The web app's .pop: a quick squash, overshoot and settle when [value] changes (never on first showing). */
+@Composable
+internal fun Modifier.popOnChange(value: Any?, play: Boolean = true): Modifier {
+    val scale = remember { Animatable(1f) }
+    val last = remember { mutableStateOf(value) }
+    LaunchedEffect(value) {
+        if (last.value == value) return@LaunchedEffect
+        last.value = value
+        if (!play) { scale.snapTo(1f); return@LaunchedEffect }
+        scale.snapTo(0.82f)
+        scale.animateTo(1.14f, tween(176, easing = FastOutSlowInEasing))
+        scale.animateTo(1f, tween(144, easing = FastOutSlowInEasing))
+    }
+    return graphicsLayer { scaleX = scale.value; scaleY = scale.value }
+}
+
+/** A segmented row whose pill slides to the choice (the web app's .segmented). Same shape as Segmented in Meals.kt. */
+@Composable
+internal fun SlidingSegmented(options: List<String>, selected: Int, role: Role = Role.Tab, onPick: (Int) -> Unit) {
+    val at by animateFloatAsState(selected.toFloat(), tween(220, easing = FastOutSlowInEasing), label = "segment")
+    val pill = Garden.Apricot
+    Row(
+        Modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp)).background(Garden.Surface2).padding(4.dp).drawBehind {
+            val gap = 4.dp.toPx(); val w = (size.width - gap * (options.size - 1)) / options.size
+            drawRoundRect(pill, Offset(at * (w + gap), 0f), Size(w, size.height), CornerRadius(13.dp.toPx()))
+        }.height(IntrinsicSize.Min),
+        horizontalArrangement = Arrangement.spacedBy(4.dp),
+    ) {
+        options.forEachIndexed { i, name ->
+            val on = i == selected
+            Box(
+                Modifier.weight(1f).fillMaxHeight().clip(RoundedCornerShape(13.dp)).clickable(role = role) { onPick(i) }.semantics { this.selected = on }.heightIn(min = 48.dp).padding(horizontal = 6.dp, vertical = 8.dp),
+                contentAlignment = Alignment.Center,
+            ) { Text(name, textAlign = TextAlign.Center, color = if (on) Garden.Ink else Garden.Text, fontWeight = if (on) FontWeight.Bold else FontWeight.Normal) }
+        }
+    }
+}
+
+/* ---------- Destructive buttons (.btn.danger) ---------- */
+
+@Composable
+internal fun dangerButtonColors() = ButtonDefaults.buttonColors(containerColor = Garden.Danger, contentColor = Garden.DangerInk)
+
+/* ---------- First sign-in: the web app's skeleton while the first sync fetches the account (app.js firstPull) ---------- */
+
+/** Signed in with syncing on, never synced, and nothing on this phone yet. */
+internal fun firstPull(store: Store): Boolean =
+    store.syncOn && store.email.isNotEmpty() && store.lastSync == 0L && store.lastSyncResult.isEmpty() &&
+        store.mealLog.isEmpty() && store.logEntries().isEmpty() && store.lifeList("wo:").isEmpty() && store.life("lv") == null
+
+@Composable
+internal fun SkeletonPage() {
+    val move by rememberInfiniteTransition(label = "shimmer").animateFloat(0f, 1f, infiniteRepeatable(tween(1500, easing = LinearEasing)), label = "shimmer")
+    val base = Garden.Surface2; val light = Garden.Border.copy(alpha = 0.55f)
+    val block: @Composable (Modifier) -> Unit = { m ->
+        Box(m.clip(RoundedCornerShape(14.dp)).drawBehind {
+            val x = size.width * (move * 3f - 1f)
+            drawRect(Brush.linearGradient(listOf(base, light, base), Offset(x - size.width / 2, 0f), Offset(x + size.width / 2, 0f)))
+        })
+    }
+    Column(
+        Modifier.fillMaxSize().padding(16.dp).clearAndSetSemantics { contentDescription = "Getting your data from your account" },
+        verticalArrangement = Arrangement.spacedBy(14.dp),
+    ) {
+        block(Modifier.fillMaxWidth(0.4f).height(14.dp)); block(Modifier.fillMaxWidth(0.62f).height(30.dp))
+        Text("Getting your data from your account…", color = Garden.Muted, fontSize = 14.sp)
+        block(Modifier.fillMaxWidth().height(120.dp))
+        block(Modifier.fillMaxWidth().height(60.dp))
+        block(Modifier.fillMaxWidth().height(200.dp))
+        Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) { block(Modifier.weight(1f).height(100.dp)); block(Modifier.weight(1f).height(100.dp)) }
     }
 }

@@ -118,10 +118,10 @@ private fun StockRow(store: Store, id: String, onOpen: () -> Unit) {
         .heightIn(min = 56.dp).padding(horizontal = 16.dp, vertical = 10.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(6.dp)) {
             Text(name, color = Garden.Text, fontWeight = FontWeight.Bold)
-            Box { Bar(stockFraction(it), if (low) Garden.Apricot else Garden.Lilac) }
+            Box { Bar(stockFraction(it), if (low) Garden.Warn else Garden.Lilac) }
             // "Low" is said in words too, not only by the colour.
             Text((if (low) "Low · " else "") + "${stockQty(it.left, unit)} of ${stockQty(it.packSize, unit)}" + (if (uses != null) " · about ${plural(uses, "use")} left" else ""),
-                color = if (low) Garden.Apricot else Garden.Muted, fontSize = 14.sp)
+                color = if (low) Garden.Warn else Garden.Muted, fontSize = 14.sp)
         }
         Chevron()
     }
@@ -147,7 +147,7 @@ private fun DmCard(store: Store, care: Care, onOpen: (String) -> Unit) {
                     Column(Modifier.weight(1f).then(if (e.owned) Modifier.clickable(role = Role.Button) { onOpen(e.id) } else Modifier).heightIn(min = 48.dp).padding(vertical = 6.dp, horizontal = 4.dp)) {
                         Text(e.item.str("name"), color = Garden.Text)
                         Text((if (e.owned) "${stockQty(e.item.left, unit)} left" else "not in your products yet") + if (e.byHand && !e.low) " · added by you" else "",
-                            color = if (e.low) Garden.Apricot else Garden.Muted, fontSize = 14.sp)
+                            color = if (e.low) Garden.Warn else Garden.Muted, fontSize = 14.sp)
                     }
                     Text(stockQty(e.item.packSize, unit), color = Garden.Muted, fontSize = 14.sp)
                 }
@@ -180,14 +180,14 @@ internal fun ProductView(store: Store, care: Care, id: String, onBack: () -> Uni
     Text(if (routines.isEmpty()) "Not in a routine: change the amount here when you use it."
         else "Used in: ${routines.joinToString(", ")}. Ticking one done takes about ${stockQty(it.perUse, unit)} off.", color = Garden.Muted, fontSize = 14.sp)
     BigButton("New pack (full again)") { store.stockRefill(id); Toasts.show("$name: full again"); onBack() }
-    if (isLow(it)) Text("Running low: it is on your dm list.", color = Garden.Apricot, fontSize = 14.sp, textAlign = TextAlign.Center, modifier = Modifier.fillMaxWidth())
+    if (isLow(it)) Text("Running low: it is on your dm list.", color = Garden.Warn, fontSize = 14.sp, textAlign = TextAlign.Center, modifier = Modifier.fillMaxWidth())
     else OutlinedButton(onClick = {
         val on = !store.onDmByHand(id)
         store.careshopPut(id, on)
         Toasts.show(if (on) "On your dm list" else "Taken off the dm list")
     }, modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)) { Text(if (store.onDmByHand(id)) "Take off the dm list" else "Put on the dm list") }
     OutlinedButton(onClick = { store.stockEmpty(id); onBack() }, modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)) { Text("Mark as empty") }
-    TextButton(onClick = { onBack(); store.stockRemove(id); Toasts.show("$name removed") }, modifier = Modifier.heightIn(min = 48.dp)) { Text("I don't use this any more", color = Garden.Apricot) }
+    TextButton(onClick = { onBack(); store.stockRemove(id); Toasts.show("$name removed") }, modifier = Modifier.heightIn(min = 48.dp)) { Text("I don't use this any more", color = Garden.Danger) }
 }
 
 /** "Add a product": quick pick from the catalogue, or your own under "Something else". */

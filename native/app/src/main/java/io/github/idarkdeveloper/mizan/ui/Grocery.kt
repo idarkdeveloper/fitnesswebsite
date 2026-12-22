@@ -189,7 +189,7 @@ internal fun GroceryItemView(store: Store, content: Content, monday: String, ing
             }, color = Garden.Text, fontSize = 15.sp)
         }
     }
-    if (error.isNotEmpty()) Text(error, color = Garden.Apricot, fontWeight = FontWeight.Bold)
+    if (error.isNotEmpty()) Text(error, color = Garden.Warn, fontWeight = FontWeight.Bold)
     BigButton("Save") {
         val a = parseNum(amount); val sa = if (s != null) parseNum(subAmount) else null
         val clean = name.trim().replace(Regex("\\s+"), " ")
@@ -206,5 +206,5 @@ internal fun GroceryItemView(store: Store, content: Content, monday: String, ing
             back()
         }
     }
-    if (v != null) TextButton(onClick = { store.tickGrocery(monday, ing, false); Toasts.show("Cleared"); back() }) { Text("Clear this item", color = Garden.Apricot) }
+    if (v != null) TextButton(onClick = { store.tickGrocery(monday, ing, false); Toasts.show("Cleared"); back() }) { Text("Clear this item", color = Garden.Danger) }
 }

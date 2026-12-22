@@ -1,8 +1,17 @@
 <resources>
     <color name="ic_launcher_background">#1B1424</color>
+    <!-- The app's background in each theme (styles.css), for the launch screen -->
+    <color name="splash_midnight">#0E1116</color>
+    <color name="splash_light">#EEF1F4</color>
+    <color name="splash_dark">#08090B</color>
     <style name="Theme.Mizan" parent="android:Theme.Material.NoActionBar">
         <item name="android:windowBackground">@color/ic_launcher_background</item>
         <item name="android:statusBarColor">@android:color/transparent</item>
         <item name="android:navigationBarColor">@android:color/transparent</item>
     </style>
+    <!-- Chosen at run time for the next launch (Theme.kt); the launch screen's own colours are in values-v31 -->
+    <style name="Theme.Mizan.Splash.Garden" parent="Theme.Mizan" />
+    <style name="Theme.Mizan.Splash.Midnight" parent="Theme.Mizan" />
+    <style name="Theme.Mizan.Splash.Light" parent="Theme.Mizan" />
+    <style name="Theme.Mizan.Splash.Dark" parent="Theme.Mizan" />
 </resources>

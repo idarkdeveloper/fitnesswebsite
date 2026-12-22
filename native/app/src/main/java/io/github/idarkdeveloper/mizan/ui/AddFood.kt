@@ -140,7 +140,7 @@ internal fun AddFoodScreen(store: Store, content: Content, day: String, scanned:
             Input(name, "Name") { name = it }
             Input(k, "kcal", true) { k = it }
             Input(p, "Protein (g)", true) { p = it }
-            if (error.isNotEmpty()) Text(error, color = Garden.Apricot)
+            if (error.isNotEmpty()) Text(error, color = Garden.Warn)
             BigButton("Save values") {
                 val kv = parseNum(k); val pv = parseNum(p)
                 if (name.isBlank() || kv == null || kv < 0 || kv > 5000 || (pv != null && (pv < 0 || pv > 500))) error = "Check the name, kcal (0–5,000) and protein (0–500 g)"
@@ -149,7 +149,7 @@ internal fun AddFoodScreen(store: Store, content: Content, day: String, scanned:
                     store.foodPut(id, next); editing = false
                 }
             }
-            TextButton(onClick = { store.foodPut(id, null); pick = null; editing = false }) { Text("Remove from my foods", color = Garden.Apricot) }
+            TextButton(onClick = { store.foodPut(id, null); pick = null; editing = false }) { Text("Remove from my foods", color = Garden.Danger) }
         } else {
             Row(Modifier.padding(top = 10.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                 OutlinedButton(onClick = { qty = maxOf(0.5, qty - 0.5) }, modifier = Modifier.heightIn(min = 48.dp).semantics { contentDescription = "Fewer servings" }) { Text("−") }
@@ -247,7 +247,7 @@ private fun OtherFood(store: Store, day: String, scanned: Product?, back: () -> 
         Row(Modifier.clickable(role = Role.Checkbox) { save = !save }.semantics(mergeDescendants = true) { selected = save }.heightIn(min = 48.dp).padding(top = 6.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
             Tick(save); Text("Save to my foods", color = Garden.Text)
         }
-        if (error.isNotEmpty()) Text(error, color = Garden.Apricot)
+        if (error.isNotEmpty()) Text(error, color = Garden.Warn)
         BigButton("Add to ${onDay(day)}") {
             val n = name.trim(); val k = parseNum(kcal); val p = parseNum(prot)
             val per = JSONObject(); for (key in NUT_KEYS) parseNum(label.getValue(key).value)?.let { per.put(key, it) }

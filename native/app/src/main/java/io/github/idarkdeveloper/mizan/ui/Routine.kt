@@ -20,6 +20,7 @@ import io.github.idarkdeveloper.mizan.data.Content
 import io.github.idarkdeveloper.mizan.data.MEAL_TIMES
 import io.github.idarkdeveloper.mizan.data.Store
 import io.github.idarkdeveloper.mizan.data.str
+import io.github.idarkdeveloper.mizan.data.planLogged
 import io.github.idarkdeveloper.mizan.data.todayKey
 
 /** One line of the day. [key] is what it is ticked under; null means it cannot be ticked (a calendar event). */
@@ -34,17 +35,18 @@ internal fun tickKey(key: String): String = if (key.startsWith("care:")) key els
 /** The day in order: wake up, the planned meals, your calendar events, your own habits, wind down. */
 internal fun routine(store: Store, content: Content, day: String): List<RoutineItem> {
     val items = mutableListOf(RoutineItem("07:00", "Wake up", "A big glass of water, open the curtains", "wake"))
-    content.meals(day).forEach { m -> items += RoutineItem(MEAL_TIMES[m.slot] ?: "12:00", m.slot, "${m.title} · ${m.kcal} kcal", "meal:${m.slot}") }
+    content.meals(day, store).forEach { m -> items += RoutineItem(m.at ?: MEAL_TIMES[m.slot] ?: "12:00", m.slot, "${m.title} · ${m.kcal} kcal" + (if (m.note.isEmpty()) "" else " · ${m.note}") + (if (m.pack) " · lunchbox" else ""), "meal:${m.slot}") }
     val training = content.training(store)
     if (training.session(day).isNotEmpty()) items += RoutineItem("18:00", "Workout", training.session(day).joinToString(", ") { it.name }, "workout")
     content.care(store).forDay(day).forEach { c -> items += RoutineItem(c.at, c.title, c.sub, "care:${c.id}") }
     store.lifeList("ev:").filter { it.second.str("day") == day }.forEach { (_, e) -> items += RoutineItem(e.str("start"), e.str("title"), "Until ${e.str("end")} · from your calendar", null) }
     store.lifeList("hab:").forEachIndexed { i, (id, h) -> items += RoutineItem(h.str("at").ifEmpty { "%02d:%02d".format(10 + i / 3, (i % 3) * 20) }, h.str("name"), "Your habit", "hab:$id") }
     items += RoutineItem("22:30", "Wind down", "Screens off, lights low", "wind")
-    return items.sortedBy { clock(it.time) }
+    return items.sortedBy { clock(it.time).let { t -> if (t < "02:00") "24$t" else t } }
 }
 
-internal fun isDone(store: Store, day: String, key: String) = store.get(day, tickKey(key)) == 1f || (key == "workout" && store.life("w:$day") != null)
+internal fun isDone(store: Store, day: String, key: String) = store.get(day, tickKey(key)) == 1f || (key == "workout" && store.life("w:$day") != null) ||
+    (key.startsWith("meal:") && store.planLogged(day, key.removePrefix("meal:")))
 
 /** How much of the day is ticked: (done, total). */
 internal fun myDay(store: Store, content: Content, day: String): Pair<Int, Int> =
@@ -69,7 +71,7 @@ fun RoutineScreen(store: Store, content: Content) {
             {
                 ListRow(
                     item.title, item.sub, done = on,
-                    onClick = item.key?.let { k -> { store.set(day, tickKey(k), if (on) null else 1f) } },
+                    onClick = item.key?.let { k -> { if (k.startsWith("meal:")) toggleMeal(store, content, day, k.removePrefix("meal:")) else store.set(day, tickKey(k), if (on) null else 1f) } },
                     leading = {
                         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                             Text(item.time, color = Garden.Lilac, fontFamily = FontFamily.Serif, fontSize = 16.sp, modifier = Modifier.width(48.dp))

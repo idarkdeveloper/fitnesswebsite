@@ -43,6 +43,9 @@ import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.saveable.rememberSaveable
+import io.github.idarkdeveloper.mizan.data.dayTotals
+import io.github.idarkdeveloper.mizan.data.targets
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -87,7 +90,7 @@ private fun whole(v: Float): String = "%,d".format(Locale.UK, v.toInt())
 
 /** Today: the garden, how you feel, and the four numbers you log most. */
 @Composable
-fun TodayScreen(store: Store, content: Content, onRoutine: () -> Unit, onWorkout: (start: Boolean) -> Unit, onJournal: () -> Unit, onMeals: () -> Unit) {
+fun TodayScreen(store: Store, content: Content, onRoutine: () -> Unit, onWorkout: (start: Boolean) -> Unit, onJournal: () -> Unit) {
     val day = todayKey()
     val water = store.get(day, "water") ?: 0f
     val steps = store.get(day, "steps")
@@ -97,20 +100,25 @@ fun TodayScreen(store: Store, content: Content, onRoutine: () -> Unit, onWorkout
     val mood = if (journal.has("mood")) journal.optInt("mood") else null
     var editing by remember { mutableStateOf<String?>(null) }
     var pours by remember { mutableIntStateOf(0) }
+    var food by rememberSaveable { mutableStateOf<String?>(null) }
+    val scroll = rememberScrollState()          // kept here, so coming back from a food screen lands where you were
+    food?.let { route -> FoodPages(store, content, day, route) { food = it }; return }
 
     Column(
-        Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp),
+        Modifier.fillMaxSize().verticalScroll(scroll).padding(16.dp),
         verticalArrangement = Arrangement.spacedBy(16.dp),
     ) {
         val training = content.training(store)
         val session = training.session(day)
-        val meals = content.meals(day)
+        val meals = content.meals(day, store)
         val care = content.care(store).forDay(day)
         GardenHero(
             name = store.name,
             plants = listOfNotNull(
                 if (session.isNotEmpty()) "Workout" to (if (training.didWorkout(day)) 1f else 0f) else null,
-                "Food" to (if (meals.isEmpty()) 0f else meals.count { isDone(store, day, "meal:${it.slot}") } / meals.size.toFloat()),
+                // in bloom at 90 % of the calorie target, as on the web; without a target, by the planned meals
+                "Food" to (store.targets(day)?.let { (store.dayTotals(day).kcal / (it.kcal * 0.9)).toFloat() }
+                    ?: if (meals.isEmpty()) 0f else meals.count { isDone(store, day, "meal:${it.slot}") } / meals.size.toFloat()),
                 "Water" to (water / store.waterGoal),
                 "Steps" to ((steps ?: 0f) / store.stepGoal),
                 "Sleep" to ((sleep ?: 0f) / store.sleepGoal),
@@ -193,24 +201,8 @@ fun TodayScreen(store: Store, content: Content, onRoutine: () -> Unit, onWorkout
             }
         }
 
-        // Food: the planned meals, ticked as you eat them
-        if (meals.isNotEmpty()) Panel {
-            val eaten = meals.filter { isDone(store, day, "meal:${it.slot}") }
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Column(Modifier.weight(1f)) {
-                    Text("Food", color = Garden.Lilac, fontWeight = FontWeight.Bold, fontSize = 13.sp)
-                    Text("${eaten.sumOf { it.kcal }} of ${meals.sumOf { it.kcal }} kcal", style = MaterialTheme.typography.headlineSmall, color = Garden.Text)
-                    Text("${eaten.sumOf { it.protein }} of ${meals.sumOf { it.protein }} g protein", color = Garden.Muted)
-                }
-                TextButton(onClick = onMeals) { Text("Recipes") }
-            }
-            Spacer(Modifier.height(8.dp))
-            Bar(eaten.size / meals.size.toFloat(), Garden.Leaf)
-            meals.forEach { m ->
-                val on = isDone(store, day, "meal:${m.slot}")
-                ListRow(m.slot, m.title, done = on, onClick = { store.set(day, "rt:meal:${m.slot}", if (on) null else 1f) }, leading = { Tick(on) }) { Text("${m.kcal} kcal", color = Garden.Muted, fontSize = 14.sp) }
-            }
-        }
+        // Food: what you ate against your target, and the planned meals ticked as you eat them
+        FoodCard(store, content, day, planTicks = true) { food = it }
         Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
             val last = weight ?: store.lastWeight(day)
             val goal = store.goalWeight
@@ -408,7 +400,7 @@ private fun Tile(title: String, tone: Color, value: String, unit: String, sub: S
 }
 
 @Composable
-private fun WaterTile(water: Float, goal: Float, pours: Int, modifier: Modifier, onEdit: () -> Unit, onAdd: () -> Unit) {
+internal fun WaterTile(water: Float, goal: Float, pours: Int, modifier: Modifier, onEdit: () -> Unit, onAdd: () -> Unit) {
     Panel(modifier) {
         Column(Modifier.clickable(onClickLabel = "Edit water", role = Role.Button, onClick = onEdit).semantics(mergeDescendants = true) { contentDescription = "Water: ${litres(water)} of ${litres(goal)} litres. Edit" }) {
             Row(verticalAlignment = Alignment.CenterVertically) {

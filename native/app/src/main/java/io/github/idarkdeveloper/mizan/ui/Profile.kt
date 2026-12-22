@@ -43,12 +43,17 @@ import androidx.compose.ui.unit.dp
 import io.github.idarkdeveloper.mizan.data.Health
 import io.github.idarkdeveloper.mizan.data.Reminders
 import io.github.idarkdeveloper.mizan.data.Store
+import io.github.idarkdeveloper.mizan.data.Content
+import io.github.idarkdeveloper.mizan.data.targets
+import io.github.idarkdeveloper.mizan.data.todayKey
+import androidx.activity.compose.BackHandler
+import androidx.compose.runtime.saveable.rememberSaveable
 import kotlinx.coroutines.launch
 import java.util.Locale
 
 /** Profile and settings: your name, your daily goals, how the app looks, and your data. */
 @Composable
-internal fun ProfileScreen(store: Store, back: () -> Unit, onAccount: () -> Unit) {
+internal fun ProfileScreen(store: Store, content: Content, back: () -> Unit, onAccount: () -> Unit) {
     var editing by remember { mutableStateOf("") }
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
@@ -57,12 +62,20 @@ internal fun ProfileScreen(store: Store, back: () -> Unit, onAccount: () -> Unit
     val askHealth = rememberLauncherForActivityResult(PermissionController.createRequestPermissionResultContract()) { granted ->
         if (granted.isNotEmpty()) { store.changeHealth(true); scope.launch { healthNote = Health.read(context, store)?.let { "Connected. Today: $it" } ?: "Connected. Nothing recorded for today yet." } }
     }
+    var targets by rememberSaveable { mutableStateOf(false) }
+    if (targets) {
+        BackHandler { targets = false }
+        MealPage { TargetsView(store, content) { targets = false } }
+        return
+    }
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
         ScreenHeader("Profile", "Your name, goals, appearance and data.", back)
         GroupLabel("You")
         RowGroup(listOf({ ListRow("Name", store.name.ifEmpty { "Not set" }, { editing = "name" }) { Chevron() } }))
         GroupLabel("Account")
         RowGroup(listOf({ ListRow(if (store.email.isEmpty()) "Sign in" else store.email, "Bring your data from the Mizan app into this one", onAccount) { Chevron() } }))
+        GroupLabel("Food")
+        RowGroup(listOf({ ListRow("Targets & body profile", store.targets(todayKey())?.let { "${thousands(it.kcal)} kcal a day · ${it.protein} g protein" } ?: "Not set up yet", { targets = true }) { Chevron() } }))
         GroupLabel("Daily goals")
         RowGroup(listOf(
             { ListRow("Water", "%.1f L a day".format(Locale.UK, store.waterGoal / 1000f), { editing = "water" }) { Chevron() } },

@@ -2,6 +2,7 @@ package io.github.idarkdeveloper.mizan
 
 import androidx.activity.ComponentActivity
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
+import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
@@ -87,13 +88,12 @@ class ScreenshotTest {
         // Meals: tick breakfast, open its recipe, then the grocery list
         rule.onNodeWithText("Meal").performClick()
         shot("meals")
-        rule.onNodeWithContentDescription("Mark Breakfast not eaten").assertExists()     // ticked on Today
-        rule.onNodeWithText("Breakfast").performClick()
+        rule.onNodeWithContentDescription("Breakfast logged. Remove it").performScrollTo().assertExists()     // ticked on Today
+        rule.onAllNodesWithText(content.meals(day, store).first().title.substringBefore(" + "))[0].performScrollTo().performClick()
         shot("meal-recipe")
         rule.onNodeWithContentDescription("Back").performClick()
-        rule.onNodeWithText("Grocery list for this week").performScrollTo().performClick()
+        rule.onNodeWithText("Grocery ·", substring = true).performScrollTo().performClick()
         shot("grocery")
-        rule.onNodeWithContentDescription("Back").performClick()
 
         // Care: pick a shift and tick the first routine of the day
         rule.onNodeWithText("Care").performClick()
@@ -102,7 +102,7 @@ class ScreenshotTest {
         rule.onNodeWithContentDescription("${first.title}, not done").performScrollTo().performClick()
         shot("care")
         assertEquals(1f, Store(rule.activity).get(day, "care:${first.id}"))                 // the same key the web app uses
-        assertEquals(false, content.dishes.values.any { d -> d.steps.any { content.step(d, it).contains("{") } })   // no raw placeholders in recipes
+        assertEquals(false, content.dishes.values.any { d -> d.steps.any { content.step(it).contains("{") } })   // no raw placeholders in recipes
 
         // Routine: the day in order, with the meal already ticked
         rule.onNodeWithText("Routine").performClick()

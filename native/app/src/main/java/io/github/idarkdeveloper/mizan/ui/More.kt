@@ -115,7 +115,7 @@ fun MoreSection(store: Store, content: Content, route: String, go: (String) -> U
         "reset" -> ResetScreen(store, back)
         "areas" -> AreasScreen(store, back)
         "breathe" -> BreatheScreen(back)
-        "profile" -> ProfileScreen(store, back) { go("account") }
+        "profile" -> ProfileScreen(store, content, back) { go("account") }
         "account" -> AccountScreen(store, remember(content) { Cloud(content.syncUrl, content.syncKey) }) { go("profile") }
         else -> MoreMenu(store, go)
     }

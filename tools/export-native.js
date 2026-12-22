@@ -41,11 +41,17 @@ const routines = fromApp(/const ROUTINES = (\[[\s\S]*?\n\]);/)
 
 // Care routines (skin, teeth, hair, home), with the products each one uses.
 require('../care.js'); require('../care-products.js');
+const careKind = eval(APP.match(/const CARE_KIND = (.*);$/m)[1]);   // the kind the day timeline goes by
 const care = {};
 for (const [id, r] of Object.entries(window.PF_CARE.R)) {
-  care[id] = { at: r.at, title: r.title, sub: r.sub || '', kind: window.PF_CARE.kindOf(id), steps: r.steps,
+  care[id] = { at: r.at, title: r.title, sub: r.sub || '', kind: window.PF_CARE.kindOf(id), timelineKind: careKind(id), steps: r.steps,
     products: (window.PF_PRODUCT_USES[id] || []).map((k) => (window.PF_PRODUCTS[k] || {}).name).filter(Boolean) };
 }
+
+// Prayer times: the calculation methods, the cities for a quick pick and the names (the maths is ported to Prayer.kt).
+require('../prayer.js');
+const P = window.PF_PRAYER;
+const prayer = { methods: Object.entries(P.METHODS).map(([id, m]) => ({ id, ...m })), cities: P.CITIES, names: Object.entries(P.NAMES) };
 
 // Where the account lives (both values are public by design, see sync-config.js).
 require('../sync-config.js');
@@ -69,7 +75,7 @@ const activity = fromApp(/const ACTIVITY = (\[[\s\S]*?\n\]);/), rates = fromApp(
 const halal = { haram: fromApp(/const HARAM = (\[[\s\S]*?\n\]);/).map(([re, w]) => [re.source, w]),
   doubt: fromApp(/const HALAL_DOUBT = (\[[\s\S]*?\n\]);/).map(([re, w, veg]) => [re.source, w, veg]) };
 
-const out = { shifts, cut, recipeNames, quickFoods, activity, rates, halal, sync, goalPlan, cook, care, sections: M.SECTIONS, ing, dishes, plans, pantryNote: M.PANTRY_NOTE, categories, routines };
+const out = { prayer, shifts, cut, recipeNames, quickFoods, activity, rates, halal, sync, goalPlan, cook, care, sections: M.SECTIONS, ing, dishes, plans, pantryNote: M.PANTRY_NOTE, categories, routines };
 const file = path.join(__dirname, '..', 'native', 'app', 'src', 'main', 'assets', 'content.json');
 fs.mkdirSync(path.dirname(file), { recursive: true });
 fs.writeFileSync(file, JSON.stringify(out));

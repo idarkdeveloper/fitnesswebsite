@@ -51,7 +51,8 @@ private val tabs = listOf(
 @Composable
 fun MizanApp(store: Store, content: Content) {
     var tab by rememberSaveable { mutableIntStateOf(0) }
-    var more by rememberSaveable { mutableStateOf("more") }   // which screen of the More tab is open
+    var more by rememberSaveable { mutableStateOf("more") }
+    var startWorkout by rememberSaveable { mutableStateOf(false) }   // which screen of the More tab is open
     BackHandler(enabled = tab != 0) { if (tab == 5 && more == "account") more = "profile" else if (tab == 5 && more != "more") more = "more" else tab = 0 }
     Scaffold(
         containerColor = Garden.Bg,
@@ -80,8 +81,8 @@ fun MizanApp(store: Store, content: Content) {
                 .padding(pad),
         ) {
             when (tab) {
-                0 -> TodayScreen(store, content) { tab = 4 }
-                1 -> ExerciseScreen(content.training(store), content)
+                0 -> TodayScreen(store, content, onRoutine = { tab = 4 }, onWorkout = { start -> startWorkout = start; tab = 1 }, onJournal = { more = "journal"; tab = 5 }, onMeals = { tab = 2 })
+                1 -> ExerciseScreen(content.training(store), content, startWorkout) { startWorkout = false }
                 2 -> MealsScreen(store, content)
                 3 -> CareScreen(store, content.care(store))
                 4 -> RoutineScreen(store, content)

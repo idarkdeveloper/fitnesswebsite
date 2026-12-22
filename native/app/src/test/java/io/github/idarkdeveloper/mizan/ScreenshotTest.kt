@@ -59,11 +59,14 @@ class ScreenshotTest {
         shot("today-after")
         assertEquals(250f, Store(rule.activity).get(day, "water"))
 
-        // Exercise: train every day (so today has a session), do the whole workout, and it is saved
-        rule.onNodeWithText("Exercise").performClick()
+        // Exercise: train every day (so today has a session); "Start workout" on Today opens the workout
         val training = content.training(store)
-        (1..7).filter { it !in training.days }.forEach { training.toggleDay(it) }
-        shot("exercise")
+        rule.runOnUiThread { (1..7).filter { it !in training.days }.forEach { training.toggleDay(it) } }
+        rule.onNodeWithText("Start workout").performScrollTo()
+        Thread.sleep(1200); shot("today-workout")
+        rule.onNodeWithText("Breakfast").performScrollTo().performClick()            // tick a meal on Today
+        assertEquals(1f, Store(rule.activity).get(day, "rt:meal:Breakfast"))
+        shot("today-food")
         rule.onNodeWithText("Start workout").performScrollTo().performClick()
         shot("workout")
         var guard = 0
@@ -84,8 +87,7 @@ class ScreenshotTest {
         // Meals: tick breakfast, open its recipe, then the grocery list
         rule.onNodeWithText("Meal").performClick()
         shot("meals")
-        rule.onNodeWithContentDescription("Mark Breakfast eaten").performClick()
-        assertEquals(1f, Store(rule.activity).get(day, "rt:meal:Breakfast"))
+        rule.onNodeWithContentDescription("Mark Breakfast not eaten").assertExists()     // ticked on Today
         rule.onNodeWithText("Breakfast").performClick()
         shot("meal-recipe")
         rule.onNodeWithContentDescription("Back").performClick()

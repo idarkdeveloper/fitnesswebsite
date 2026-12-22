@@ -76,11 +76,12 @@ private fun targetText(t: Training, s: Step): String = t.target(s).let { (sets, 
 
 /** The Exercise tab: today's session, your plan, every exercise ladder, and the workout itself. */
 @Composable
-fun ExerciseScreen(t: Training, content: Content) {
+fun ExerciseScreen(t: Training, content: Content, autoStart: Boolean = false, onStarted: () -> Unit = {}) {
     val day = todayKey()
     var inner by rememberSaveable { mutableStateOf("") }     // "", "plans", "workout", "ladder:<id>", "step:<ladder>:<index>"
     BackHandler(enabled = inner.isNotEmpty()) { inner = if (inner.startsWith("step:")) "ladder:" + inner.split(":")[1] else "" }
     val session = t.session(day)
+    LaunchedEffect(autoStart) { if (autoStart) { if (session.isNotEmpty() && !t.didWorkout(day)) inner = "workout"; onStarted() } }   // "Start workout" on Today
 
     when {
         inner == "workout" && session.isNotEmpty() -> WorkoutScreen(t, session, day) { inner = "" }
@@ -165,7 +166,7 @@ fun ExerciseScreen(t: Training, content: Content) {
 
 /** A photo from the web app's exercise pictures: the first of [ids] that has one. Shows a plain panel while loading or when there is none. */
 @Composable
-private fun Photo(content: Content, ids: List<String>, modifier: Modifier) {
+internal fun Photo(content: Content, ids: List<String>, modifier: Modifier) {
     val id = ids.firstOrNull { content.hasPicture(it) }
     val bitmap by produceState<ImageBitmap?>(null, id) { value = id?.let { withContext(Dispatchers.IO) { content.picture(it)?.asImageBitmap() } } }
     Box(modifier.clip(RoundedCornerShape(18.dp)).background(Garden.Surface2)) {

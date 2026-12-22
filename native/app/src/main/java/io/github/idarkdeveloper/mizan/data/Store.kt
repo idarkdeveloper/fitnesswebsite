@@ -129,6 +129,10 @@ class Store(context: Context) {
     var lastImport by mutableStateOf(prefs.getLong("lastImport", 0L)); private set
     val refreshToken: String get() = prefs.getString("refresh", "") ?: ""
 
+    /** The address a sign-in email was last sent to, so an opened link knows whose it is. */
+    var pendingEmail: String
+        get() = prefs.getString("pendingEmail", "") ?: ""
+        set(v) { prefs.edit().putString("pendingEmail", v).apply() }
     fun signedIn(email: String, refresh: String) { this.email = email; prefs.edit().putString("email", email).putString("refresh", refresh).apply() }
     fun signedOut() {
         val holds = if (lastImport > 0) email else ""      // whose data was brought in here

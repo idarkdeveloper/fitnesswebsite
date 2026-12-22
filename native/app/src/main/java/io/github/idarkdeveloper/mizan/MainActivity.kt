@@ -35,7 +35,7 @@ class MainActivity : ComponentActivity() {
         // One Store for the whole process, so a sync that is still running writes to the same data the screens show.
         store = shared ?: Store(applicationContext).also { shared = it }
         content = Content(applicationContext)
-        if (savedInstanceState == null) openTab = tabOf(intent)
+        if (savedInstanceState == null) { openTab = tabOf(intent); signInFrom(intent) }
         content.plan?.let { g -> store.seedPlan(g.goalKg, (g.phase(g.weekOf(todayKey()).coerceIn(1, g.weeks)) ?: g.phases.first()).steps) }
         Reminders.schedule(this, store, content)
         // The meal plan reminder is on from the start, so ask once (Android 13 and newer need your permission)
@@ -78,6 +78,17 @@ class MainActivity : ComponentActivity() {
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
         tabOf(intent)?.let { openTab = it }
+        signInFrom(intent)
+    }
+
+    /** The sign-in email's button was tapped and this app was chosen to open it. */
+    private fun signInFrom(intent: Intent?) {
+        val refresh = io.github.idarkdeveloper.mizan.data.linkRefresh(intent?.dataString ?: return) ?: return
+        val email = store.pendingEmail
+        if (email.isEmpty() || store.email.isNotEmpty()) return      // only a link this app asked for, and only when signed out
+        store.signedIn(email, refresh); store.pendingEmail = ""
+        openTab = 5
+        android.widget.Toast.makeText(this, "Signed in. Open More, then Account, to bring your data.", android.widget.Toast.LENGTH_LONG).show()
     }
 
     private companion object { var shared: Store? = null }

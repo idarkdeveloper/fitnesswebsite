@@ -8,5 +8,14 @@ The web app stays live until this app has caught up. Data keys match the web app
 4. Done: Exercise: library, today's workout, the workout session, progress.
 5. Done: Care: skin, teeth, cleaning, products.
 6. Done: Profile and settings, themes, sign-in, and bringing the account data in (read-only). Still open: sending changes back (two-way sync).
-7. Done: water reminder notification with "+ Glass", Health Connect (steps, sleep, weight, read only). Still open: home-screen widget.
+7. Done: water reminder notification with "+ Glass", Health Connect (steps, sleep, weight, read only). Home-screen widget (My day and water).
 8. Retire the web shell: this app takes over the main download.
+
+## Where it stands
+
+Stages 1 to 7 are built. Before stage 8 (this app replacing the main download) it needs a run on a real phone:
+nothing here has been used on a device, only compiled, rendered in the screenshot test and checked by that test.
+
+Known gaps against the web app: two-way sync (this app only reads the account), exercise photos and videos,
+warm-ups and focus routines, progress charts and badges, the food log with custom foods and dish swaps,
+prayer times, product stock, pictures on vision cards, the web app's display font.

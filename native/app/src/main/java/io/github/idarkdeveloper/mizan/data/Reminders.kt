@@ -59,7 +59,7 @@ class ReminderReceiver : BroadcastReceiver() {
         when (intent.action) {
             Intent.ACTION_BOOT_COMPLETED -> Reminders.schedule(context, store.waterReminder)
             TICK -> if (store.waterReminder) Reminders.notify(context, store)
-            GLASS -> { val day = todayKey(); store.set(day, "water", (store.get(day, "water") ?: 0f) + 250f); Reminders.notify(context, store) }
+            GLASS -> { val day = todayKey(); store.set(day, "water", (store.get(day, "water") ?: 0f) + 250f); Reminders.notify(context, store); DayWidget.refresh(context) }
         }
     }
 }

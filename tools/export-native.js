@@ -80,10 +80,26 @@ const appJs = fs.readFileSync(path.join(__dirname, '..', 'app.js'), 'utf8');
 const literal = (name, close) => eval('(' + appJs.match(new RegExp(`const ${name} = ([\\[{][\\s\\S]*?\\n[\\]}]);`))[1] + ')');
 const warmups = Object.fromEntries(Object.entries(literal('WARMUPS')).map(([id, [name, how, seconds, reps, perSide]]) => [id, { name, how, seconds, reps, perSide }]));
 const warmupFor = literal('WARMUP_FOR'), challenges = literal('LADDERS'), streakBadges = literal('STREAK_BADGES');
+// Daily log: body composition and tape fields (hlog names, units, limits) and the hints, as app.js defines them.
+const objectOf = (name) => eval('(' + appJs.match(new RegExp(`const ${name} = (\\{[\\s\\S]*?\\});`))[1] + ')');
+const body = { comp: literal('COMP'), compMore: literal('COMP_MORE'), measures: literal('MEASURES'),
+  labels: objectOf('MB_LABEL'), left: fromApp(/const MB_LEFT = (\[.*\]);/), right: fromApp(/const MB_RIGHT = (\[.*\]);/), band: objectOf('MB_BAND'), figure: appJs.match(/const BODY_SVG = [\s\S]*?<path d="([^"]+)"/)[1], hints: objectOf('MB_HINT'), start: objectOf('MB_START'), short: objectOf('MEASURE_SHORT') };
+
+// Help & FAQ and Privacy & terms, with the few sentences that are about the website reworded for the app (fails loudly if app.js changes them).
+const reword = (text, from, to) => { if (!text.includes(from)) throw new Error(`export-native: help text changed, no longer has "${from}"`); return text.replace(from, to); };
+const faq = literal('FAQ').map(([q, a]) => [q, q === 'Where is my data stored?' ? reword(a, 'Only in this browser (localStorage). Use Export Data', 'Only on this phone, unless you sign in and switch syncing on. Use Export data') : a]);
+let privacy = [...appJs.match(/function privacySheet\(\) \{[\s\S]*?\n\}/)[0].matchAll(/<p><strong>(.*?)<\/strong> (.*?)<\/p>/g)].map((m) => [m[1].replace(/\.$/, ''), m[2]]);
+const rules = { Privacy: [["in your browser's local storage", 'on this phone'], ['Clearing your browser data', "Clearing the app's storage"]],
+  'Cloud sync (optional)': [['Your email field, reminders and anything else on this device are never uploaded.', 'This app uploads your changes only while syncing is switched on. The email field on your profile is never uploaded.'],
+    ['Delete cloud data removes it.', 'Delete cloud data, on the Mizan website, removes it.']] };
+privacy = privacy.map(([t, a]) => [t, (rules[t] || []).reduce((x, [from, to]) => reword(x, from, to), a)]);
+privacy.splice(2, 0, ['Health Connect', 'Only if you connect it, this app reads your steps, sleep and weight from Health Connect and puts them in your daily log. It never writes to Health Connect.']);
+const help = { faq, privacy };
+
 require('../videos.js');
 const videos = window.PF_VIDEOS || {};
 
-const out = { prayer, shifts, cut, recipeNames, quickFoods, activity, rates, halal, warmups, warmupFor, challenges, streakBadges, videos, sync, goalPlan, cook, care, sections: M.SECTIONS, ing, dishes, plans, pantryNote: M.PANTRY_NOTE, categories, routines };
+const out = { body, help, prayer, shifts, cut, recipeNames, quickFoods, activity, rates, halal, warmups, warmupFor, challenges, streakBadges, videos, sync, goalPlan, cook, care, sections: M.SECTIONS, ing, dishes, plans, pantryNote: M.PANTRY_NOTE, categories, routines };
 const file = path.join(__dirname, '..', 'native', 'app', 'src', 'main', 'assets', 'content.json');
 fs.mkdirSync(path.dirname(file), { recursive: true });
 fs.writeFileSync(file, JSON.stringify(out));

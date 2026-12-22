@@ -265,7 +265,7 @@ private fun Body(t: Training) {
 
 /** The last 30 days: weigh-ins as dots, the 7-day average as a line, the goal dashed; the same in words underneath. */
 @Composable
-private fun WeightChart(weights: Map<LocalDate, Float>, today: LocalDate, goal: Float?) {
+internal fun WeightChart(weights: Map<LocalDate, Float>, today: LocalDate, goal: Float?) {
     val days = (29 downTo 0).map { today.minusDays(it.toLong()) }
     val dots = days.mapIndexedNotNull { i, d -> weights[d]?.let { i to it } }
     if (dots.size < 2) { Text(if (dots.size == 1) "One more weigh-in and your 30-day chart appears here." else "Your 30-day chart appears after two weigh-ins.", color = Garden.Muted, fontSize = 14.sp, modifier = Modifier.padding(top = 10.dp)); return }
@@ -297,7 +297,7 @@ private fun WeightChart(weights: Map<LocalDate, Float>, today: LocalDate, goal: 
         drawPath(path, trend, style = Stroke(2.5.dp.toPx(), cap = StrokeCap.Round))
         dots.forEach { (i, v) -> drawCircle(dot, 2.5.dp.toPx(), Offset(x(i), y(v))) }
         drawText(measure.measure(DAY_MONTH.format(days.first()), style), topLeft = Offset(left, bottom + 4.dp.toPx()))
-        val now = measure.measure("Today", style)
+        val now = measure.measure(if (today.toString() == todayKey()) "Today" else DAY_MONTH.format(today), style)
         drawText(now, topLeft = Offset(right - now.size.width, bottom + 4.dp.toPx()))
     }
     Text("Line: 7-day average · Dots: weigh-ins${if (showGoal) " · Dashed: goal" else ""}", color = Garden.Muted, fontSize = 13.sp)
@@ -305,6 +305,22 @@ private fun WeightChart(weights: Map<LocalDate, Float>, today: LocalDate, goal: 
 }
 
 /* ---------- Steps, sleep and water ---------- */
+
+/** Bars for the last days, oldest first, with the goal dashed; a day with nothing logged is a stub. */
+@Composable
+internal fun HabitBars(values: List<Float?>, goal: Float) {
+    val top = maxOf(goal, values.filterNotNull().maxOrNull() ?: 0f, 1f) * 1.08f
+    val bar = Garden.Lilac; val reached = Garden.Leaf; val none = Garden.Surface2; val line = Garden.Apricot
+    Canvas(Modifier.fillMaxWidth().height(96.dp).padding(top = 8.dp).clearAndSetSemantics { }) {
+        val w = size.width / values.size
+        values.forEachIndexed { i, v ->
+            val height = if (v == null) 2.dp.toPx() else v / top * size.height
+            drawRoundRect(if (v == null) none else if (v >= goal) reached else bar, Offset(i * w + 1.dp.toPx(), size.height - height), Size(w - 2.dp.toPx(), height), CornerRadius(2.dp.toPx()))
+        }
+        val y = size.height - goal / top * size.height
+        drawLine(line, Offset(0f, y), Offset(size.width, y), 1.5.dp.toPx(), pathEffect = PathEffect.dashPathEffect(floatArrayOf(14f, 10f)))
+    }
+}
 
 private data class Habit(val field: String, val title: String, val goal: Float, val show: (Float) -> String)
 
@@ -333,17 +349,7 @@ private fun Steps(t: Training) {
         val met = got.count { it >= h.goal }
         Panel {
             Heading(h.title, "last 30 days")
-            val top = maxOf(h.goal, got.maxOrNull() ?: 0f) * 1.08f
-            val bar = Garden.Lilac; val reached = Garden.Leaf; val none = Garden.Surface2; val line = Garden.Apricot
-            Canvas(Modifier.fillMaxWidth().height(96.dp).padding(top = 8.dp).clearAndSetSemantics { }) {
-                val w = size.width / 30
-                values.forEachIndexed { i, v ->
-                    val height = if (v == null) 2.dp.toPx() else v / top * size.height
-                    drawRoundRect(if (v == null) none else if (v >= h.goal) reached else bar, Offset(i * w + 1.dp.toPx(), size.height - height), Size(w - 2.dp.toPx(), height), CornerRadius(2.dp.toPx()))
-                }
-                val y = size.height - h.goal / top * size.height
-                drawLine(line, Offset(0f, y), Offset(size.width, y), 1.5.dp.toPx(), pathEffect = PathEffect.dashPathEffect(floatArrayOf(14f, 10f)))
-            }
+            HabitBars(values, h.goal)
             Text("7-day average ${mean(values.takeLast(7).filterNotNull())} · 30-day average ${mean(got)}", color = Garden.Text, fontSize = 14.sp, modifier = Modifier.padding(top = 8.dp))
             Text("Goal ${h.show(h.goal)} (dashed) met on $met of ${got.size} logged days.", color = Garden.Muted, fontSize = 14.sp)
         }

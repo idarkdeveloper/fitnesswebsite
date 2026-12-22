@@ -94,9 +94,17 @@ class Content(private val context: Context) {
             GoalPlan(g.getString("start"), g.getInt("weeks"), g.getDouble("goalKg").toFloat(), g.optInt("recovery"),
                 g.getJSONArray("targets").let { a -> (0 until a.length()).map { a.getDouble(it).toFloat() } },
                 g.getJSONArray("phases").objects().map { ph -> GoalPhase(ph.getString("name"), ph.getInt("from"), ph.getInt("to"), ph.getInt("steps"), ph.optString("strength"), ph.optJSONArray("cardio")?.let { c -> (0 until c.length()).map { c.getString(it) } } ?: emptyList(), ph.optString("focus")) },
-                g.optString("routineId"), g.optJSONArray("trainingDays")?.let { a -> (0 until a.length()).map { a.getInt(it) } } ?: emptyList())
+                g.optString("routineId"), g.optJSONArray("trainingDays")?.let { a -> (0 until a.length()).map { a.getInt(it) } } ?: emptyList(), g.optDouble("startKg", 0.0).toFloat())
         }
     }
+
+    /** The Daily log's body fields (app.js COMP, COMP_MORE, MEASURES) with their hints. */
+    val body: BodyFields by lazy { BodyFields.from(json.getJSONObject("body")) }
+
+    /** Help & FAQ and Privacy & terms: (heading, text) pairs. */
+    val faq: List<Pair<String, String>> by lazy { pairs(json.getJSONObject("help").getJSONArray("faq")) }
+    val privacy: List<Pair<String, String>> by lazy { pairs(json.getJSONObject("help").getJSONArray("privacy")) }
+    private fun pairs(a: org.json.JSONArray) = (0 until a.length()).map { a.getJSONArray(it).let { p -> p.getString(0) to p.getString(1) } }
 
     /** Where the account lives: the Supabase project URL and its public key. */
     val syncUrl: String by lazy { json.optJSONObject("sync")?.optString("url").orEmpty() }
@@ -221,7 +229,7 @@ class Content(private val context: Context) {
 
 data class GoalPhase(val name: String, val from: Int, val to: Int, val steps: Int, val strength: String, val cardio: List<String>, val focus: String)
 
-data class GoalPlan(val start: String, val weeks: Int, val goalKg: Float, val recovery: Int, val targets: List<Float>, val phases: List<GoalPhase>, val routineId: String, val trainingDays: List<Int>) {
+data class GoalPlan(val start: String, val weeks: Int, val goalKg: Float, val recovery: Int, val targets: List<Float>, val phases: List<GoalPhase>, val routineId: String, val trainingDays: List<Int>, val startKg: Float = 0f) {
     /** Week number for [day]: 0 before the start, weeks + 1 after the end. */
     fun weekOf(day: String): Int = java.time.temporal.ChronoUnit.DAYS.between(LocalDate.parse(start), LocalDate.parse(day)).let { if (it < 0) 0 else minOf(weeks + 1, (it / 7).toInt() + 1) }
     fun phase(week: Int): GoalPhase? = phases.firstOrNull { week in it.from..it.to }

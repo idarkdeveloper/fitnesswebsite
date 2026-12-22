@@ -9,10 +9,34 @@ import android.content.Intent
 import android.widget.RemoteViews
 import io.github.idarkdeveloper.mizan.MainActivity
 import io.github.idarkdeveloper.mizan.R
-import io.github.idarkdeveloper.mizan.ui.myDay
+import java.time.LocalDate
 import java.util.Locale
 
-/** The home-screen widget: how much of today is done, and water against your goal. Tap it to open the app. */
+/** What the widget shows: the day streak, today's session and a short detail line (the web app's widgetData()). */
+data class WidgetData(val streak: Int, val status: String, val detail: String) {
+    /** The whole widget as one sentence, for TalkBack. */
+    val said get() = "Mizan: $streak ${if (streak == 1) "day" else "days"} streak. $status" + if (detail.isEmpty()) "" else ". $detail"
+}
+
+fun widgetData(store: Store, content: Content, day: String = todayKey()): WidgetData {
+    val t = content.training(store)
+    val streak = t.streak(LocalDate.parse(day)).current
+    val session = t.session(day)
+    val status = when {
+        t.didWorkout(day) -> "Done today ✓"
+        session.isNotEmpty() -> "Today: ${session.joinToString(" + ") { it.name }}"
+        streak > 0 -> "Rest day · streak safe"
+        else -> "Start today"
+    }
+    fun count(n: Long) = "%,d".format(Locale.UK, n)
+    val detail = listOfNotNull(
+        store.targets(day)?.let { "${count(Math.round(maxOf(0.0, it.kcal - store.dayTotals(day).kcal)))} kcal left" },
+        store.get(day, "steps")?.let { "${count(it.toLong())} steps" },
+    ).joinToString(" · ")
+    return WidgetData(streak, status, detail)
+}
+
+/** The home-screen widget: day streak, today's session, calories left and steps. Tap it to open the app. */
 class DayWidget : AppWidgetProvider() {
     override fun onUpdate(context: Context, manager: AppWidgetManager, ids: IntArray) = draw(context, manager, ids)
 
@@ -26,13 +50,12 @@ class DayWidget : AppWidgetProvider() {
         private fun draw(context: Context, manager: AppWidgetManager, ids: IntArray) {
             if (ids.isEmpty()) return
             runCatching {
-                val store = Store(context.applicationContext); val day = todayKey()
-                val (done, total) = myDay(store, Content(context.applicationContext), day)
-                val water = (store.get(day, "water") ?: 0f) / 1000f
+                val w = widgetData(Store(context.applicationContext), Content(context.applicationContext))
                 val views = RemoteViews(context.packageName, R.layout.widget).apply {
-                    setTextViewText(R.id.widget_day, "$done of $total done")
-                    setProgressBar(R.id.widget_bar, 100, if (total == 0) 0 else done * 100 / total, false)
-                    setTextViewText(R.id.widget_water, "Water: %.2f of %.1f L".format(Locale.UK, water, store.waterGoal / 1000f))
+                    setTextViewText(R.id.widget_streak, w.streak.toString())
+                    setTextViewText(R.id.widget_status, w.status)
+                    setTextViewText(R.id.widget_detail, w.detail)
+                    setContentDescription(R.id.widget_root, w.said)
                     setOnClickPendingIntent(R.id.widget_root, PendingIntent.getActivity(context, 4, Intent(context, MainActivity::class.java), PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE))
                 }
                 ids.forEach { manager.updateAppWidget(it, views) }

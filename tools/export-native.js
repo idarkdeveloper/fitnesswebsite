@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 /* Writes the content the native (Kotlin) app ships with, from the same data files the web app uses,
-   so both apps show the same dishes, recipes and weekly plans. Run after changing mealplan.js or recipes.js:
+   so both apps show the same dishes and recipes and generate the same weekly plans. Run after changing mealplan.js or recipes.js:
      node tools/export-native.js
    Output: native/app/src/main/assets/content.json */
 const fs = require('fs'), path = require('path');
@@ -11,17 +11,17 @@ const M = window.PF_MEALS, R = window.PF_RECIPES;
 // Constants that live inside app.js are read out of it, so there is one source of truth.
 const APP = fs.readFileSync(path.join(__dirname, '..', 'app.js'), 'utf8');
 const fromApp = (re) => eval('(' + APP.match(re)[1] + ')');
-// The settings the web app seeds (seedShift): the plan leaves out cabbage and tea, and uses durum instead of roti.
-M.setDislikes(['cabbage', 'tea']); M.setBread('durum');
-
-const pad = (n) => String(n).padStart(2, '0');
-const key = (d) => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
-// Week plans for every Monday from 8 weeks ago (at the latest from 26 Oct 2026) to two years ahead (the generator is seeded by the Monday).
-const monday = new Date(); monday.setHours(12, 0, 0, 0); monday.setDate(monday.getDate() - ((monday.getDay() + 6) % 7) - 56);
-const plans = {};
-const last = new Date(monday); last.setDate(last.getDate() + 7 * 113);
-if (monday > new Date(2026, 9, 26, 12)) monday.setTime(new Date(2026, 9, 26, 12).getTime());
-while (monday <= last) { const k = key(monday); plans[k] = M.weekPlan(k); monday.setDate(monday.getDate() + 7); }
+// Week plans are not exported: MealPlan.kt generates them on the phone from your settings, with the same rules as
+// weekPlan. What it needs is exported here; the constants mealplan.js keeps to itself are read out of its source.
+const PLAN = fs.readFileSync(path.join(__dirname, '..', 'mealplan.js'), 'utf8');
+const fromPlan = (name, re) => eval('(' + (PLAN.match(re || new RegExp(`const ${name} = ([\\[{][\\s\\S]*?\\n  [\\]}]);`)) || [])[1] + ')');
+const planValue = (name) => fromPlan(name, new RegExp(`\\b${name} = ('[^']*'|\\{[^}]*\\}|\\[[^\\]]*\\]|\\d+)`));
+const gen = {
+  pools: Object.entries(M.POOLS), season: fromPlan('SEASON'), nutRows: Object.fromEntries(Object.keys(M.DISH).filter((id) => M.NUT[id]).map((id) => [id, M.NUT[id]])),
+  from: ['V2_FROM', 'V3_FROM', 'V4_FROM', 'V5_FROM'].map(planValue), max: ['MAX_V1', 'MAX_V2', 'MAX_V3'].map(planValue),
+  winter: planValue('WINTER'), sat: planValue('SAT'), nihari: fromPlan('NIHARI', /NIHARI = (\{.*\});/),
+  groups: Object.entries(M.GROUPS), swap: M.SWAP, role: fromPlan('ROLE'),
+};
 
 const dishes = {};
 for (const [id, [name, serving, kcal, protein, ing]] of Object.entries(M.DISH)) {
@@ -30,7 +30,7 @@ for (const [id, [name, serving, kcal, protein, ing]] of Object.entries(M.DISH)) 
     ...(r ? { time: r.t, spices: r.sp || '', steps: r.steps || [], tip: r.tip || '', ...(r.cut ? { cut: r.cut } : {}) } : {}) };
 }
 const ing = {};
-for (const [id, [name, section, unit]] of Object.entries(M.ING)) ing[id] = { name, section, unit };
+for (const [id, [name, section, unit, pack]] of Object.entries(M.ING)) ing[id] = { name, section, unit, ...(pack ? { pack } : {}) };
 
 // Exercises: every ladder with its steps, and the routines (taken from app.js, where they are defined).
 const pick = (o, keys) => Object.fromEntries(keys.filter((k) => o[k] != null).map((k) => [k, o[k]]));
@@ -45,7 +45,7 @@ const careKind = eval(APP.match(/const CARE_KIND = (.*);$/m)[1]);   // the kind 
 const care = {};
 for (const [id, r] of Object.entries(window.PF_CARE.R)) {
   care[id] = { at: r.at, title: r.title, sub: r.sub || '', kind: window.PF_CARE.kindOf(id), timelineKind: careKind(id), steps: r.steps,
-    products: (window.PF_PRODUCT_USES[id] || []).map((k) => (window.PF_PRODUCTS[k] || {}).name).filter(Boolean) };
+    note: r.note || '', uses: window.PF_PRODUCT_USES[id] || [] };
 }
 
 // Prayer times: the calculation methods, the cities for a quick pick and the names (the maths is ported to Prayer.kt).
@@ -68,6 +68,9 @@ const cook = window.PF_COOK || {};   // "until cooked through, 8-10 minutes" per
 const shifts = fromApp(/const SHIFTS = (\{[\s\S]*?\n\});/);
 // Recipe wording: how to cut each ingredient and the friendly names used inside the method.
 const cut = window.PF_CUT || {}, recipeNames = fromApp(/const RECIPE_NAMES = (\{.*\});/);
+// Dishes that cook the same way with a different protein, and which ingredients keep well enough to carry over.
+const recipeStyles = fromApp(/const RECIPE_STYLES = (\[[\s\S]*?\n\]);/);
+const keep = { sections: fromApp(/const KEEP_SECTIONS = (\[.*\]);/), items: fromApp(/const KEEP_ITEMS = (\[.*\]);/), weeks: fromApp(/const CARRY_WEEKS = (\d+);/) };
 // Food log: the starter "My foods" (as seedQuickFoods saves them), the body profile choices and the halal word lists.
 const quickFoods = [...M.QUICK, ...M.QUICK_DE, ...M.QUICK_DRINKS, ...M.QUICK_OUT]
   .map(([id, name, kcal, protein]) => [id, { name, kcal, ...(protein ? { protein } : {}), ...(M.nutFrom(kcal, protein, M.NUT[id]) || {}) }]);
@@ -81,10 +84,12 @@ const literal = (name, close) => eval('(' + appJs.match(new RegExp(`const ${name
 const warmups = Object.fromEntries(Object.entries(literal('WARMUPS')).map(([id, [name, how, seconds, reps, perSide]]) => [id, { name, how, seconds, reps, perSide }]));
 const warmupFor = literal('WARMUP_FOR'), challenges = literal('LADDERS'), streakBadges = literal('STREAK_BADGES');
 require('../videos.js');
-const videos = window.PF_VIDEOS || {};
+const videos = window.PF_VIDEOS || {}, clips = window.PF_CLIPS || {};
+// Focus routines: the body parts and the exercises each one draws from (the builder itself is ported to Training.kt).
+const focusParts = literal('FOCUS_PARTS'), focusPool = literal('FOCUS_POOL');
 
-const out = { prayer, shifts, cut, recipeNames, quickFoods, activity, rates, halal, warmups, warmupFor, challenges, streakBadges, videos, sync, goalPlan, cook, care, sections: M.SECTIONS, ing, dishes, plans, pantryNote: M.PANTRY_NOTE, categories, routines };
+const out = { prayer, shifts, cut, recipeNames, recipeStyles, keep, gen, quickFoods, activity, rates, halal, warmups, warmupFor, challenges, streakBadges, videos, clips, focusParts, focusPool, sync, goalPlan, cook, care, products: window.PF_PRODUCTS, sections: M.SECTIONS, ing, dishes, pantryNote: M.PANTRY_NOTE, categories, routines };
 const file = path.join(__dirname, '..', 'native', 'app', 'src', 'main', 'assets', 'content.json');
 fs.mkdirSync(path.dirname(file), { recursive: true });
 fs.writeFileSync(file, JSON.stringify(out));
-console.log(`content.json: ${categories.length} exercise ladders, ${routines.length} routines, ${Object.keys(dishes).length} dishes, ${Object.keys(plans).length} weeks, ${(fs.statSync(file).size / 1024).toFixed(0)} KB`);
+console.log(`content.json: ${categories.length} exercise ladders, ${routines.length} routines, ${Object.keys(dishes).length} dishes, ${(fs.statSync(file).size / 1024).toFixed(0)} KB`);

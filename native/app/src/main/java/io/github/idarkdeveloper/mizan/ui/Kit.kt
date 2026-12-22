@@ -40,9 +40,19 @@ import androidx.compose.ui.unit.sp
 
 /** The top of an inner screen: a back arrow, the big title and one line under it. */
 @Composable
-internal fun ScreenHeader(title: String, sub: String, onBack: (() -> Unit)? = null) {
+internal fun ScreenHeader(title: String, sub: String, onBack: (() -> Unit)? = null) = Header(title, sub, onBack, "")
+
+/** The same with the screen's name beside the back arrow, as in the web app's top bar. */
+@Composable
+internal fun ScreenHeader(title: String, sub: String, onBack: () -> Unit, section: String) = Header(title, sub, onBack, section)
+
+@Composable
+private fun Header(title: String, sub: String, onBack: (() -> Unit)?, section: String) {
     Column {
-        if (onBack != null) IconButton(onClick = onBack) { Icon(Icons.AutoMirrored.Outlined.ArrowBack, contentDescription = "Back", tint = Garden.Text) }
+        if (onBack != null) Row(verticalAlignment = Alignment.CenterVertically) {
+            IconButton(onClick = onBack) { Icon(Icons.AutoMirrored.Outlined.ArrowBack, contentDescription = "Back", tint = Garden.Text) }
+            if (section.isNotEmpty()) Text(section, color = Garden.Muted, fontWeight = FontWeight.Bold)
+        }
         Text(title, style = MaterialTheme.typography.displaySmall, color = Garden.Text)
         if (sub.isNotEmpty()) Text(sub, color = Garden.Muted, modifier = Modifier.padding(top = 4.dp))
     }

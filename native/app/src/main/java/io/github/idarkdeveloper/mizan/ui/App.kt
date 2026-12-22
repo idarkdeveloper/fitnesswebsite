@@ -1,6 +1,17 @@
 package io.github.idarkdeveloper.mizan.ui
 
 import androidx.activity.compose.BackHandler
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.core.tween
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.material3.NavigationRail
+import androidx.compose.material3.NavigationRailItem
+import androidx.compose.material3.NavigationRailItemDefaults
+import androidx.compose.runtime.key
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -28,6 +39,7 @@ import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import io.github.idarkdeveloper.mizan.data.seedFoods
+import io.github.idarkdeveloper.mizan.data.weatherLoad
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -50,24 +62,43 @@ private val tabs = listOf(
     Tab("More", Icons.Outlined.MoreHoriz),
 )
 
-/** The app frame: six tabs at the bottom, the chosen screen above. */
+/** Wide screens get a rail at the side instead of the bar at the bottom (the web app's sidebar, same width). */
+private const val WIDE_DP = 960
+
+/**
+ * The app frame: six tabs at the bottom, the chosen screen above.
+ * The More tab keeps its own path of screens ("more/areas/goals"), so Back returns the way you came.
+ */
 @Composable
 fun MizanApp(store: Store, content: Content, openTab: Int? = null, onOpened: () -> Unit = {}) {
     var tab by rememberSaveable { mutableIntStateOf(0) }
-    var more by rememberSaveable { mutableStateOf("more") }
-    var startWorkout by rememberSaveable { mutableStateOf(false) }   // which screen of the More tab is open
+    var path by rememberSaveable { mutableStateOf("more") }
+    var again by rememberSaveable { mutableIntStateOf(0) }           // goes up when you tap the tab you are on
+    var startWorkout by rememberSaveable { mutableStateOf(false) }
     remember { store.seedFoods(content.quickFoods) }
     remember { Toasts.clear() }   // a message left from an earlier launch must not cover the new screen
     LaunchedEffect(openTab) { openTab?.let { tab = it; onOpened() } }   // a tapped reminder
-    BackHandler(enabled = tab != 0) { if (tab == 5 && more == "account") more = "profile" else if (tab == 5 && more != "more") more = "more" else tab = 0 }
+
+    fun go(route: String) { val at = path.split("/"); path = (if (route in at) at.subList(0, at.indexOf(route) + 1) else at + route).joinToString("/") }
+    // A screen opened straight from another tab (the journal from Today) goes back to that tab.
+    fun back() { if ("/" in path) path = path.substringBeforeLast('/') else { if (path != "more") path = "more"; tab = 0 } }
+    BackHandler(enabled = tab != 0) { if (tab == 5 && path != "more") back() else tab = 0 }
+    fun pick(i: Int) {
+        if (i == tab) again++                                      // back to the top of this section
+        if (i == 5) path = "more"
+        tab = i
+    }
+
+    val wide = LocalConfiguration.current.screenWidthDp >= WIDE_DP
+    val bars = tab != 1 || store.draft == null                     // a workout has the screen to itself
     Scaffold(
         containerColor = Garden.Bg,
         bottomBar = {
-            if (tab != 1 || store.draft == null) NavigationBar(containerColor = Garden.Surface) {
+            if (bars && !wide) NavigationBar(containerColor = Garden.Surface) {
                 tabs.forEachIndexed { i, t ->
                     NavigationBarItem(
                         selected = tab == i,
-                        onClick = { if (i == 5 && tab == 5) more = "more"; tab = i },
+                        onClick = { pick(i) },
                         icon = { Icon(t.icon, contentDescription = null) },
                         label = { Text(t.label, maxLines = 1) },
                         colors = NavigationBarItemDefaults.colors(
@@ -80,22 +111,44 @@ fun MizanApp(store: Store, content: Content, openTab: Int? = null, onOpened: () 
             }
         },
     ) { pad ->
-        Box(
-            Modifier
-                .fillMaxSize()
-                .background(Brush.verticalGradient(listOf(Garden.BgTop, Garden.Bg)))
-                .padding(pad),
-        ) {
-            when (tab) {
-                0 -> TodayScreen(store, content, onRoutine = { tab = 4 }, onWorkout = { start -> startWorkout = start; tab = 1 }, onJournal = { more = "journal"; tab = 5 })
-                1 -> ExerciseScreen(content.training(store), content, startWorkout, onFinished = { tab = 0 }) { startWorkout = false }
-                2 -> MealsScreen(store, content)
-                3 -> CareScreen(store, content.care(store))
-                4 -> RoutineScreen(store, content, onWorkout = { start -> startWorkout = start; tab = 1 }, onCare = { tab = 3 })
-                5 -> MoreSection(store, content, more) { more = it }
-                else -> ComingSoon(tabs[tab].label)
+        Row(Modifier.fillMaxSize().background(Brush.verticalGradient(listOf(Garden.BgTop, Garden.Bg))).padding(pad)) {
+            if (bars && wide) NavigationRail(containerColor = Garden.Surface) {
+                tabs.forEachIndexed { i, t ->
+                    NavigationRailItem(
+                        selected = tab == i,
+                        onClick = { pick(i) },
+                        icon = { Icon(t.icon, contentDescription = null) },
+                        label = { Text(t.label, maxLines = 1) },
+                        colors = NavigationRailItemDefaults.colors(
+                            selectedIconColor = Garden.Apricot, selectedTextColor = Garden.Apricot,
+                            indicatorColor = Garden.Surface2,
+                            unselectedIconColor = Garden.Muted, unselectedTextColor = Garden.Muted,
+                        ),
+                    )
+                }
             }
-            ToastHost(Modifier.align(Alignment.BottomCenter).padding(12.dp))
+            Box(Modifier.weight(1f).fillMaxHeight()) {
+                // A new screen rises in once, as in the web app. Compose turns this off with the system's "remove animations".
+                key(tab, again, if (tab == 5) path else "") {
+                    val rise = remember { Animatable(0f) }
+                    LaunchedEffect(Unit) { rise.animateTo(1f, tween(240, easing = FastOutSlowInEasing)) }
+                    Box(Modifier.fillMaxSize().graphicsLayer { alpha = rise.value; translationY = (1f - rise.value) * 12.dp.toPx() }) {
+                        when (tab) {
+                            0 -> Column {
+                                TodayBanners(store, content)
+                                Box(Modifier.weight(1f)) { TodayScreen(store, content, onRoutine = { tab = 4 }, onWorkout = { start -> startWorkout = start; tab = 1 }, onJournal = { path = "journal"; tab = 5 }) }
+                            }
+                            1 -> ExerciseScreen(content.training(store), content, startWorkout, onFinished = { tab = 0 }) { startWorkout = false }
+                            2 -> MealsScreen(store, content)
+                            3 -> CareScreen(store, content)
+                            4 -> RoutineScreen(store, content, onWorkout = { start -> startWorkout = start; tab = 1 }, loadWeather = { store.weatherLoad() })
+                            5 -> MoreSection(store, content, path.substringAfterLast('/'), ::go, ::back)
+                            else -> ComingSoon(tabs[tab].label)
+                        }
+                    }
+                }
+                ToastHost(Modifier.align(Alignment.BottomCenter).padding(12.dp))
+            }
         }
     }
 }

@@ -52,7 +52,8 @@ data class Dish(
     val nut: JSONObject? = null, val cut: Map<String, String> = emptyMap(),
 )
 
-data class Ingredient(val id: String, val name: String, val section: String, val unit: String)
+/** [pack]: the shop pack as (size in the unit, label), for "2 × 400 g pack" hints. */
+data class Ingredient(val id: String, val name: String, val section: String, val unit: String, val pack: Pair<Double, String>? = null)
 
 private val DRINKS = setOf("tea", "chai")
 
@@ -114,7 +115,7 @@ class Content(private val context: Context) {
 
     val ingredients: Map<String, Ingredient> by lazy {
         val o = json.getJSONObject("ing")
-        o.keys().asSequence().associateWith { id -> o.getJSONObject(id).let { Ingredient(id, it.getString("name"), it.getString("section"), it.getString("unit")) } }
+        o.keys().asSequence().associateWith { id -> o.getJSONObject(id).let { i -> Ingredient(id, i.getString("name"), i.getString("section"), i.getString("unit"), i.optJSONArray("pack")?.let { p -> p.getDouble(0) to p.getString(1) }) } }
     }
 
     val dishes: Map<String, Dish> by lazy {
@@ -136,36 +137,99 @@ class Content(private val context: Context) {
 
     val shifts: Map<String, ShiftInfo> by lazy { ShiftInfo.read(json.getJSONObject("shifts")) }
 
-    /** The generated plan of one day: slot -> (dish id, portions), before any shift changes. */
-    private fun plan(day: String): List<Pair<String, List<Pair<String, Double>>>>? {
-        val week = json.getJSONObject("plans").optJSONArray(mondayOf(day)) ?: return null
-        val slots = week.getJSONArray(LocalDate.parse(day).dayOfWeek.value - 1)
-        return (0 until slots.length()).map { i ->
-            val s = slots.getJSONArray(i); val list = s.getJSONArray(1)
-            s.getString(0) to (0 until list.length()).map { k -> list.getJSONArray(k).let { p -> p.getString(0) to p.getDouble(1) } }
+    /** The web app's plan generator, with its pools and stand-in tables. */
+    val planner: MealPlanner by lazy { MealPlanner(json.getJSONObject("gen")) { dishes[it]?.ing?.keys.orEmpty() } }
+
+    /** The week plan for your settings (foods you don't eat, bread choice), before shifts and stand-ins. */
+    fun weekPlan(monday: String, store: Store) = planner.weekPlan(monday, store.dislikes(), store.breadKind())
+
+    private val keep by lazy { json.getJSONObject("keep") }
+    val keepSections: Set<String> by lazy { keep.getJSONArray("sections").let { a -> (0 until a.length()).map { a.getString(it) }.toSet() } }
+    val keepItems: Set<String> by lazy { keep.getJSONArray("items").let { a -> (0 until a.length()).map { a.getString(it) }.toSet() } }
+    val carryWeeks: Int by lazy { keep.getInt("weeks") }
+
+    /* Things you bought that are on no list ("Other…"), registered under "x:<week>:<ingredient>" as the web app does. */
+    private val customIng = java.util.concurrent.ConcurrentHashMap<String, Ingredient>()
+    private val customSwap = java.util.concurrent.ConcurrentHashMap<String, SwapInfo>()
+
+    fun ingredient(id: String): Ingredient? = ingredients[id] ?: customIng[id]
+    fun swapInfo(id: String): SwapInfo? = planner.swap[id] ?: customSwap[id]
+
+    /** Register something of your own standing in for [base]; kcal and protein per 100 g (or per piece / tin), else the original's. */
+    fun registerCustom(id: String, base: String, name: String, kcal: Double?, protein: Double?) {
+        val b = ingredients[base] ?: return
+        customIng[id] = Ingredient(id, name, b.section, b.unit)
+        fun perUnit(v: Double?) = v?.let { if (b.unit == "g" || b.unit == "ml") it / 100 else it }
+        val sw = planner.swap[base]
+        val short = if (name.length > 18) name.take(18).trim() else name
+        customSwap[id] = SwapInfo(short.replaceFirstChar { it.uppercaseChar() }, perUnit(kcal) ?: sw?.kcal ?: 0.0, perUnit(protein) ?: sw?.protein ?: 0.0, sw?.portion ?: 1.0)
+    }
+
+    /** A dish with stand-ins applied (subs = ingredient -> stand-in): new name, kcal, protein, nutrients and ingredients. */
+    fun dishWith(id: String, subs: Map<String, String>?): Dish? {
+        val d = dishes[id] ?: return null
+        if (subs == null) return d
+        val hit = d.ing.keys.filter { subs[it] != null && subs[it] != it }
+        if (hit.isEmpty()) return d
+        var kcal = d.kcal.toDouble(); var protein = d.protein.toDouble()
+        val ings = LinkedHashMap(d.ing)
+        for (ing in hit) {
+            val to = subs.getValue(ing); val a = ings.getValue(ing); val b = swapAmount(ing, to, a)
+            val from = swapInfo(ing); val into = swapInfo(to)
+            if (from != null && into != null) { kcal += b * into.kcal - a * from.kcal; protein += b * into.protein - a * from.protein }
+            ings.remove(ing); ings[to] = (ings[to] ?: 0.0) + b
         }
+        var name = d.name
+        val template = planner.role[id]
+        name = if (template != null) Regex("\\{(\\w+)\\}").replace(template) { m ->
+            val ing = m.groupValues[1]; val w = swapInfo(subs[ing] ?: ing)?.short ?: ing
+            if (m.range.first == 0) w else w.lowercase()                   // capital only at the start of the name
+        } else "$name (with ${hit.joinToString(", ") { swapInfo(subs.getValue(it))?.short?.lowercase() ?: subs.getValue(it) }})"
+        var serving = d.serving
+        if (serving.any { it.isDigit() } && hit.any { serving.contains(plainNumber(d.ing.getValue(it))) }) serving = "1 portion"
+        val k = maxOf(0, (Math.round(kcal / 5) * 5).toInt()); val p = maxOf(0, Math.round(protein).toInt())
+        val ratio = if (d.kcal != 0) k.toDouble() / d.kcal else 1.0
+        return d.copy(name = name, serving = serving, kcal = k, protein = p, ing = ings, nut = planner.nutRows[id]?.let { nutFrom(k, p, it[0] * ratio, it[1] * ratio, it[2], it[3]) })
+    }
+
+    /** Full label nutrients from kcal, protein and an estimate of fat, saturates, sugar and salt (the web app's nutFrom). */
+    private fun nutFrom(kcal: Int, protein: Int, fat: Double, sat: Double, sugar: Double, salt: Double): JSONObject {
+        val carbs = round1(maxOf(0.0, (kcal - 4 * protein - 9 * fat) / 4))
+        return JSONObject().put("fat", fat).put("sat", minOf(sat, fat)).put("carbs", carbs).put("sugar", minOf(sugar, carbs)).put("salt", salt)
+    }
+
+    /** The dishes as they are cooked in the week of [day], with that week's stand-ins. */
+    fun dishesFor(day: String, store: Store): Map<String, Dish> {
+        val subs = subsFor(store, mondayOf(day)) ?: return dishes
+        return dishes.keys.associateWith { dishWith(it, subs)!! }
     }
 
     /** What is eaten at dinner on [day]: on an evening shift that is the lunch dish (cooked once, packed for the break). */
-    private fun dinnerItems(store: Store, day: String): List<Pair<String, Double>>? =
-        plan(day)?.firstOrNull { it.first == if (store.shiftOn(day) == "evening") "Lunch" else "Dinner" }?.second
+    private fun dinnerItems(store: Store, day: String): List<Item> {
+        val slot = if (store.shiftOn(day) == "evening") "Lunch" else "Dinner"
+        return weekPlan(mondayOf(day), store)[LocalDate.parse(day).dayOfWeek.value - 1].first { it.first == slot }.second
+    }
 
     /**
-     * The planned meals of [day], in eating order; empty when the plan does not cover that week. The same changes
-     * for shift days as the web app (dayInfo): an evening shift eats lunch's dish again at dinner and drops tea from
-     * the snack, a morning shift takes last night's dinner for lunch, and the meals are timed around the shift.
+     * The planned meals of [day], in eating order, with the same changes as the web app (dayInfo): an evening shift eats
+     * lunch's dish again at dinner and drops tea from the snack, a morning shift takes last night's dinner for lunch, the
+     * meals are timed around the shift, and what you noted on the grocery list changes the dishes. [raw] leaves that
+     * last part out: the plan as generated, which is what the grocery list is built from.
      */
-    fun meals(day: String, store: Store): List<PlannedMeal> {
-        val base = plan(day) ?: return emptyList()
+    fun meals(day: String, store: Store, raw: Boolean = false): List<PlannedMeal> {
+        val monday = mondayOf(day)
+        val subs = if (raw) null else subsFor(store, monday)
         val shift = store.shiftOn(day)
-        var meals = base.map { (slot, items) ->
+        val base = weekPlan(monday, store)[LocalDate.parse(day).dayOfWeek.value - 1].map { (slot, items) ->
             slot to when {
-                shift == "evening" && slot == "Dinner" -> dinnerItems(store, day) ?: items
-                shift == "morning" && slot == "Lunch" -> dinnerItems(store, LocalDate.parse(day).minusDays(1).toString()) ?: items
+                shift == "evening" && slot == "Dinner" -> dinnerItems(store, day)
+                shift == "morning" && slot == "Lunch" -> dinnerItems(store, LocalDate.parse(day).minusDays(1).toString())
                 shift == "evening" && slot == "Snack" && items.any { it.first !in DRINKS } -> items.filter { it.first !in DRINKS }
                 else -> items
             }
-        }.map { (slot, items) -> PlannedMeal(slot, items.mapNotNull { (id, n) -> dishes[id]?.let { it to n } }) }
+        }
+        val blocked = if (raw) emptyList() else blockedFor(store, monday)
+        var meals = base.map { (slot, items) -> PlannedMeal(slot, swapBlocked(items, store, monday, blocked).mapNotNull { (id, n) -> dishWith(id, subs)?.let { it to n } }) }
         shifts[shift]?.let { s ->
             meals = s.order.mapNotNull { slot -> meals.firstOrNull { it.slot == slot } }
                 .map { m -> s.at[m.slot]?.let { m.copy(at = it.at, pack = it.pack, note = it.note) } ?: m }
@@ -173,29 +237,16 @@ class Content(private val context: Context) {
         return meals
     }
 
-    /** What the week of [day] needs, summed over every planned dish (and [extra] ones): ingredient -> amount, grouped by shop section. */
-    fun grocery(day: String, store: Store, extra: (List<PlannedMeal>) -> List<Pair<Dish, Double>> = { emptyList() }): List<Pair<String, List<Pair<Ingredient, Double>>>> {
-        val monday = LocalDate.parse(mondayOf(day)); val total = mutableMapOf<String, Double>()
-        for (i in 0..6) {
-            val meals = meals(monday.plusDays(i.toLong()).toString(), store)
-            (meals.flatMap { it.dishes } + extra(meals)).forEach { (d, n) -> d.ing.forEach { (id, amt) -> total[id] = (total[id] ?: 0.0) + amt * n } }
-        }
-        return sections.mapNotNull { s -> total.mapNotNull { (id, amt) -> ingredients[id]?.takeIf { it.section == s }?.let { it to amt } }.sortedBy { it.first.name }.takeIf { it.isNotEmpty() }?.let { s to it } }
-    }
-
-    /** "250 g", "2 tins", "1.5 pieces": an amount in the ingredient's own unit. */
-    fun amount(ing: Ingredient, amt: Double): String {
-        val n = if (amt % 1.0 == 0.0) amt.toInt().toString() else "%.1f".format(java.util.Locale.UK, amt)
-        return when (ing.unit) { "g", "ml" -> "${Math.round(amt)} ${ing.unit}"; "pc" -> Math.ceil(amt).toInt().let { if (it == 1) "1 piece" else "$it pieces" }; "tin" -> "$n ${if (amt == 1.0) "tin" else "tins"}"; else -> "$n ${ing.unit}" }
-    }
+    /** Dishes that cook the same way with a different protein: a swapped dish borrows the matching one's method. */
+    val recipeStyles: List<Map<String, String>> by lazy { json.getJSONArray("recipeStyles").objects().map { o -> o.keys().asSequence().associateWith { o.getString(it) } } }
 
     /** The short, friendly name a recipe uses for an ingredient ("chickpeas", "yoghurt"). */
     fun recipeName(id: String): String = json.optJSONObject("recipeNames")?.optString(id)?.ifEmpty { null }
-        ?: (ingredients[id]?.name ?: id).replace(Regex("\\s*\\(.*\\)\\s*$"), "").lowercase().removePrefix("frozen ").removeSuffix(", tin")
+        ?: (ingredient(id)?.name ?: id).replace(Regex("\\s*\\(.*\\)\\s*$"), "").lowercase().removePrefix("frozen ").removeSuffix(", tin")
 
     /** An amount on a recipe's ingredient line: "130 g", "½ tin", "¼ lemon", "3 eggs". */
     fun recipeAmount(id: String, v: Double): String {
-        val unit = ingredients[id]?.unit ?: ""
+        val unit = ingredient(id)?.unit ?: ""
         if (unit == "g" || unit == "ml") return "${maxOf(5L, Math.round(v / 5) * 5)} $unit"
         val whole = kotlin.math.floor(v + 1e-6).toInt(); val rest = v - whole
         val frac = if (rest < 0.08) "" else listOf(0.25 to "¼", 1.0 / 3 to "⅓", 0.5 to "½", 2.0 / 3 to "⅔", 0.75 to "¾").minBy { kotlin.math.abs(it.first - rest) }.second
@@ -205,19 +256,51 @@ class Content(private val context: Context) {
         return if (noun.isNullOrEmpty()) num else "$num $noun"
     }
 
-    /** How to cut an ingredient for this dish: the dish's own instruction, else the usual one; empty when there is none. */
-    fun cut(dish: Dish, id: String): String = dish.cut[id] ?: json.optJSONObject("cut")?.optString(id).orEmpty()
+    /**
+     * The recipe of dish [id] for [portions] servings, with stand-ins applied (the web app's recipeSheet): a swapped
+     * protein borrows the method of the dish built around it, and anything that method leaves out is added as a step.
+     */
+    fun recipe(id: String, portions: Double, subs: Map<String, String>?): Recipe? {
+        val base = dishes[id] ?: return null
+        val s = subs.orEmpty()
+        val dish = dishWith(id, subs)!!
+        val swapped = base.ing.keys.filter { s[it] != null }
+        var rid = id
+        for (i in swapped) for (st in recipeStyles) if (id in st.values) st[s[i]]?.let { rid = it }
+        val r = dishes[rid]?.takeIf { it.steps.isNotEmpty() } ?: base
+        if (r.steps.isEmpty()) return null
+        val steps = r.steps.map { step(it, s) }.toMutableList()
+        if (rid != id) {                                                  // borrowed method: mention anything it leaves out
+            val said = r.steps.flatMap { t -> Regex("\\{(?:cook:)?(\\w+)\\}").findAll(t).map { it.groupValues[1] }.toList() }.map { s[it] ?: it }.toSet()
+            val left = dish.ing.keys.filter { it != "oil" && it !in said }
+            if ("curd" in left) steps.add("Off the heat, stir in the yoghurt so it doesn't split.")
+            val rest = left.filter { it != "curd" }
+            if (rest.isNotEmpty()) steps.add("Add the ${rest.joinToString(" and ") { recipeName(it) }} along with the onions.")
+        }
+        val cuts = json.optJSONObject("cut")
+        val lines = dish.ing.map { (ing, v) ->
+            val cut = (if (s[ing] == null) r.cut[ing] else null) ?: cuts?.optString(s[ing] ?: ing).orEmpty()
+            RecipeLine(recipeAmount(ing, v * portions), ingredient(ing)?.name ?: ing, cut)
+        }
+        return Recipe(dish, swapped.map { "${recipeName(s.getValue(it))} instead of ${recipeName(it)}" }, lines, r.spices, steps, r.time, step(r.tip, s))
+    }
 
     /** A recipe step with its {ingredient} and {cook:ingredient} placeholders filled in, as the web app words them. */
-    fun step(text: String): String {
+    fun step(text: String, subs: Map<String, String> = emptyMap()): String {
         val cook = json.optJSONObject("cook")
         return Regex("\\{(cook:)?(\\w+)\\}").replace(text) { m ->
             val id = m.groupValues[2]
-            if (m.groupValues[1].isNotEmpty()) cook?.optString(id)?.ifEmpty { null } ?: "until cooked"      // {cook:chicken}: how long that ingredient takes
-            else if (id in ingredients) recipeName(id) else m.value
+            if (m.groupValues[1].isNotEmpty()) cook?.optString(subs[id] ?: id)?.ifEmpty { null } ?: "until cooked"      // {cook:chicken}: how long that ingredient takes
+            else if (ingredient(id) != null) recipeName(subs[id] ?: id) else m.value
         }
     }
 }
+
+/** One line of a recipe's ingredients. */
+data class RecipeLine(val amount: String, val name: String, val cut: String)
+
+/** A recipe as shown: [swaps] are "turkey mince instead of chicken" notes, [time] in minutes. */
+data class Recipe(val dish: Dish, val swaps: List<String>, val lines: List<RecipeLine>, val spices: String, val steps: List<String>, val time: Int?, val tip: String)
 
 data class GoalPhase(val name: String, val from: Int, val to: Int, val steps: Int, val strength: String, val cardio: List<String>, val focus: String)
 

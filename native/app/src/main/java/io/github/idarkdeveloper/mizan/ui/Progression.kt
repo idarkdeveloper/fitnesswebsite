@@ -54,6 +54,13 @@ import io.github.idarkdeveloper.mizan.data.Ladder
 import io.github.idarkdeveloper.mizan.data.Step
 import io.github.idarkdeveloper.mizan.data.Training
 import io.github.idarkdeveloper.mizan.data.todayKey
+import io.github.idarkdeveloper.mizan.data.youtubeId
+import androidx.compose.foundation.layout.aspectRatio
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.runtime.produceState
+import androidx.compose.ui.viewinterop.AndroidView
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 
 /** "2 sets of 15", "1 hold of 30 seconds per side": the web app's wording for a level's target. */
 internal fun levelText(s: Step, level: Int): String {
@@ -73,7 +80,7 @@ internal fun ProgressionScreen(t: Training, content: Content, l: Ladder, index: 
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
         ScreenHeader(s.name, "${if (isCurrent) "Current progression" else "Progression ${index + 1}"} · ${l.name} · ${index + 1} of ${l.steps.size}", back)
         Photo(content, listOf(s.id, l.id, l.steps[0].id), Modifier.fillMaxWidth().height(230.dp))
-        t.videoId(s.id)?.let { id -> OutlinedButton(onClick = { openVideo(context, id) }, modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)) { Icon(Icons.Outlined.PlayArrow, null); Text(" Watch how") } }
+        VideoSection(t, s)
 
         Panel {
             Text(if (mastered) "Mastered" else "Level $lvl of 3", style = MaterialTheme.typography.titleMedium, color = Garden.Text)
@@ -121,6 +128,68 @@ internal fun ProgressionScreen(t: Training, content: Content, l: Ladder, index: 
         }
         BigButton("Log sets") { t.startQuick(todayKey(), s.id) }
         OutlinedButton(onClick = swap, modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp).semantics { contentDescription = "Swap to another ${l.name} progression" }) { Text("Swap") }
+    }
+}
+
+/**
+ * "Watch how": Mizan's own demo clip when there is one (with the full tutorial beside it), else the YouTube tutorial.
+ * "Use a different video" takes a pasted link and keeps it for this progression (the web app's state.videos).
+ */
+@Composable
+private fun VideoSection(t: Training, s: Step) {
+    val context = LocalContext.current
+    var clipOpen by rememberSaveable { mutableStateOf(false) }
+    var editing by rememberSaveable { mutableStateOf(false) }
+    var link by rememberSaveable { mutableStateOf("") }
+    val id = t.videoId(s.id)
+    val clip = t.clip(s.id)
+    if (id == null && clip == null) return
+    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        OutlinedButton(onClick = { if (clip != null) clipOpen = !clipOpen else id?.let { openVideo(context, it) } }, modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)) {
+            Icon(Icons.Outlined.PlayArrow, null); Text(if (clipOpen) " Close the clip" else " Watch how")
+        }
+        if (clipOpen && clip != null) {
+            DemoClip(clip, "${s.name}: short demonstration, no sound")
+            Text("Mizan demo clip (AI-generated). Copy the slow, controlled tempo; the written cues are the reference for exact form.", color = Garden.Muted, fontSize = 13.sp)
+            id?.let { OutlinedButton(onClick = { openVideo(context, it) }, modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)) { Text("Full tutorial (YouTube)") } }
+        }
+        t.videoCredit(s.id).takeIf { it.isNotEmpty() }?.let { Text(it, color = Garden.Muted, fontSize = 13.sp) }
+        Row {
+            TextButton(onClick = { editing = !editing }, modifier = Modifier.heightIn(min = 48.dp)) { Text(if (editing) "Close" else "Use a different video") }
+            if (t.ownVideo(s.id) != null) TextButton(onClick = { t.setVideo(s.id, null); Toasts.show("Using the suggested video") }, modifier = Modifier.heightIn(min = 48.dp)) { Text("Back to the suggested video") }
+        }
+        if (editing) {
+            OutlinedTextField(value = link, onValueChange = { link = it }, label = { Text("YouTube link") }, placeholder = { Text("https://youtu.be/…") }, singleLine = true, modifier = Modifier.fillMaxWidth())
+            BigButton("Use this video") {
+                val found = youtubeId(link)
+                if (found == null) Toasts.show("That doesn't look like a YouTube link")
+                else { t.setVideo(s.id, found); link = ""; editing = false; Toasts.show("Video saved") }
+            }
+            Text("Tutorials are by other creators; follow the form cues in Mizan if anything differs.", color = Garden.Muted, fontSize = 13.sp)
+        }
+    }
+}
+
+/** A clip from the app's assets, looping without sound. VideoView needs a file, so it is copied to the cache first. */
+@Composable
+private fun DemoClip(asset: String, label: String) {
+    val context = LocalContext.current
+    val file by produceState<java.io.File?>(null, asset) {
+        value = withContext(Dispatchers.IO) {
+            runCatching {
+                java.io.File(context.cacheDir, asset.substringAfterLast('/')).also { f -> context.assets.open(asset).use { input -> f.outputStream().use { input.copyTo(it) } } }
+            }.getOrNull()
+        }
+    }
+    Box(Modifier.fillMaxWidth().aspectRatio(16f / 9f).clip(RoundedCornerShape(18.dp)).background(Garden.Surface2).semantics { contentDescription = label }) {
+        file?.let { f ->
+            AndroidView(modifier = Modifier.fillMaxSize(), factory = { c ->
+                android.widget.VideoView(c).apply {
+                    setVideoPath(f.absolutePath)
+                    setOnPreparedListener { it.isLooping = true; it.setVolume(0f, 0f); start() }
+                }
+            })
+        }
     }
 }
 

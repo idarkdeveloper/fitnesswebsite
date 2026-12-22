@@ -398,31 +398,28 @@ private fun Stepper(value: Int, by: Int, label: String, less: String, more: Stri
 }
 
 /**
- * The timer for a hold: counts down from the target (and keeps counting past it), can be paused, and
+ * The stopwatch for a hold, counting up as in the web app, with the target beside it (a beep and buzz when you reach it).
  * "Stop hold" records the seconds you actually held as this set.
  */
 @Composable
 private fun HoldTimer(d: Draft, now: Long, target: Int, put: (Draft) -> Unit, record: (Int) -> Unit) {
-    val running = d.holdStart > 0
-    val millis = d.holdMillis + if (running) maxOf(0L, now - d.holdStart) else 0L
-    if (!running && d.holdMillis == 0L) {
+    if (d.holdStart == 0L && d.holdMillis == 0L) {
         OutlinedButton(onClick = { put(d.copy(holdStart = System.currentTimeMillis(), holdMillis = 0, restEnd = 0)) }, modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)) {
             Icon(Icons.Outlined.PlayArrow, null); Text(" Time this hold")
         }
         return
     }
-    val held = (millis / 1000).toInt()
+    val held = holdSeconds(d, now)
+    val reached = held >= target
     Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally) {
-        Text(clockText(maxOf(0, target - held).toLong()), style = MaterialTheme.typography.displayMedium, color = Garden.Apricot)
-        Text(if (held >= target) "Target reached · held $held s" else if (running) "to go · held $held s" else "Paused · held $held s", color = Garden.Muted)
-        Row(Modifier.padding(top = 8.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-            OutlinedButton(onClick = {
-                put(if (running) d.copy(holdMillis = d.holdMillis + System.currentTimeMillis() - d.holdStart, holdStart = 0) else d.copy(holdStart = System.currentTimeMillis()))
-            }, modifier = Modifier.heightIn(min = 48.dp)) { Text(if (running) "Pause" else "Resume") }
-            Button(onClick = { record(held) }, modifier = Modifier.heightIn(min = 48.dp)) { Text("Stop hold · $held s") }
-        }
+        Text(clockText(held.toLong()), style = MaterialTheme.typography.displayMedium, color = if (reached) Garden.Leaf else Garden.Apricot)
+        Text(if (reached) "✓ Target reached · $target s" else "Target $target s", color = if (reached) Garden.Text else Garden.Muted, fontWeight = if (reached) FontWeight.Bold else FontWeight.Normal)
+        Button(onClick = { record(holdSeconds(d, System.currentTimeMillis())) }, modifier = Modifier.padding(top = 8.dp).heightIn(min = 48.dp)) { Text("Stop hold · $held s") }
     }
 }
+
+/** Whole seconds held so far. A hold paused by an earlier version keeps the time it had. */
+internal fun holdSeconds(d: Draft, now: Long): Int = ((d.holdMillis + if (d.holdStart > 0) maxOf(0L, now - d.holdStart) else 0L) / 1000).toInt()
 
 @Composable
 private fun RestRow(seconds: Int, onChange: (Int) -> Unit) {

@@ -18,26 +18,29 @@
         android:textStyle="bold" />
 
     <TextView
-        android:id="@+id/widget_day"
+        android:id="@+id/widget_streak"
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:textColor="#F4EEF8"
+        android:textSize="34sp"
+        android:textStyle="bold" />
+
+    <TextView
+        android:id="@+id/widget_status"
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:ellipsize="end"
+        android:maxLines="2"
+        android:textColor="#F4EEF8"
+        android:textSize="14sp" />
+
+    <TextView
+        android:id="@+id/widget_detail"
         android:layout_width="wrap_content"
         android:layout_height="wrap_content"
         android:layout_marginTop="4dp"
-        android:textColor="#F4EEF8"
-        android:textSize="20sp" />
-
-    <ProgressBar
-        android:id="@+id/widget_bar"
-        style="@android:style/Widget.DeviceDefault.ProgressBar.Horizontal"
-        android:layout_width="match_parent"
-        android:layout_height="6dp"
-        android:layout_marginTop="8dp"
-        android:max="100" />
-
-    <TextView
-        android:id="@+id/widget_water"
-        android:layout_width="wrap_content"
-        android:layout_height="wrap_content"
-        android:layout_marginTop="8dp"
+        android:ellipsize="end"
+        android:maxLines="1"
         android:textColor="#B9ACC8"
-        android:textSize="14sp" />
+        android:textSize="13sp" />
 </LinearLayout>

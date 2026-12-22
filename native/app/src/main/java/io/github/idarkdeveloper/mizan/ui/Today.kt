@@ -87,7 +87,7 @@ private fun whole(v: Float): String = "%,d".format(Locale.UK, v.toInt())
 
 /** Today: the garden, how you feel, and the four numbers you log most. */
 @Composable
-fun TodayScreen(store: Store, content: Content, onRoutine: () -> Unit) {
+fun TodayScreen(store: Store, content: Content, onRoutine: () -> Unit, onWorkout: (start: Boolean) -> Unit, onJournal: () -> Unit, onMeals: () -> Unit) {
     val day = todayKey()
     val water = store.get(day, "water") ?: 0f
     val steps = store.get(day, "steps")
@@ -102,28 +102,74 @@ fun TodayScreen(store: Store, content: Content, onRoutine: () -> Unit) {
         Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp),
         verticalArrangement = Arrangement.spacedBy(16.dp),
     ) {
+        val training = content.training(store)
+        val session = training.session(day)
+        val meals = content.meals(day)
+        val care = content.care(store).forDay(day)
         GardenHero(
             name = store.name,
-            plants = listOf(
-                "Food" to content.meals(day).let { m -> if (m.isEmpty()) 0f else m.count { isDone(store, day, "meal:${it.slot}") } / m.size.toFloat() },
+            plants = listOfNotNull(
+                if (session.isNotEmpty()) "Workout" to (if (training.didWorkout(day)) 1f else 0f) else null,
+                "Food" to (if (meals.isEmpty()) 0f else meals.count { isDone(store, day, "meal:${it.slot}") } / meals.size.toFloat()),
                 "Water" to (water / store.waterGoal),
                 "Steps" to ((steps ?: 0f) / store.stepGoal),
                 "Sleep" to ((sleep ?: 0f) / store.sleepGoal),
-                "Mood" to (if (mood != null) 1f else 0f),
-                "Weight" to (if (weight != null) 1f else 0f),
+                "Care" to (if (care.isEmpty()) 0f else care.count { isDone(store, day, "care:${it.id}") } / care.size.toFloat()),
             ),
+            streak = streak(store, day),
             onName = { editing = "name" },
         )
         val (done, total) = myDay(store, content, day)
+        val next = routine(store, content, day).firstOrNull { it.key != null && !isDone(store, day, it.key) }
         Panel(onClick = onRoutine, label = "My day: $done of $total done. Open your routine") {
             Row(verticalAlignment = Alignment.CenterVertically) {
-                Text("My day", style = MaterialTheme.typography.titleMedium, color = Garden.Text, modifier = Modifier.weight(1f))
-                Text("$done of $total done", color = Garden.Muted)
+                Column(Modifier.weight(1f)) {
+                    Text("My day", style = MaterialTheme.typography.titleMedium, color = Garden.Text)
+                    Text(if (next != null) "Next ${next.time} · ${next.title}" else "Everything is done. Well done.", color = Garden.Muted)
+                }
+                Text("${if (total == 0) 0 else done * 100 / total}%", style = MaterialTheme.typography.headlineSmall, color = Garden.Apricot)
             }
             Spacer(Modifier.height(10.dp))
             Bar(if (total == 0) 0f else done / total.toFloat(), Garden.Apricot)
         }
-        MoodCard(mood) { m -> store.lifePut("j:$day", journal.with("mood" to if (mood == m) null else m)) }
+        MoodCard(mood, onJournal) { m -> store.lifePut("j:$day", journal.with("mood" to if (mood == m) null else m)) }
+
+        // Today's workout: what is in the session, and one tap to start it
+        Panel {
+            Text("Today's workout", color = Garden.Lilac, fontWeight = FontWeight.Bold, fontSize = 13.sp)
+            if (session.isEmpty()) {
+                Text("Rest day", style = MaterialTheme.typography.headlineSmall, color = Garden.Text)
+                Text("A walk or some mobility work helps you recover.", color = Garden.Muted)
+            } else {
+                val steps = session.map { it to it.steps[training.current(it)] }
+                Photo(content, listOf(steps[0].second.id, steps[0].first.id, steps[0].first.steps[0].id), Modifier.fillMaxWidth().padding(top = 8.dp).height(170.dp))
+                Text(steps.joinToString(" · ") { it.second.name }, style = MaterialTheme.typography.titleMedium, color = Garden.Text, modifier = Modifier.padding(top = 10.dp))
+                Text("${session.size} exercises · about ${session.sumOf { l -> training.target(l.steps[training.current(l)]).first } * 2 + 4} min", color = Garden.Muted)
+                Spacer(Modifier.height(10.dp))
+                if (training.didWorkout(day)) Text("Done for today. Well done.", color = Garden.Leaf, fontWeight = FontWeight.Bold)
+                else BigButton("Start workout") { onWorkout(true) }
+            }
+            TextButton(onClick = { onWorkout(false) }) { Text(if (session.isEmpty()) "See all exercises" else "See the exercises") }
+        }
+
+        // Food: the planned meals, ticked as you eat them
+        if (meals.isNotEmpty()) Panel {
+            val eaten = meals.filter { isDone(store, day, "meal:${it.slot}") }
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Column(Modifier.weight(1f)) {
+                    Text("Food", color = Garden.Lilac, fontWeight = FontWeight.Bold, fontSize = 13.sp)
+                    Text("${eaten.sumOf { it.kcal }} of ${meals.sumOf { it.kcal }} kcal", style = MaterialTheme.typography.headlineSmall, color = Garden.Text)
+                    Text("${eaten.sumOf { it.protein }} of ${meals.sumOf { it.protein }} g protein", color = Garden.Muted)
+                }
+                TextButton(onClick = onMeals) { Text("Recipes") }
+            }
+            Spacer(Modifier.height(8.dp))
+            Bar(eaten.size / meals.size.toFloat(), Garden.Leaf)
+            meals.forEach { m ->
+                val on = isDone(store, day, "meal:${m.slot}")
+                ListRow(m.slot, m.title, done = on, onClick = { store.set(day, "rt:meal:${m.slot}", if (on) null else 1f) }, leading = { Tick(on) }) { Text("${m.kcal} kcal", color = Garden.Muted, fontSize = 14.sp) }
+            }
+        }
         Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
             val last = weight ?: store.lastWeight(day)
             val goal = store.goalWeight
@@ -175,7 +221,7 @@ fun TodayScreen(store: Store, content: Content, onRoutine: () -> Unit) {
 /* ---------- The garden ---------- */
 
 @Composable
-private fun GardenHero(name: String, plants: List<Pair<String, Float>>, onName: () -> Unit) {
+private fun GardenHero(name: String, plants: List<Pair<String, Float>>, streak: Int, onName: () -> Unit) {
     val hour = LocalTime.now().hour
     val night = hour < 6 || hour >= 20
     val greeting = when { hour < 5 -> "Good night"; hour < 12 -> "Morning"; hour < 18 -> "Afternoon"; else -> "Evening" }
@@ -216,6 +262,10 @@ private fun GardenHero(name: String, plants: List<Pair<String, Float>>, onName: 
                 modifier = Modifier.clickable(onClickLabel = "Change your name", role = Role.Button, onClick = onName).heightIn(min = 48.dp),
             )
             Text(LocalDate.now().format(DateTimeFormatter.ofPattern("EEEE d MMMM", Locale.UK)), color = Color.White)
+            Text(
+                "$streak day${if (streak == 1) "" else "s"} in a row", color = Color.White, fontSize = 13.sp, fontWeight = FontWeight.Bold,
+                modifier = Modifier.padding(top = 8.dp).clip(RoundedCornerShape(50)).background(Color(0xCC1B1424)).padding(horizontal = 12.dp, vertical = 7.dp),
+            )
         }
         Row(Modifier.align(Alignment.BottomCenter).fillMaxWidth().padding(bottom = 10.dp)) {
             plants.forEach { (label, _) -> Text(label, Modifier.weight(1f), color = Color.White, fontSize = 13.sp, textAlign = TextAlign.Center, maxLines = 1) }
@@ -243,9 +293,12 @@ private fun DrawScope.plant(base: Offset, p: Float, bloom: Boolean, petal: Color
 /* ---------- Mood ---------- */
 
 @Composable
-private fun MoodCard(mood: Int?, onPick: (Int) -> Unit) {
+private fun MoodCard(mood: Int?, onJournal: () -> Unit, onPick: (Int) -> Unit) {
     Panel {
-        Text("How do you feel?", style = MaterialTheme.typography.titleMedium, color = Garden.Text)
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Text("How do you feel?", style = MaterialTheme.typography.titleMedium, color = Garden.Text, modifier = Modifier.weight(1f))
+            TextButton(onClick = onJournal) { Text("Write a few lines") }
+        }
         Row(Modifier.fillMaxWidth().padding(top = 12.dp), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
             MOODS.forEachIndexed { i, label ->
                 val on = mood == i
@@ -405,4 +458,12 @@ internal fun TextDialog(title: String, current: String, onDismiss: () -> Unit, o
         confirmButton = { Button(onClick = { onSave(text) }) { Text("Save") } },
         dismissButton = { TextButton(onClick = onDismiss) { Text("Cancel") } },
     )
+}
+
+/** Days in a row, ending today or yesterday, on which you ticked or logged anything. */
+private fun streak(store: Store, day: String): Int {
+    fun active(d: String) = store.active(d)
+    var d = LocalDate.parse(day); if (!active(d.toString())) d = d.minusDays(1)
+    var n = 0; while (n < 400 && active(d.toString())) { n++; d = d.minusDays(1) }
+    return n
 }

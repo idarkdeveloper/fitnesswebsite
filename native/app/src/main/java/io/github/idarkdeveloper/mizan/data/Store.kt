@@ -112,6 +112,9 @@ class Store(context: Context) {
 
     fun get(day: String, field: String): Float? = log["$day|$field"]
 
+    /** Did you tick or log anything on [day]? */
+    fun active(day: String): Boolean = log.keys.any { it.startsWith("$day|") }
+
     fun set(day: String, field: String, value: Float?) {
         if (value == null) log.remove("$day|$field") else log["$day|$field"] = value
         val o = JSONObject()

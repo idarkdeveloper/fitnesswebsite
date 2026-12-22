@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- What FileProvider may hand to the share sheet: the sync backups in files/sync/. -->
+<paths>
+    <files-path name="sync" path="sync/" />
+</paths>

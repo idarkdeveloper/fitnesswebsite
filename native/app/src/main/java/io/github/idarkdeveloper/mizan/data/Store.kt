@@ -168,7 +168,12 @@ class Store(context: Context) {
         mergeInto("lv", data.optJSONObject("levels"))
         // This app's own choice of plan and training days. It lives under "tr": "cfg" belongs to the web app.
         var tr = life["tr"] ?: JSONObject()
-        data.optString("routineId").takeIf { it.isNotBlank() && !it.startsWith("focus:") }?.let { tr = tr.with("routineId" to it) }
+        data.optString("routineId").takeIf { it.isNotBlank() }?.let { theirs ->
+            // Focus routines are not uploaded, so a choice made here stays while the account's own has not changed.
+            val keep = theirs == tr.str("acct") && (theirs.startsWith("focus:") || tr.str("routineId").startsWith("focus:"))
+            if (!keep) tr = tr.with("routineId" to theirs)
+            tr = tr.with("acct" to theirs)
+        }
         data.optJSONArray("trainingDays")?.let { a -> (0 until a.length()).map { a.optInt(it, -1) }.filter { it in 0..6 } }?.takeIf { it.isNotEmpty() }
             ?.let { d -> tr = tr.with("trainingDays" to JSONArray(d.map { if (it == 0) 7 else it }.sorted())) }   // the web counts Sunday as 0
         if (tr.length() > 0) life["tr"] = tr

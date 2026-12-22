@@ -81,9 +81,11 @@ const literal = (name, close) => eval('(' + appJs.match(new RegExp(`const ${name
 const warmups = Object.fromEntries(Object.entries(literal('WARMUPS')).map(([id, [name, how, seconds, reps, perSide]]) => [id, { name, how, seconds, reps, perSide }]));
 const warmupFor = literal('WARMUP_FOR'), challenges = literal('LADDERS'), streakBadges = literal('STREAK_BADGES');
 require('../videos.js');
-const videos = window.PF_VIDEOS || {};
+const videos = window.PF_VIDEOS || {}, clips = window.PF_CLIPS || {};
+// Focus routines: the body parts and the exercises each one draws from (the builder itself is ported to Training.kt).
+const focusParts = literal('FOCUS_PARTS'), focusPool = literal('FOCUS_POOL');
 
-const out = { prayer, shifts, cut, recipeNames, quickFoods, activity, rates, halal, warmups, warmupFor, challenges, streakBadges, videos, sync, goalPlan, cook, care, sections: M.SECTIONS, ing, dishes, plans, pantryNote: M.PANTRY_NOTE, categories, routines };
+const out = { prayer, shifts, cut, recipeNames, quickFoods, activity, rates, halal, warmups, warmupFor, challenges, streakBadges, videos, clips, focusParts, focusPool, sync, goalPlan, cook, care, sections: M.SECTIONS, ing, dishes, plans, pantryNote: M.PANTRY_NOTE, categories, routines };
 const file = path.join(__dirname, '..', 'native', 'app', 'src', 'main', 'assets', 'content.json');
 fs.mkdirSync(path.dirname(file), { recursive: true });
 fs.writeFileSync(file, JSON.stringify(out));

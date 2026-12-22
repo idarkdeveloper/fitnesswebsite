@@ -34,38 +34,38 @@ Order: 0 App shell · 1 Today · 2 Exercise · 3 Workout session · 4 Meal · 5 
 
 ## 1. Today (`app.js:974-1114`), cards in old order
 Old order: garden hero · update banner · workout reminder banner · meal-plan banner · My day · mood · workout card · 7-day strip · 14-week plan · "How levels work" tip · "Today at a glance / Log" header · Food card · Weight, Steps, Sleep, Water tiles · watch line.
-New order (Today.kt:100-250): garden · My day · mood · workout · week row · plan · Food · Weight/Steps · Sleep/Water.
+New order now matches the old one (no update banner or full watch line). The "New app" column is what the audit found; **Status** is where it stands now.
 
-| # | Where (old) | Old app | New app | Size | Data |
-|---|---|---|---|---|---|
-| TD1 | app.js:840-846 | Greeting "Morning, Name" (first name, capitalised); without a name "Good morning/afternoon/evening"; before 05:00 "Evening" | Today.kt:268,301: full name as typed; without name just "Morning"; before 05:00 "Good night" | S | – |
-| TD2 | app.js:3528-3531 | Line under the date: "Outside 4°, cloudy · Room 21.5°, 48% humidity" | nothing | M | weather/meter (R27, R28) |
-| TD3 | app.js:1054, info-streak | Streak pill (flame + number), tap → sheet "Activity streak": explanation, "Current: N · Best: M" | Today.kt:306: "N days in a row", not tappable, no best | S | – |
-| TD4 | app.js:462-477 | **Streak rule**: consecutive *scheduled training days with a logged workout*; rest days don't break it; today not done yet doesn't break it | Today.kt:505-510: days in a row with *any* log entry (water, imported weight…). Different number | S | workout history |
-| TD5 | garden.js:19-48 | Scene: 4 sky phases (night ≥20 or <5, dawn 5-8, day 8-17, dusk), stars, orb position per phase, treeline, 3 hills, 4 different flower shapes, sway; finished plant plays a bloom | Today.kt:265-332: night <6, sun/moon, 2 hills, one flower shape, no stars/trees/bloom moment | M | – |
-| TD6 | app.js:1033-1041; life.js:139 | Plants: Workout (only on training days), Food = kcal eaten ÷ 90 % of target, Water, Steps, Sleep, Care (only if any), **plus up to 3 of your habits** | Today.kt:111-118: Food = ticked plan meals ÷ 4; no habit plants; Care plant always present | S | – |
-| TD7 | app.js:848-856, 989-996 | **Week strip is tappable**: rolling window (5 past days, today, tomorrow); picking a day changes the workout card ("Upcoming", "Missed", "Completed") and lets you log a past workout; marks ✓ done / dumbbell for upcoming training days | Today.kt:155-173: fixed Mon–Sun, not tappable, "✓"/"•"; sits below the workout card in both | M | history |
-| TD8 | app.js:858-866 | Banner "It's past 18:00 — today's session is still waiting for you." when the daily reminder is on | nothing | S | – |
-| TD9 | app.js:877-947 | Banner "Next week's meal plan is ready." / "This week's…" + "Shop tomorrow…/Shops are closed tomorrow…" + **Groceries** button, from the reminder day to Saturday until you tick a grocery item | nothing | S | – |
-| TD10 | app.js:910-932 | "A new version of the app is ready." + Update button with download progress | nothing | M | – |
-| TD11 | app.js:3373-3387 | My day row: progress ring with %, "Next HH:MM · title" = first undone item no older than 30 min, **one-tap tick** of that item on the row, "All done. Sleep well." | Today.kt:122-134: card with % and bar, next = first undone regardless of clock, no quick tick, "Everything is done. Well done." | S | – |
-| TD12 | life.js:34 | Mood card link becomes "Today's entry" once written | always "Write a few lines"; no toast "Feeling good: noted" | S | – |
-| TD13 | app.js:998-1023 | **Workout card**: hero of first exercise with badge "about N min"; eyebrow "Today's workout"; title = routine name ("Dumbbell Full Body"); "5 exercises · 15 sets · done ✓"; round **adjust-routine** button; row of exercise thumbnails (each opens the exercise); **Start workout / Train again / Upcoming** | Today.kt:137-153: hero, step names joined by "·", "N exercises · about X min", Start or "Done for today. Well done.". No routine name, set count, thumbnails, adjust button, "Train again" | M | – |
-| TD14 | app.js:1015-1018 | Expandable "See all N exercises · rest 90 s": rows (photo, name, "Pushups · Level 2 · 2 × 15", level dots) and "Rest timer 90 s · Change" | "See the exercises" jumps to Exercise tab | S | – |
-| TD15 | app.js:1013 | Minutes = sets × (rest s + 45) / 60 + warm-up minutes, min 5 | Today.kt:147: sets × 2 + 4 | S | – |
-| TD16 | app.js:1024-1026 | Rest day card: **Log a walk** and **10-min mobility** buttons (W19) | text + "See all exercises" | S | WARMUPS |
-| TD17 | app.js:3798-3814 | Plan card is **tappable**; "Starts tomorrow / Starts Mon 23 Nov · rest today", "From then:"; "… steps a day · strength Tue, Thu, Sat · Sun brisk walk, 45 min"; pill "Now 108.2 kg · on track / 1.2 kg above" using the 7-day average | Today.kt:175-194 (uncommitted): not tappable; uses today's/last weight; shows phase focus line instead of "strength Tue, Thu, Sat"; no start-date line | S | – |
-| TD18 | app.js:3816-3843 | **14-week plan sheet**: intro (start weight → target, 85 kg), "This week: <phase>" box with focus, strength text (recovery week variant), steps, cardio bullets, "About 1,800–1,900 kcal and 135 g protein a day", week-by-week list (dates, phase, steps, kg), safety footnote, "Strength routine: X" button | nothing | M | already in `goalPlan` export |
-| TD19 | app.js:3783-3796 | Each new phase raises the step goal (7,000 → 9,000 → 10,000) once; plan sets rate 1 kg/week | Store.seedPlan (uncommitted) sets steps **once** at first run; phase changes never update it; no rate | S | – |
-| TD20 | app.js:1068, intro-sheet (ACTIONS) | First-run row "New here? How levels work" (dismissable) → sheet with 3 points + "Got it" | nothing | S | – |
-| TD21 | app.js:1070, 1088 | Section header "Today at a glance" with **Trends** and **Daily log** links | no header, no links (no such screens) | S | – |
-| TD22 | app.js:1071-1090 | **Food card**: barcode and "+" buttons; ring = % of calorie target; "1,240 kcal of 2,150 · 910 left / N over" or "No target yet · Set your target" | Today.kt:196-213: "eaten of *planned* kcal", "x of y g protein", "Recipes" button | L (needs T4, ML28+) | see 4 |
-| TD23 | app.js:1814-1823 | Four macro tiles Protein / Fat / Sugar / Salt "v/max g" + "All nutrients" | nothing | M | per-dish nutrients |
-| TD24 | app.js:1825-1832 | Plan meal tick **logs the meal** into the food log; text cut at 38 chars; "Today's food (N)" link opens the list | tick sets a flag only; row taps tick | M | – |
-| TD25 | app.js:1096 | Weight tile: 30-day-style sub "↓ 0.4 kg a week · 7.4 kg to goal" / "Last: Mon 14 Dec"; bar = progress from first weight to goal | Today.kt:214-225: "x kg to goal" (absolute, even after passing it) / "Logged today"; bar full/empty = logged today | S | – |
-| TD26 | app.js:1042-1044 | Sleep sub "Below target · 7h 30m" in warn colour; "allow in Health Connect" when denied; step sub "N to go today" | similar text, no warn colour / permission hint | S | – |
-| TD27 | app.js:1100-1108 | Water tile and "+ 250 ml" | present (matches), toast missing | – | – |
-| TD28 | app.js:5430-5436 | Watch line "Watch today: 1 workout, 42 min · 310 active kcal · synced 5 min ago" → health sheet | nothing | M | – |
+| # | Where (old) | Old app | New app | Size | Data | Status |
+|---|---|---|---|---|---|---|
+| TD1 | app.js:840-846 | Greeting "Morning, Name" (first name, capitalised); without a name "Good morning/afternoon/evening"; before 05:00 "Evening" | Today.kt:268,301: full name as typed; without name just "Morning"; before 05:00 "Good night" | S | – | **Done** |
+| TD2 | app.js:3528-3531 | Line under the date: "Outside 4°, cloudy · Room 21.5°, 48% humidity" | nothing | M | weather/meter (R27, R28) | **Not done**: outside weather and the room meter belong to R27/R28 (no code for either yet) |
+| TD3 | app.js:1054, info-streak | Streak pill (flame + number), tap → sheet "Activity streak": explanation, "Current: N · Best: M" | Today.kt:306: "N days in a row", not tappable, no best | S | – | **Done**: the explanation opens as a panel under the garden |
+| TD4 | app.js:462-477 | **Streak rule**: consecutive *scheduled training days with a logged workout*; rest days don't break it; today not done yet doesn't break it | Today.kt:505-510: days in a row with *any* log entry (water, imported weight…). Different number | S | workout history | **Done** (`streakOf` in data/Workouts.kt) |
+| TD5 | garden.js:19-48 | Scene: 4 sky phases (night ≥20 or <5, dawn 5-8, day 8-17, dusk), stars, orb position per phase, treeline, 3 hills, 4 different flower shapes, sway; finished plant plays a bloom | Today.kt:265-332: night <6, sun/moon, 2 hills, one flower shape, no stars/trees/bloom moment | M | – | **Done** (ui/Garden.kt); the bloom is the spring growth, not a separate animation |
+| TD6 | app.js:1033-1041; life.js:139 | Plants: Workout (only on training days), Food = kcal eaten ÷ 90 % of target, Water, Steps, Sleep, Care (only if any), **plus up to 3 of your habits** | Today.kt:111-118: Food = ticked plan meals ÷ 4; no habit plants; Care plant always present | S | – | **Done** |
+| TD7 | app.js:848-856, 989-996 | **Week strip is tappable**: rolling window (5 past days, today, tomorrow); picking a day changes the workout card ("Upcoming", "Missed", "Completed") and lets you log a past workout; marks ✓ done / dumbbell for upcoming training days | Today.kt:155-173: fixed Mon–Sun, not tappable, "✓"/"•"; sits below the workout card in both | M | history | **Done**: a past day starts a workout saved under its date; a training day ahead shows a dot (not the dumbbell icon) |
+| TD8 | app.js:858-866 | Banner "It's past 18:00 — today's session is still waiting for you." when the daily reminder is on | nothing | S | – | **Done** |
+| TD9 | app.js:877-947 | Banner "Next week's meal plan is ready." / "This week's…" + "Shop tomorrow…/Shops are closed tomorrow…" + **Groceries** button, from the reminder day to Saturday until you tick a grocery item | nothing | S | – | **Done**: Groceries opens that week's list inside Today |
+| TD10 | app.js:910-932 | "A new version of the app is ready." + Update button with download progress | nothing | M | – | **Not done**: needs the release check and an installer; belongs with U1 (stage 8) |
+| TD11 | app.js:3373-3387 | My day row: progress ring with %, "Next HH:MM · title" = first undone item no older than 30 min, **one-tap tick** of that item on the row, "All done. Sleep well." | Today.kt:122-134: card with % and bar, next = first undone regardless of clock, no quick tick, "Everything is done. Well done." | S | – | **Done** |
+| TD12 | life.js:34 | Mood card link becomes "Today's entry" once written | always "Write a few lines"; no toast "Feeling good: noted" | S | – | **Done** |
+| TD13 | app.js:998-1023 | **Workout card**: hero of first exercise with badge "about N min"; eyebrow "Today's workout"; title = routine name ("Dumbbell Full Body"); "5 exercises · 15 sets · done ✓"; round **adjust-routine** button; row of exercise thumbnails (each opens the exercise); **Start workout / Train again / Upcoming** | Today.kt:137-153: hero, step names joined by "·", "N exercises · about X min", Start or "Done for today. Well done.". No routine name, set count, thumbnails, adjust button, "Train again" | M | – | **Done** |
+| TD14 | app.js:1015-1018 | Expandable "See all N exercises · rest 90 s": rows (photo, name, "Pushups · Level 2 · 2 × 15", level dots) and "Rest timer 90 s · Change" | "See the exercises" jumps to Exercise tab | S | – | **Done** |
+| TD15 | app.js:1013 | Minutes = sets × (rest s + 45) / 60 + warm-up minutes, min 5 | Today.kt:147: sets × 2 + 4 | S | – | **Done** |
+| TD16 | app.js:1024-1026 | Rest day card: **Log a walk** and **10-min mobility** buttons (W19) | text + "See all exercises" | S | WARMUPS | **Done** |
+| TD17 | app.js:3798-3814 | Plan card is **tappable**; "Starts tomorrow / Starts Mon 23 Nov · rest today", "From then:"; "… steps a day · strength Tue, Thu, Sat · Sun brisk walk, 45 min"; pill "Now 108.2 kg · on track / 1.2 kg above" using the 7-day average | Today.kt:175-194 (uncommitted): not tappable; uses today's/last weight; shows phase focus line instead of "strength Tue, Thu, Sat"; no start-date line | S | – | **Done** |
+| TD18 | app.js:3816-3843 | **14-week plan sheet**: intro (start weight → target, 85 kg), "This week: <phase>" box with focus, strength text (recovery week variant), steps, cardio bullets, "About 1,800–1,900 kcal and 135 g protein a day", week-by-week list (dates, phase, steps, kg), safety footnote, "Strength routine: X" button | nothing | M | already in `goalPlan` export | **Done** (inner screen) |
+| TD19 | app.js:3783-3796 | Each new phase raises the step goal (7,000 → 9,000 → 10,000) once; plan sets rate 1 kg/week | Store.seedPlan (uncommitted) sets steps **once** at first run; phase changes never update it; no rate | S | – | **Done**: `hprofile.planStepsSet` as on the web (not in the sync allow-list) |
+| TD20 | app.js:1068, intro-sheet (ACTIONS) | First-run row "New here? How levels work" (dismissable) → sheet with 3 points + "Got it" | nothing | S | – | **Done** |
+| TD21 | app.js:1070, 1088 | Section header "Today at a glance" with **Trends** and **Daily log** links | no header, no links (no such screens) | S | – | **Done** |
+| TD22 | app.js:1071-1090 | **Food card**: barcode and "+" buttons; ring = % of calorie target; "1,240 kcal of 2,150 · 910 left / N over" or "No target yet · Set your target" | Today.kt:196-213: "eaten of *planned* kcal", "x of y g protein", "Recipes" button | L (needs T4, ML28+) | see 4 | **Done** |
+| TD23 | app.js:1814-1823 | Four macro tiles Protein / Fat / Sugar / Salt "v/max g" + "All nutrients" | nothing | M | per-dish nutrients | **Done** |
+| TD24 | app.js:1825-1832 | Plan meal tick **logs the meal** into the food log; text cut at 38 chars; "Today's food (N)" link opens the list | tick sets a flag only; row taps tick | M | – | **Done** |
+| TD25 | app.js:1096 | Weight tile: 30-day-style sub "↓ 0.4 kg a week · 7.4 kg to goal" / "Last: Mon 14 Dec"; bar = progress from first weight to goal | Today.kt:214-225: "x kg to goal" (absolute, even after passing it) / "Logged today"; bar full/empty = logged today | S | – | **Done** |
+| TD26 | app.js:1042-1044 | Sleep sub "Below target · 7h 30m" in warn colour; "allow in Health Connect" when denied; step sub "N to go today" | similar text, no warn colour / permission hint | S | – | **Partly**: warn colour and wording done; no "allow in Health Connect" hint (per-type permission state is H2) |
+| TD27 | app.js:1100-1108 | Water tile and "+ 250 ml" | present (matches), toast missing | – | – | **Done**: with "Water: X L" and Undo |
+| TD28 | app.js:5430-5436 | Watch line "Watch today: 1 workout, 42 min · 310 active kcal · synced 5 min ago" → health sheet | nothing | M | – | **Partly**: a line saying the numbers come from Health Connect; no watch workouts or active calories (H1 reads neither) |
 
 ## 2. Exercise tab
 
@@ -296,54 +296,54 @@ Old: `app.js:3389-3403` (times), `3532-3689` (`dayTimeline`), `3690-3730` (view)
 
 ## 7. Daily log / Track (`#/track`) — body, food and "Steps & sleep" tabs, charts, history sheets
 
-Old: `app.js:1558-2811` (data model, view, cards, sheets) + actions `app.js:2813-3006`. **New: nothing.** There is no Daily log screen, no day navigation for logs, no body tab, no trends. The only pieces of this the new app has are the four Today tiles with a plain number dialog for *today only* (Today.kt:173-218) and three goals in Profile.
+Old: `app.js:1558-2811` (data model, view, cards, sheets) + actions `app.js:2813-3006`. **Now:** built in `ui/Track.kt` (opened from Today). The "New" column is what the audit found; **Status** is where it stands now.
 
-The new `Store` can already hold every field (the log is a generic `"day|field" -> Float` map, Store.kt:22,113-123) and `importCloud` already brings the whole `hlog` in (Store.kt:82), so imported weight/measurement/body-fat history is on the phone but invisible.
+Body fields are written under the web's `hlog` names. The sync allow-list does not hold them yet: they are not uploaded, and where the account has the same day and field, a sync or import puts its value back (also for an entry removed here).
 
 ### 7.1 Screen frame
-| # | Where (old) | Old app | New | Size | Data |
-|---|---|---|---|---|---|
-| T1 | app.js:1723-1760 | Screen "Daily log": back link "‹ Today"; **day navigator** card (‹ prev, "Today"/"Wed 16 Dec" + "Back to today" link, next › disabled on today); callout "Set your targets — Add your age, height and goal weight, and Mizan works out a daily calorie and protein target for you." + "Set up targets" (only until sex/age/height are set); 3-tab segmented control **Food / Body / Steps & sleep**; row "Targets & body profile" with sub "2,150 kcal a day · goal 85.0 kg"; footnote about Mifflin–St Jeor / learned target + "Check with a doctor before big changes…" | nothing | M | none |
-| T2 | app.js:1088 | Reached from Today via "Daily log" link and "Trends" link in the "Today at a glance" heading | Today.kt has no such heading/links | S | none |
-| T3 | app.js:2585, 2181-2200 | Every log editor has a **Date** field (max today), so any past day can be edited; after save the sheet returns to the Trends list if opened from there | NumberDialog edits today only (Today.kt:212-218) | S–M | none |
+| # | Where (old) | Old app | New | Size | Data | Status |
+|---|---|---|---|---|---|---|
+| T1 | app.js:1723-1760 | Screen "Daily log": back link "‹ Today"; **day navigator** card (‹ prev, "Today"/"Wed 16 Dec" + "Back to today" link, next › disabled on today); callout "Set your targets — Add your age, height and goal weight, and Mizan works out a daily calorie and protein target for you." + "Set up targets" (only until sex/age/height are set); 3-tab segmented control **Food / Body / Steps & sleep**; row "Targets & body profile" with sub "2,150 kcal a day · goal 85.0 kg"; footnote about Mifflin–St Jeor / learned target + "Check with a doctor before big changes…" | nothing | M | none | **Done** (ui/Track.kt) |
+| T2 | app.js:1088 | Reached from Today via "Daily log" link and "Trends" link in the "Today at a glance" heading | Today.kt has no such heading/links | S | none | **Done** |
+| T3 | app.js:2585, 2181-2200 | Every log editor has a **Date** field (max today), so any past day can be edited; after save the sheet returns to the Trends list if opened from there | NumberDialog edits today only (Today.kt:212-218) | S–M | none | **Done** |
 
 ### 7.2 Targets engine (drives Food ring, protein, nutrients, garden "Food" plant, routine top-ups)
-| # | Where (old) | Old app | New | Size | Data |
-|---|---|---|---|---|---|
-| T4 | app.js:1697-1718 | `targets(day)`: needs sex, age, height and a weight (7-day average or latest). BMR = Mifflin–St Jeor; × activity (default 1.375); adaptive TDEE (T5); losing if goalWeight < weight − 0.2; rate default 0.5 kg/week; kcal = max(floor, tdee − rate×7700/7) rounded to 10; floor 1,500 (male) / 1,200 (female); protein = 1.6 g × (goal weight or weight) | nothing: no calorie target exists. Food panel on Today compares eaten plan kcal with the plan's own total (Today.kt:161) | M | none |
-| T5 | app.js:1683-1696, 1705-1707 | Adaptive TDEE: last 21 days, needs ≥10 days with ≥800 kcal logged and ≥6 weigh-ins spanning ≥10 days; tdee = avg intake − slope×7700; clamped to ±25 % of formula; 10–13 days count half | nothing | M | none |
-| T6 | app.js:2789-2811, 2780-2788 | Sheet **"Targets & body profile"**: Sex (for the formula), Age (14–100), Height cm (100–250), Goal weight kg (30–300), "Activity outside logged workouts" (5 options app.js:1598-1604), "How fast to lose" (0.25/0.5/0.75/1 kg a week, app.js:1605), note "Losing about 0.5–1% … never goes below 1,500 kcal (men) or 1,200 kcal (women).", box "Learn my real burn from my logs" checkbox with explanation of current numbers, "Daily goals": Steps (1000–50000 step 500), Sleep (h, 4–12 step 0.5), Water (L, 0.5–6 step 0.25) | Profile.kt:66-72: four separate rows Water / Steps / Sleep / Goal weight only. No sex, age, height, activity, rate, adaptive toggle | M | none |
-| T7 | app.js:1660-1677 | `avg7` (mean of weigh-ins in 7 days) and `weeklyRate` (least-squares slope over 28 days, needs ≥3 weigh-ins over ≥7 days) | nothing (Store.lastWeight only, Store.kt:162) | S | none |
+| # | Where (old) | Old app | New | Size | Data | Status |
+|---|---|---|---|---|---|---|
+| T4 | app.js:1697-1718 | `targets(day)`: needs sex, age, height and a weight (7-day average or latest). BMR = Mifflin–St Jeor; × activity (default 1.375); adaptive TDEE (T5); losing if goalWeight < weight − 0.2; rate default 0.5 kg/week; kcal = max(floor, tdee − rate×7700/7) rounded to 10; floor 1,500 (male) / 1,200 (female); protein = 1.6 g × (goal weight or weight) | nothing: no calorie target exists. Food panel on Today compares eaten plan kcal with the plan's own total (Today.kt:161) | M | none | **Done** |
+| T5 | app.js:1683-1696, 1705-1707 | Adaptive TDEE: last 21 days, needs ≥10 days with ≥800 kcal logged and ≥6 weigh-ins spanning ≥10 days; tdee = avg intake − slope×7700; clamped to ±25 % of formula; 10–13 days count half | nothing | M | none | **Done** |
+| T6 | app.js:2789-2811, 2780-2788 | Sheet **"Targets & body profile"**: Sex (for the formula), Age (14–100), Height cm (100–250), Goal weight kg (30–300), "Activity outside logged workouts" (5 options app.js:1598-1604), "How fast to lose" (0.25/0.5/0.75/1 kg a week, app.js:1605), note "Losing about 0.5–1% … never goes below 1,500 kcal (men) or 1,200 kcal (women).", box "Learn my real burn from my logs" checkbox with explanation of current numbers, "Daily goals": Steps (1000–50000 step 500), Sleep (h, 4–12 step 0.5), Water (L, 0.5–6 step 0.25) | Profile.kt:66-72: four separate rows Water / Steps / Sleep / Goal weight only. No sex, age, height, activity, rate, adaptive toggle | M | none | **Done**: the three daily goals were added to the screen |
+| T7 | app.js:1660-1677 | `avg7` (mean of weigh-ins in 7 days) and `weeklyRate` (least-squares slope over 28 days, needs ≥3 weigh-ins over ≥7 days) | nothing (Store.lastWeight only, Store.kt:162) | S | none | **Done** |
 
 ### 7.3 Food tab (also shown on Meal → Food, see section 4)
-| # | Where (old) | Old app | New | Size | Data |
-|---|---|---|---|---|---|
-| T8 | app.js:1851-1876 | Food card: ring with % of target, "1,240 kcal", "of 2,150 · 910 left" / "N over" (warn colour) / "No target yet · Set your target"; four macro tiles Protein, Fat, Sugar, Salt each "v/max g" with bar, over-limit state (app.js:1814-1823); "All nutrients" link; buttons **"+ Add food"** and **"Scan"**; "Same as yesterday · N items, X kcal" button when today is empty and yesterday has food (app.js:1845-1850); list of logged items (name, kcal · protein · fat/carbs/sugar/salt line) each with delete; empty text "No food logged today yet." | nothing | L (with the add-food sheet) | see 4 |
-| T9 | app.js:3950-3972 (planCard) | Under the food card: the day's plan card (read in section 4) | – | – | – |
+| # | Where (old) | Old app | New | Size | Data | Status |
+|---|---|---|---|---|---|---|
+| T8 | app.js:1851-1876 | Food card: ring with % of target, "1,240 kcal", "of 2,150 · 910 left" / "N over" (warn colour) / "No target yet · Set your target"; four macro tiles Protein, Fat, Sugar, Salt each "v/max g" with bar, over-limit state (app.js:1814-1823); "All nutrients" link; buttons **"+ Add food"** and **"Scan"**; "Same as yesterday · N items, X kcal" button when today is empty and yesterday has food (app.js:1845-1850); list of logged items (name, kcal · protein · fat/carbs/sugar/salt line) each with delete; empty text "No food logged today yet." | nothing | L (with the add-food sheet) | see 4 | **Done** |
+| T9 | app.js:3950-3972 (planCard) | Under the food card: the day's plan card (read in section 4) | – | – | – | **Partly**: the day's planned meals as ticks under the food card; the full plan card stays on the Meal tab |
 
 ### 7.4 Body tab
-| # | Where (old) | Old app | New | Size | Data |
-|---|---|---|---|---|---|
-| T10 | app.js:1878-1908 | **Weight card**: "Trends" + "Log weight"/"Edit" buttons; big value "92.4 kg today" or "– Not weighed today"; facts "7-day average 92.1 kg", "7.4 kg to goal"/"Goal reached"; trend sentence: "Weigh in on 3 or more days across a week to see your trend." / "Holding steady this month." / "Losing about 0.42 kg a week (last 4 weeks). At this rate you reach your goal around March 2027." | Today weight tile only (Today.kt:176-184): value + "x kg to goal"/"Logged today"/"Last logged" | M | none |
-| T11 | app.js:2087-2134, 2137-2169 | **30-day weight chart**: dots = weigh-ins, line = 7-day average, dashed goal line with "Goal 85.0" (shown when within 3 kg of range), 3 y-ticks, x labels first date / "Today", legend, tap/drag crosshair with tooltip "Wed 16 Dec · 92.4 kg · avg 92.1", "Show as table" (Date / Weight / 7-day avg); placeholder texts "Your 30-day chart appears after two weigh-ins." / "One more weigh-in and your 30-day chart appears here." | nothing | M | none |
-| T12 | app.js:1938-1967 | **"Body fat & muscle" card** (smart scale): sub "Latest · change since first reading (16 Nov)"; tiles Body fat %, Fat mass kg (computed = weight × bf%), Muscle mass kg, Visceral fat, plus any of BMI, Fat-free weight, Subcutaneous fat, Body water, Skeletal muscle, Bone mass, Protein, BMR, Metabolic age that have values; each with +/− change coloured good/bad; chart (T13); advice text incl. visceral > 12 note; empty text "Log body fat %, muscle mass and visceral fat from your smart scale…"; buttons Trends / Log | nothing | M | none |
-| T13 | app.js:1969-1987 | Body-fat chart (≥2 readings) with muscle mass as second line, date labels, legend | nothing | S–M | none |
-| T14 | app.js:2658-2682 | Sheet **"Body fat & muscle"**: Date; Weight, Body fat, Muscle mass, Visceral fat with limits (app.js:1577-1581) and grey "last value" placeholders; collapsible "More from the scale" with 9 more fields (app.js:1583-1593); Save; "See all dates" | nothing | M | none |
-| T15 | app.js:2638-2653 | Sheet "Body fat & muscle trends": chart + list of every reading date with chips, tap to edit, "+ Add for another date" | nothing | S | none |
-| T16 | app.js:2684-2761 | **"Share to Mizan"**: share a scale app's report image to the Android app; text is read on the phone and the body sheet opens prefilled ("Read from the report you shared. Check the numbers…"); "Numbers wrong or missing? Copy what the app read" | nothing (no share target in the native manifest — not verified line by line; no code for it in `data/` or `ui/`) | L (OCR via ML Kit + parser port) | none |
-| T17 | app.js:2068-2084, 2001-2020 | **Measurements card**: body figure in the middle, 6 tiles left (Neck, L-Bicep, Chest, Abdomen, L-Thigh, L-Calf) and 6 right (Shoulders, R-Bicep, Waist, Hip, R-Thigh, R-Calf), each "value cm" + change since first entry (green when smaller); forearm tiles appear once used; selected tile highlights a band on the figure; texts "Latest, and change since your first entry. Tap one to update it." / "Measure every week or two, same time of day. Waist keeps going down…"; buttons Trends / Log | nothing | M–L | none |
-| T18 | app.js:2022-2039 | **Waist–hip ratio** box (needs waist + hips): value, Healthy/Raised/High (men 0.90/1.00, women 0.80/0.85), 3-colour bar with marker, "Waist ÷ hip. For men, under 0.90 is the healthy range (WHO). Waist-to-height: 0.52, aim for under 0.50." | nothing | S | none |
-| T19 | app.js:2048-2066 | Sheet for **one measurement**: big number, ruler slider ±20 cm in 0.1 steps, "Exact (cm)" field, Date, per-part hint (app.js:2042-2045), "Last time: 96.0 cm on …", Confirm, "Remove this entry"; default start values app.js:2046 | nothing | M | none |
-| T20 | app.js:2764-2777 | Sheet "Measurements" (all 14 fields app.js:1567-1574 on one date, placeholders = last values, how-to-measure paragraph, Save, "See all dates") | nothing | S–M | none |
-| T21 | app.js:2622-2635 | Sheet "Measurement trends": every date newest first with chips ("Waist 96.0"), tap to edit, "+ Add for another date" | nothing | S | none |
+| # | Where (old) | Old app | New | Size | Data | Status |
+|---|---|---|---|---|---|---|
+| T10 | app.js:1878-1908 | **Weight card**: "Trends" + "Log weight"/"Edit" buttons; big value "92.4 kg today" or "– Not weighed today"; facts "7-day average 92.1 kg", "7.4 kg to goal"/"Goal reached"; trend sentence: "Weigh in on 3 or more days across a week to see your trend." / "Holding steady this month." / "Losing about 0.42 kg a week (last 4 weeks). At this rate you reach your goal around March 2027." | Today weight tile only (Today.kt:176-184): value + "x kg to goal"/"Logged today"/"Last logged" | M | none | **Done** |
+| T11 | app.js:2087-2134, 2137-2169 | **30-day weight chart**: dots = weigh-ins, line = 7-day average, dashed goal line with "Goal 85.0" (shown when within 3 kg of range), 3 y-ticks, x labels first date / "Today", legend, tap/drag crosshair with tooltip "Wed 16 Dec · 92.4 kg · avg 92.1", "Show as table" (Date / Weight / 7-day avg); placeholder texts "Your 30-day chart appears after two weigh-ins." / "One more weigh-in and your 30-day chart appears here." | nothing | M | none | **Partly**: chart, legend, summary and "Show as table"; no tap or drag crosshair |
+| T12 | app.js:1938-1967 | **"Body fat & muscle" card** (smart scale): sub "Latest · change since first reading (16 Nov)"; tiles Body fat %, Fat mass kg (computed = weight × bf%), Muscle mass kg, Visceral fat, plus any of BMI, Fat-free weight, Subcutaneous fat, Body water, Skeletal muscle, Bone mass, Protein, BMR, Metabolic age that have values; each with +/− change coloured good/bad; chart (T13); advice text incl. visceral > 12 note; empty text "Log body fat %, muscle mass and visceral fat from your smart scale…"; buttons Trends / Log | nothing | M | none | **Done** |
+| T13 | app.js:1969-1987 | Body-fat chart (≥2 readings) with muscle mass as second line, date labels, legend | nothing | S–M | none | **Done** |
+| T14 | app.js:2658-2682 | Sheet **"Body fat & muscle"**: Date; Weight, Body fat, Muscle mass, Visceral fat with limits (app.js:1577-1581) and grey "last value" placeholders; collapsible "More from the scale" with 9 more fields (app.js:1583-1593); Save; "See all dates" | nothing | M | none | **Done** |
+| T15 | app.js:2638-2653 | Sheet "Body fat & muscle trends": chart + list of every reading date with chips, tap to edit, "+ Add for another date" | nothing | S | none | **Done** |
+| T16 | app.js:2684-2761 | **"Share to Mizan"**: share a scale app's report image to the Android app; text is read on the phone and the body sheet opens prefilled ("Read from the report you shared. Check the numbers…"); "Numbers wrong or missing? Copy what the app read" | nothing (no share target in the native manifest — not verified line by line; no code for it in `data/` or `ui/`) | L (OCR via ML Kit + parser port) | none | **Not done**: needs a share target and text recognition on the report image |
+| T17 | app.js:2068-2084, 2001-2020 | **Measurements card**: body figure in the middle, 6 tiles left (Neck, L-Bicep, Chest, Abdomen, L-Thigh, L-Calf) and 6 right (Shoulders, R-Bicep, Waist, Hip, R-Thigh, R-Calf), each "value cm" + change since first entry (green when smaller); forearm tiles appear once used; selected tile highlights a band on the figure; texts "Latest, and change since your first entry. Tap one to update it." / "Measure every week or two, same time of day. Waist keeps going down…"; buttons Trends / Log | nothing | M–L | none | **Done** |
+| T18 | app.js:2022-2039 | **Waist–hip ratio** box (needs waist + hips): value, Healthy/Raised/High (men 0.90/1.00, women 0.80/0.85), 3-colour bar with marker, "Waist ÷ hip. For men, under 0.90 is the healthy range (WHO). Waist-to-height: 0.52, aim for under 0.50." | nothing | S | none | **Done** |
+| T19 | app.js:2048-2066 | Sheet for **one measurement**: big number, ruler slider ±20 cm in 0.1 steps, "Exact (cm)" field, Date, per-part hint (app.js:2042-2045), "Last time: 96.0 cm on …", Confirm, "Remove this entry"; default start values app.js:2046 | nothing | M | none | **Done** |
+| T20 | app.js:2764-2777 | Sheet "Measurements" (all 14 fields app.js:1567-1574 on one date, placeholders = last values, how-to-measure paragraph, Save, "See all dates") | nothing | S–M | none | **Done** |
+| T21 | app.js:2622-2635 | Sheet "Measurement trends": every date newest first with chips ("Waist 96.0"), tap to edit, "+ Add for another date" | nothing | S | none | **Done** |
 
 ### 7.5 "Steps & sleep" tab and Trends
-| # | Where (old) | Old app | New | Size | Data |
-|---|---|---|---|---|---|
-| T22 | app.js:1910-1935 | Three tiles Steps / Sleep / Water ("value", "of goal", thin bar), buttons "+ Glass of water" and "Trends" | Today tiles only | S | none |
-| T23 | app.js:2203-2248 | Sheet **"Trends"**: tabs Weight / Steps / Sleep / Water; facts "7-day average", "30-day average", "Goal X met on N of M logged days" (weight: 7-day avg, 30-day change, to goal, "Weighed N of 30 days"); 30-day **bar chart** with dashed goal line (weight uses the line chart); note "Tap a day to add or change it. Sleep counts on the day you woke up."; list of the last 30 days (value green when goal met, "watch" chip when the value came from Health Connect, "Not logged"), each opens the editor for that date; "+ An older date" | nothing | M | none |
-| T24 | app.js:2185-2191 | Editors: Steps (step 100, hint "Copy the total from your phone's health app or your watch."), Water in ml (step 50, hint "A glass is about 250 ml, a bottle 500 ml."), Weight (30–350 kg, prefilled with the last weight, hint "Weigh yourself in the morning…the 7-day average shows the real trend."); each with "Remove this entry" and "See all days" | NumberDialog (Today.kt:423-448): no hints, no remove button (empty field = remove), weight max 300 (old 350), weight field not prefilled with last weight when today is empty (Today.kt:214 passes today's value only) | S | none |
-| T25 | app.js:2599-2612 | **Sleep sheet**: separate Hours (0–16) and Minutes (0–59) fields, text "How long you slept the night before today, counted on the day you woke up.", link to Health Connect when nothing came from the watch | One decimal "hours" field, 0–24 (Today.kt:216) — 7 h 30 min must be typed as 7.5 | S | none |
+| # | Where (old) | Old app | New | Size | Data | Status |
+|---|---|---|---|---|---|---|
+| T22 | app.js:1910-1935 | Three tiles Steps / Sleep / Water ("value", "of goal", thin bar), buttons "+ Glass of water" and "Trends" | Today tiles only | S | none | **Done** |
+| T23 | app.js:2203-2248 | Sheet **"Trends"**: tabs Weight / Steps / Sleep / Water; facts "7-day average", "30-day average", "Goal X met on N of M logged days" (weight: 7-day avg, 30-day change, to goal, "Weighed N of 30 days"); 30-day **bar chart** with dashed goal line (weight uses the line chart); note "Tap a day to add or change it. Sleep counts on the day you woke up."; list of the last 30 days (value green when goal met, "watch" chip when the value came from Health Connect, "Not logged"), each opens the editor for that date; "+ An older date" | nothing | M | none | **Done** |
+| T24 | app.js:2185-2191 | Editors: Steps (step 100, hint "Copy the total from your phone's health app or your watch."), Water in ml (step 50, hint "A glass is about 250 ml, a bottle 500 ml."), Weight (30–350 kg, prefilled with the last weight, hint "Weigh yourself in the morning…the 7-day average shows the real trend."); each with "Remove this entry" and "See all days" | NumberDialog (Today.kt:423-448): no hints, no remove button (empty field = remove), weight max 300 (old 350), weight field not prefilled with last weight when today is empty (Today.kt:214 passes today's value only) | S | none | **Done** |
+| T25 | app.js:2599-2612 | **Sleep sheet**: separate Hours (0–16) and Minutes (0–59) fields, text "How long you slept the night before today, counted on the day you woke up.", link to Health Connect when nothing came from the watch | One decimal "hours" field, 0–24 (Today.kt:216) — 7 h 30 min must be typed as 7.5 | S | none | **Done** |
 
 ## 9. More tab and the planner screens
 
@@ -376,39 +376,39 @@ Old: `life.js` (whole file). New: `ui/More.kt`. This is the area closest to pari
 | M23 | life.js:142-154, 346-363 | One-time import from the old separate planner page (`mizan_planner_v1` in localStorage) | n/a on Android native (not needed) | – | – |
 
 ## 10. Profile and settings (`app.js:1482-1543` vs `ui/Profile.kt`)
-| # | Where (old) | Old app | New app | Size | Data |
-|---|---|---|---|---|---|
-| P1 | app.js:1492-1496 | Account card on top: avatar initial, name or "Add your name", live sync line ("Synced 2 min ago", "Offline: changes are saved on this device", "Not signed in · back up & sync") | "Name" row and a separate "Sign in / email" row | S | – |
-| P2 | app.js:1470-1480 | Account sheet: Name (40 chars), **Email** ("never uploaded"), Back up & sync card | name only (24 chars); no local email | S | – |
-| P3 | app.js:1500 | Row **Routine** (current name) → routine sheet (E26/E27) | on Exercise tab only | S | – |
-| P4 | app.js:1501, 5023-5029 | Row **Training days** ("Tue, Thu, Sat") → sheet; refuses to remove the last day ("Keep at least one training day") | toggles on Exercise tab; all days can be switched off | S | – |
-| P5 | app.js:1502, 5015-5021 | Row **Rest timer** (30 s…3 min, default 90) | nothing (fixed 60 s) | S | – |
-| P6 | app.js:1503 | Row **Room thermometer** (SwitchBot) | nothing | L | – |
-| P7 | app.js:1504-1505 | **Warm-up** switch | nothing | S (with W2) | – |
-| P8 | app.js:1506-1507 | **Voice coach** switch | nothing | S (with W10) | – |
-| P9 | app.js:1508-1509 | **Reminder** row + switch ("Daily at 18:00") | nothing (N1) | M | – |
-| P10 | app.js:1514 | **Calorie target** row ("2,150 kcal · losing 1 kg a week") → targets sheet | nothing (T4, T6) | M | – |
-| P11 | app.js:1515 | **Goals** summary row ("85.0 kg · 9,000 steps · 7h 30m · 2.5 L") | four separate rows; limits differ: goal weight 30–300 (same), steps 1000–50000, sleep 4–12, water 0.5–6 (same ranges); no step increments | – | – |
-| P12 | app.js:1516-1517 | **Meal plan reminder** row + switch (default ON, Fridays 18:00) | nothing (N2) | M | – |
-| P13 | app.js:1518-1519 | **Water reminder** row + switch, configurable every 1/1.5/2/3/4 h, From, Until, shows the times | Profile.kt:~75: on/off only, fixed every 2 h 09–21 | S | – |
-| P14 | app.js:1523-1526 | Theme picker Garden / Graphite / Light / Dark | present (matches) | – | – |
-| P15 | app.js:1531 | **Galaxy Watch & Samsung Health** row ("Health Connect · synced …") → health sheet | "Health Connect" toggle row only (H1) | S | – |
-| P16 | app.js:1532 | **Home screen widget** row → preview + "Add widget" pin button | nothing | S | – |
-| P17 | app.js:1537 | "Install Mizan app" (browser only) | n/a | – | – |
-| P18 | app.js:1538 | "Download this device's data from before the reset" (after a synced reset) | nothing | S | – |
-| P19 | app.js:1539, 1545-1549 | **Export or import data** sheet: download JSON backup, **Import** (replace, or merge when signed in; error "That file doesn't look like a Mizan backup") | Export only, as **text in a share intent** (Profile.kt:~100), in a different `mizan-native` format the web app cannot import; no import. Large exports may exceed intent limits | M | – |
-| P20 | app.js:1540, 1550-1556, 5119-5146 | **Help & privacy** → Help & FAQ, Privacy & Terms | nothing (H-section 14) | S | copy FAQ/privacy text |
-| P21 | ACTIONS 'reset' | Confirm "Reset everything?" with "Export a backup first"; keeps theme; reseeds starter foods; reset also propagates to synced devices | Similar confirm; no export link; theme reset to Garden; local only (B5) | S | – |
+| # | Where (old) | Old app | New app | Size | Data | Status |
+|---|---|---|---|---|---|---|
+| P1 | app.js:1492-1496 | Account card on top: avatar initial, name or "Add your name", live sync line ("Synced 2 min ago", "Offline: changes are saved on this device", "Not signed in · back up & sync") | "Name" row and a separate "Sign in / email" row | S | – | **Done** |
+| P2 | app.js:1470-1480 | Account sheet: Name (40 chars), **Email** ("never uploaded"), Back up & sync card | name only (24 chars); no local email | S | – | **Done** |
+| P3 | app.js:1500 | Row **Routine** (current name) → routine sheet (E26/E27) | on Exercise tab only | S | – | **Done** |
+| P4 | app.js:1501, 5023-5029 | Row **Training days** ("Tue, Thu, Sat") → sheet; refuses to remove the last day ("Keep at least one training day") | toggles on Exercise tab; all days can be switched off | S | – | **Done** |
+| P5 | app.js:1502, 5015-5021 | Row **Rest timer** (30 s…3 min, default 90) | nothing (fixed 60 s) | S | – | **Done** |
+| P6 | app.js:1503 | Row **Room thermometer** (SwitchBot) | nothing | L | – | **Not done**: Bluetooth meter (BT1) |
+| P7 | app.js:1504-1505 | **Warm-up** switch | nothing | S (with W2) | – | **Done** |
+| P8 | app.js:1506-1507 | **Voice coach** switch | nothing | S (with W10) | – | **Done** |
+| P9 | app.js:1508-1509 | **Reminder** row + switch ("Daily at 18:00") | nothing (N1) | M | – | **Done** |
+| P10 | app.js:1514 | **Calorie target** row ("2,150 kcal · losing 1 kg a week") → targets sheet | nothing (T4, T6) | M | – | **Done** |
+| P11 | app.js:1515 | **Goals** summary row ("85.0 kg · 9,000 steps · 7h 30m · 2.5 L") | four separate rows; limits differ: goal weight 30–300 (same), steps 1000–50000, sleep 4–12, water 0.5–6 (same ranges); no step increments | – | – | **Done** |
+| P12 | app.js:1516-1517 | **Meal plan reminder** row + switch (default ON, Fridays 18:00) | nothing (N2) | M | – | **Done** |
+| P13 | app.js:1518-1519 | **Water reminder** row + switch, configurable every 1/1.5/2/3/4 h, From, Until, shows the times | Profile.kt:~75: on/off only, fixed every 2 h 09–21 | S | – | **Done** |
+| P14 | app.js:1523-1526 | Theme picker Garden / Graphite / Light / Dark | present (matches) | – | – | **Done** |
+| P15 | app.js:1531 | **Galaxy Watch & Samsung Health** row ("Health Connect · synced …") → health sheet | "Health Connect" toggle row only (H1) | S | – | **Partly**: the row is there with connected or not; no "synced N ago" or health screen (H2) |
+| P16 | app.js:1532 | **Home screen widget** row → preview + "Add widget" pin button | nothing | S | – | **Done**: no drawn preview |
+| P17 | app.js:1537 | "Install Mizan app" (browser only) | n/a | – | – | n/a |
+| P18 | app.js:1538 | "Download this device's data from before the reset" (after a synced reset) | nothing | S | – | **Done**: the copies are listed under Account → Sync backups |
+| P19 | app.js:1539, 1545-1549 | **Export or import data** sheet: download JSON backup, **Import** (replace, or merge when signed in; error "That file doesn't look like a Mizan backup") | Export only, as **text in a share intent** (Profile.kt:~100), in a different `mizan-native` format the web app cannot import; no import. Large exports may exceed intent limits | M | – | **Done** (data/Backup.kt): the web app's own file shape, both directions; earlier mizan-native files still load |
+| P20 | app.js:1540, 1550-1556, 5119-5146 | **Help & privacy** → Help & FAQ, Privacy & Terms | nothing (H-section 14) | S | copy FAQ/privacy text | **Done** |
+| P21 | ACTIONS 'reset' | Confirm "Reset everything?" with "Export a backup first"; keeps theme; reseeds starter foods; reset also propagates to synced devices | Similar confirm; no export link; theme reset to Garden; local only (B5) | S | – | **Done**: keeps the theme, reseeds foods and the plan goal; a reset stays on this phone |
 
 ## 11. Account and sync (`sync.js`, `sync-core.js`, app.js:5186-5266 vs `ui/Account.kt`, `data/Cloud.kt`)
-| # | Where (old) | Old app | New app | Size | Data |
-|---|---|---|---|---|---|
-| A1 | sync.js, save() app.js:393-399 | **Two-way automatic sync** with merge | read-only, manual "Bring my data now" (Cloud.kt) | L | port sync-core merge rules (tools/test-merge.js is a test oracle) |
-| A2 | app.js:5236-5268 | Email **magic link** (`pulsefit://login` deep link opens the app and signs in), 6–10 digit code as fallback; creates an account for a new email | code only, `create_user=false` (no sign-up); field takes ≤ 8 digits (old allows 10) | S–M | – |
-| A3 | app.js:5673, sync.js:241 | `sync-google` action exists (I found no button that triggers it) | nothing | – | – |
-| A4 | app.js:5186-5197 | Status lines (syncing, offline, paused cloud, "Sign in again to sync", "This account can't sync") | error message text after an action only | S | – |
-| A5 | accountCard | "Sync now", "Sign out" (with confirm), **"Delete cloud data"** | Sign out without confirm; no delete | S | – |
-| A6 | Store.importCloud (new) vs app.js:322-355 | Synced state includes workouts, joined, foods, meals, grocery, stock, careshop, videos, restSeconds, voice, warmup, reminders, hprofile (sex/age/height/activity/rate/dislikes/bread/shifts/wake/sleepAt/prayer), focus routine | importCloud (Store.kt:80-110) takes only name/theme, 4 goals, hlog, life, current, levels, routineId (not `focus:`), trainingDays. Also the old app's "goalPlanSeeded"/shift data are ignored | M | – |
+| # | Where (old) | Old app | New app | Size | Data | Status |
+|---|---|---|---|---|---|---|
+| A1 | sync.js, save() app.js:393-399 | **Two-way automatic sync** with merge | read-only, manual "Bring my data now" (Cloud.kt) | L | port sync-core merge rules (tools/test-merge.js is a test oracle) | **Done** (off by default; see data/Sync.kt) |
+| A2 | app.js:5236-5268 | Email **magic link** (`pulsefit://login` deep link opens the app and signs in), 6–10 digit code as fallback; creates an account for a new email | code only, `create_user=false` (no sign-up); field takes ≤ 8 digits (old allows 10) | S–M | – | **Partly**: email link and code work (up to 8 digits); no sign-up for a new email |
+| A3 | app.js:5673, sync.js:241 | `sync-google` action exists (I found no button that triggers it) | nothing | – | – | n/a |
+| A4 | app.js:5186-5197 | Status lines (syncing, offline, paused cloud, "Sign in again to sync", "This account can't sync") | error message text after an action only | S | – | **Done**: web wording from the last run; there is no live "offline" watch |
+| A5 | accountCard | "Sync now", "Sign out" (with confirm), **"Delete cloud data"** | Sign out without confirm; no delete | S | – | **Partly**: sign-out asks first; "Delete cloud data" not done (deletes account data: wants its own review with the sync guards) |
+| A6 | Store.importCloud (new) vs app.js:322-355 | Synced state includes workouts, joined, foods, meals, grocery, stock, careshop, videos, restSeconds, voice, warmup, reminders, hprofile (sex/age/height/activity/rate/dislikes/bread/shifts/wake/sleepAt/prayer), focus routine | importCloud (Store.kt:80-110) takes only name/theme, 4 goals, hlog, life, current, levels, routineId (not `focus:`), trainingDays. Also the old app's "goalPlanSeeded"/shift data are ignored | M | – | **Partly**: see data/SyncState.kt for what is uploaded; stock, careshop and the focus routine are still not imported |
 
 ## 12. Notifications and reminders (app.js:5031-5097, 5548-5595, 6106-6189 vs `data/Reminders.kt`)
 | # | Old app | New app | Size |
@@ -434,14 +434,14 @@ Old: `life.js` (whole file). New: `ui/More.kt`. This is the area closest to pari
 | S8 | native/PLAN.md stage 8 | Upgrading from the old APK keeps data in the web view | New app has its own applicationId `io.github.idarkdeveloper.mizan`, separate storage: without sign-in there is **no way to move local data** from the old app (no import of the web backup) | M |
 
 ## 14. First run, help, data seeding
-| # | Where (old) | Old app | New app | Size |
-|---|---|---|---|---|
-| F1 | app.js:1628-1640 | Seeds: evening shift week of 23 Nov 2026 (alternating), work days Mon–Fri, dislikes cabbage+tea, dürüm bread | none of these seeded (affects plan, care, routine) | S |
-| F2 | app.js:2509-2531 | Seeds ~31 "My foods" (Indian, German everyday, drinks, eating out) | no food log | with ML29 |
-| F3 | app.js:3785-3796 | Seeds goal 85 kg, 1 kg/week, Dumbbell Full Body Tue/Thu/Sat, phase step goal | seeds goal weight, days, routine, steps once (uncommitted); no rate | S |
-| F4 | app.js:5119-5126 | **FAQ** (6 questions: stages, where to start, streak, log single exercise, data storage, medical) | nothing | S |
-| F5 | app.js:5139-5146 | **Privacy & Terms** text | nothing (Health Connect "rationale" intent just opens the app, AndroidManifest.xml) — Play/Health Connect expect a privacy explanation | S |
-| F6 | app.js (ACTIONS intro-sheet) | "How Mizan works" tip | nothing | S |
+| # | Where (old) | Old app | New app | Size | Status |
+|---|---|---|---|---|---|
+| F1 | app.js:1628-1640 | Seeds: evening shift week of 23 Nov 2026 (alternating), work days Mon–Fri, dislikes cabbage+tea, dürüm bread | none of these seeded (affects plan, care, routine) | S | **Done** |
+| F2 | app.js:2509-2531 | Seeds ~31 "My foods" (Indian, German everyday, drinks, eating out) | no food log | with ML29 | **Done** |
+| F3 | app.js:3785-3796 | Seeds goal 85 kg, 1 kg/week, Dumbbell Full Body Tue/Thu/Sat, phase step goal | seeds goal weight, days, routine, steps once (uncommitted); no rate | S | **Done** |
+| F4 | app.js:5119-5126 | **FAQ** (6 questions: stages, where to start, streak, log single exercise, data storage, medical) | nothing | S | **Done** (text exported from app.js) |
+| F5 | app.js:5139-5146 | **Privacy & Terms** text | nothing (Health Connect "rationale" intent just opens the app, AndroidManifest.xml) — Play/Health Connect expect a privacy explanation | S | **Done** (exported, with the browser sentences reworded and a Health Connect paragraph); the Health Connect rationale opens it |
+| F6 | app.js (ACTIONS intro-sheet) | "How Mizan works" tip | nothing | S | **Done** |
 
 ## 15. Priority list: what a daily user notices first
 1. **Food logging is gone**: no add food, barcode, quick foods, calorie target or macros (T4, T8, ML28–ML39, TD22–TD24).

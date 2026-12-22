@@ -406,7 +406,7 @@ internal fun TextDialog(title: String, current: String, onDismiss: () -> Unit, o
         onDismissRequest = onDismiss,
         containerColor = Garden.Surface,
         title = { Text(title) },
-        text = { OutlinedTextField(value = text, onValueChange = { text = it.take(24) }, singleLine = true, label = { Text("Used in the greeting") }) },
+        text = { OutlinedTextField(value = text, onValueChange = { text = it.take(40) }, singleLine = true, label = { Text("Used in the greeting") }) },
         confirmButton = { Button(onClick = { onSave(text) }) { Text("Save") } },
         dismissButton = { TextButton(onClick = onDismiss) { Text("Cancel") } },
     )

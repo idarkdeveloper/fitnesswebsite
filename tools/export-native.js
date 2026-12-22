@@ -49,7 +49,9 @@ const G = window.PF_GOALPLAN;
 const goalPlan = { start: G.START, weeks: G.WEEKS, startKg: G.START_KG, goalKg: G.GOAL_KG, recovery: G.RECOVERY, phases: G.PHASES,
   targets: Array.from({ length: G.WEEKS }, (_, i) => G.targetKg(i + 1)), routineId: 'dumbbell-full', trainingDays: [2, 4, 6] };
 
-const out = { sync, goalPlan, care, sections: M.SECTIONS, ing, dishes, plans, pantryNote: M.PANTRY_NOTE, categories, routines };
+const cook = window.PF_COOK || {};   // "until cooked through, 8-10 minutes" per ingredient, for {cook:x} in recipe steps
+
+const out = { sync, goalPlan, cook, care, sections: M.SECTIONS, ing, dishes, plans, pantryNote: M.PANTRY_NOTE, categories, routines };
 const file = path.join(__dirname, '..', 'native', 'app', 'src', 'main', 'assets', 'content.json');
 fs.mkdirSync(path.dirname(file), { recursive: true });
 fs.writeFileSync(file, JSON.stringify(out));

@@ -105,7 +105,7 @@ class Store(context: Context) {
     /** Delete everything and start again. */
     fun reset() {
         log.clear(); life.clear(); prefs.edit().clear().apply()
-        name = ""; email = ""; lastImport = 0L; goalWeight = null; waterGoal = 2500f; stepGoal = 9000f; sleepGoal = 450f; theme = "garden"
+        name = ""; email = ""; lastImport = 0L; waterReminder = false; healthConnected = false; goalWeight = null; waterGoal = 2500f; stepGoal = 9000f; sleepGoal = 450f; theme = "garden"
     }
 
     var goalWeight by mutableStateOf(prefs.getFloat("goalWeight", 0f).takeIf { it > 0f })
@@ -121,7 +121,10 @@ class Store(context: Context) {
     fun get(day: String, field: String): Float? = log["$day|$field"]
 
     /** Did you tick or log anything on [day]? */
-    fun active(day: String): Boolean = log.keys.any { it.startsWith("$day|") }
+    fun active(day: String): Boolean = log.keys.any { it.startsWith("$day|") && !it.startsWith("$day|hc:") }
+
+    /** You typed this number yourself: save it and stop Health Connect from replacing it. */
+    fun setByHand(day: String, field: String, value: Float?) { log.remove("$day|hc:$field"); set(day, field, value) }
 
     fun set(day: String, field: String, value: Float?) {
         if (value == null) log.remove("$day|$field") else log["$day|$field"] = value

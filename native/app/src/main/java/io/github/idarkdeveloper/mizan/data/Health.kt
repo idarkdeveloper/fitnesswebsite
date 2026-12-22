@@ -30,19 +30,21 @@ object Health {
         val client = HealthConnectClient.getOrCreate(context)
         val granted = client.permissionController.getGrantedPermissions()
         val today = LocalDate.now(); val day = today.toString(); val found = mutableListOf<String>()
+        // A number you typed yourself is never replaced: only empty fields, or ones Health Connect filled earlier (marked "hc:<field>").
+        fun put(field: String, v: Float) { if (store.get(day, field) == null || store.get(day, "hc:$field") == 1f) { store.set(day, field, v); store.set(day, "hc:$field", 1f) } }
         if (HealthPermission.getReadPermission(StepsRecord::class) in granted) {
             val steps = client.aggregate(AggregateRequest(setOf(StepsRecord.COUNT_TOTAL), TimeRangeFilter.between(today.atStartOfDay(), LocalDateTime.now())))[StepsRecord.COUNT_TOTAL]
-            if (steps != null && steps > 0) { store.set(day, "steps", steps.toFloat()); found += "%,d steps".format(java.util.Locale.UK, steps) }
+            if (steps != null && steps > 0) { put("steps", steps.toFloat()); found += "%,d steps".format(java.util.Locale.UK, steps) }
         }
         if (HealthPermission.getReadPermission(SleepSessionRecord::class) in granted) {
             val night = TimeRangeFilter.between(today.minusDays(1).atTime(LocalTime.of(18, 0)), today.atTime(LocalTime.of(14, 0)))
             val sleep: Duration? = client.aggregate(AggregateRequest(setOf(SleepSessionRecord.SLEEP_DURATION_TOTAL), night))[SleepSessionRecord.SLEEP_DURATION_TOTAL]
-            if (sleep != null && sleep.toMinutes() > 0) { store.set(day, "sleep", sleep.toMinutes().toFloat()); found += "${sleep.toHours()} h ${sleep.toMinutes() % 60} min sleep" }
+            if (sleep != null && sleep.toMinutes() > 0) { put("sleep", sleep.toMinutes().toFloat()); found += "${sleep.toHours()} h ${sleep.toMinutes() % 60} min sleep" }
         }
         if (HealthPermission.getReadPermission(WeightRecord::class) in granted) {
             val last = client.readRecords(ReadRecordsRequest(WeightRecord::class, TimeRangeFilter.between(today.minusDays(30).atStartOfDay(), LocalDateTime.now()))).records.maxByOrNull { it.time }
             if (last != null && last.time.atZone(java.time.ZoneId.systemDefault()).toLocalDate() == today) {
-                val kg = Math.round(last.weight.inKilograms * 10) / 10f; store.set(day, "weight", kg); found += "$kg kg"
+                val kg = Math.round(last.weight.inKilograms * 10) / 10f; put("weight", kg); found += "$kg kg"
             }
         }
         found.takeIf { it.isNotEmpty() }?.joinToString(", ")

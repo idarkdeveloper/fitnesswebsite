@@ -30,6 +30,7 @@ jobs:
         with:
           distribution: temurin
           java-version: '21'
+          cache: gradle          # keep downloaded build tools between runs
 
       - name: Prepare signing key
         env:

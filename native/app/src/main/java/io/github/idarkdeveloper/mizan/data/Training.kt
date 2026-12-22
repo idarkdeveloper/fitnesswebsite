@@ -68,7 +68,8 @@ class Training(private val store: Store, json: JSONObject) {
     /** Have you done anything on this ladder yet? */
     fun started(ladder: Ladder) = store.life("cur")?.has(ladder.id) == true || ladder.steps.any { levelsDone(it) > 0 }
 
-    fun didWorkout(day: String) = store.life("w:$day") != null
+    /** Done in the app, or ticked by hand in Routine: either way today's workout counts as done everywhere. */
+    fun didWorkout(day: String) = store.life("w:$day") != null || store.get(day, "rt:workout") == 1f
 
     /**
      * Save a finished workout. [results]: for each ladder, what you did in each set.

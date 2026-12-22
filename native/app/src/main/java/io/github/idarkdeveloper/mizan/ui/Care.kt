@@ -60,7 +60,7 @@ fun CareScreen(store: Store, care: Care) {
             val on = isDone(store, day, "care:${r.id}")
             Panel {
                 Row(
-                    Modifier.clickable(role = Role.Checkbox) { store.set(day, "rt:care:${r.id}", if (on) null else 1f) }.semantics(mergeDescendants = true) { contentDescription = "${r.title}, ${if (on) "done" else "not done"}" }.heightIn(min = 48.dp),
+                    Modifier.clickable(role = Role.Checkbox) { store.set(day, "care:${r.id}", if (on) null else 1f) }.semantics(mergeDescendants = true) { contentDescription = "${r.title}, ${if (on) "done" else "not done"}" }.heightIn(min = 48.dp),
                     verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp),
                 ) {
                     Tick(on)

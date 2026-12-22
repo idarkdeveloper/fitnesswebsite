@@ -38,7 +38,7 @@ data class Found(val ladder: Ladder, val index: Int, val step: Step)
 /**
  * The training side of the app: which ladders exist, where you are on each, and what today's session is.
  * Progress is kept in the planner map: "cur" { ladder -> step index }, "lv" { step -> levels finished (0..3) },
- * "cfg" { routineId, trainingDays [1 = Monday .. 7 = Sunday] }, and "wo:<id>" for each saved workout (see [Workout]).
+ * "tr" { routineId, trainingDays [1 = Monday .. 7 = Sunday] }, and "wo:<id>" for each saved workout (see [Workout]).
  */
 class Training(val store: Store, private val json: JSONObject) {
     // Until you choose otherwise, the plan and training days are the 14-week plan's (dumbbell full body, Tue/Thu/Sat), as in the web app.
@@ -60,12 +60,12 @@ class Training(val store: Store, private val json: JSONObject) {
     }
 
     fun ladder(id: String) = byId[id]
-    private val cfg get() = store.life("cfg") ?: JSONObject()
+    private val cfg get() = store.life("tr") ?: JSONObject()
     val plan: TrainingPlan get() = plans.firstOrNull { it.id == cfg.optString("routineId") } ?: plans.firstOrNull { it.id == defaultPlan } ?: plans.first()
     val days: List<Int> get() = cfg.optJSONArray("trainingDays")?.let { a -> (0 until a.length()).map { a.getInt(it) } } ?: defaultDays
 
-    fun choosePlan(id: String) = store.lifePut("cfg", cfg.with("routineId" to id))
-    fun toggleDay(d: Int) = store.lifePut("cfg", cfg.with("trainingDays" to JSONArray((if (d in days) days - d else days + d).sorted())))
+    fun choosePlan(id: String) = store.lifePut("tr", cfg.with("routineId" to id))
+    fun toggleDay(d: Int) = store.lifePut("tr", cfg.with("trainingDays" to JSONArray((if (d in days) days - d else days + d).sorted())))
 
     /** The index of the step you are on in [ladder], and how many of its three levels you have finished. */
     fun current(ladder: Ladder): Int = (store.life("cur")?.optInt(ladder.id, 0) ?: 0).coerceIn(0, ladder.steps.size - 1)

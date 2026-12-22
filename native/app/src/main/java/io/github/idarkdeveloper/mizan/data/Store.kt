@@ -22,6 +22,30 @@ class Store(context: Context) {
     private val prefs = context.getSharedPreferences("mizan", Context.MODE_PRIVATE)
     private val log = mutableStateMapOf<String, Float>()
 
+    /* ---------- Two-way sync bookkeeping (see Sync.kt) ---------- */
+    /** Where the sync state and the backups of the account are kept. */
+    val syncDir = java.io.File(context.filesDir, "sync")
+    /** Goes up when you sign out or delete everything, so a sync that is still running gives up. */
+    var epoch = 0; private set
+    /** What YOU removed since the last sync, as register paths and "meals:<id>" / "workouts:<id>". Only these are deleted in the account. */
+    private val removed: MutableSet<String> = LinkedHashSet(prefs.getStringSet("removed", emptySet()) ?: emptySet())
+    private var quiet = false
+    val removedPaths: Set<String> get() = removed.toSet()
+    fun gone(path: String) { if (!quiet && removed.add(path)) prefs.edit().putStringSet("removed", removed.toSet()).apply() }
+    fun consumeRemoved(paths: Set<String>) { if (removed.removeAll(paths)) prefs.edit().putStringSet("removed", removed.toSet()).apply() }
+    /** Changes made while this runs come from the account, so they are not recorded as your removals. */
+    fun <T> quietly(block: () -> T): T { val before = quiet; quiet = true; try { return block() } finally { quiet = before } }
+
+    var syncOn by mutableStateOf(prefs.getBoolean("syncOn", false)); private set
+    fun changeSyncOn(on: Boolean) { syncOn = on; prefs.edit().putBoolean("syncOn", on).apply() }
+    var lastSync by mutableStateOf(prefs.getLong("lastSync", 0L)); private set
+    var lastSyncResult by mutableStateOf(prefs.getString("lastSyncResult", "") ?: ""); private set
+    fun noteSync(result: String, at: Long? = null) {
+        lastSyncResult = result
+        if (at != null) lastSync = at
+        prefs.edit().putString("lastSyncResult", result).putLong("lastSync", lastSync).apply()
+    }
+
     var name by mutableStateOf(prefs.getString("name", "") ?: "")
         private set
 
@@ -44,6 +68,7 @@ class Store(context: Context) {
         }
         if (prefs.getBoolean("planSeeded", false)) return
         prefs.edit().putBoolean("planSeeded", true).apply()
+        if (lastImport > 0) return      // the account's goals are yours already: a plan's default must not replace (and sync over) them
         if (goalWeight == null) changeGoalWeight(goalKg)
         changeGoals(steps = steps.toFloat())
     }
@@ -105,14 +130,19 @@ class Store(context: Context) {
     val refreshToken: String get() = prefs.getString("refresh", "") ?: ""
 
     fun signedIn(email: String, refresh: String) { this.email = email; prefs.edit().putString("email", email).putString("refresh", refresh).apply() }
-    fun signedOut() { email = ""; prefs.edit().remove("email").remove("refresh").apply() }
+    fun signedOut() {
+        val holds = if (lastImport > 0) email else ""      // whose data was brought in here
+        epoch++; email = ""; prefs.edit().remove("email").remove("refresh").remove("lastSync").remove("lastSyncResult").apply()
+        lastSync = 0L; lastSyncResult = ""
+        SyncState(syncDir).forget(holds)
+    }
 
     /**
      * Bring the account's data (the web app's sync document) into this app. Nothing is sent back.
      * For every item the account has, the account's copy replaces the one on this phone; items only this phone has are kept.
      * Returns how many log entries and planner entries were brought in.
      */
-    fun importCloud(data: JSONObject): Pair<Int, Int> {
+    fun importCloud(data: JSONObject): Pair<Int, Int> = quietly {
         data.optJSONObject("profile")?.let { p -> p.optString("name").takeIf { it.isNotBlank() }?.let { rename(it) }; p.optString("theme").takeIf { it.isNotBlank() }?.let { changeTheme(it) } }
         data.optJSONObject("hprofile")?.let { h ->
             changeGoals(h.optDouble("waterGoal", waterGoal.toDouble()).toFloat(), h.optDouble("stepGoal", stepGoal.toDouble()).toFloat(), h.optDouble("sleepGoal", sleepGoal.toDouble()).toFloat())
@@ -122,20 +152,39 @@ class Store(context: Context) {
         data.optJSONObject("hprofile")?.let { importProfile(it) }
         importFood(data)
         var logs = 0; var entries = 0
-        data.optJSONObject("hlog")?.let { h -> for (k in h.keys()) { val v = h.optDouble(k); if (!v.isNaN() && k.contains('|')) { log[k] = v.toFloat(); logs++ } } }
-        data.optJSONObject("life")?.let { l -> for (k in l.keys()) l.optJSONObject(k)?.let { life[k] = it; entries++ } }
-        data.optJSONObject("current")?.takeIf { it.length() > 0 }?.let { life["cur"] = it }
-        data.optJSONObject("levels")?.takeIf { it.length() > 0 }?.let { life["lv"] = it }
-        var cfg = life["cfg"] ?: JSONObject()
-        data.optString("routineId").takeIf { it.isNotBlank() && !it.startsWith("focus:") }?.let { cfg = cfg.with("routineId" to it) }
-        data.optJSONArray("trainingDays")?.takeIf { it.length() > 0 }?.let { a -> cfg = cfg.with("trainingDays" to JSONArray((0 until a.length()).map { a.getInt(it).let { d -> if (d == 0) 7 else d } }.sorted())) }   // the web counts Sunday as 0
-        if (cfg.length() > 0) life["cfg"] = cfg
+        data.optJSONObject("hlog")?.let { h ->
+            for (k in h.keys()) {
+                val v = h.optDouble(k)
+                if (v.isNaN() || !k.contains('|')) continue
+                log[k] = v.toFloat(); logs++
+            }
+        }
+        data.optJSONObject("life")?.let { l -> for (k in l.keys()) if (k !in NATIVE_LIFE && !k.startsWith("wo:")) l.optJSONObject(k)?.let { life[k] = SyncCore.copyObj(it); entries++ } }
+        mergeInto("cur", data.optJSONObject("current"))
+        mergeInto("lv", data.optJSONObject("levels"))
+        // This app's own choice of plan and training days. It lives under "tr": "cfg" belongs to the web app.
+        var tr = life["tr"] ?: JSONObject()
+        data.optString("routineId").takeIf { it.isNotBlank() && !it.startsWith("focus:") }?.let { tr = tr.with("routineId" to it) }
+        data.optJSONArray("trainingDays")?.let { a -> (0 until a.length()).map { a.optInt(it, -1) }.filter { it in 0..6 } }?.takeIf { it.isNotEmpty() }
+            ?.let { d -> tr = tr.with("trainingDays" to JSONArray(d.map { if (it == 0) 7 else it }.sorted())) }   // the web counts Sunday as 0
+        if (tr.length() > 0) life["tr"] = tr
         importTraining(data)
+        lastImport = System.currentTimeMillis()
+        persist()
+        prefs.edit().putLong("lastImport", lastImport).apply()
+        logs to entries
+    }
+
+    /** Copy [theirs] over the entry [key], keeping what only this phone has. */
+    private fun mergeInto(key: String, theirs: JSONObject?) {
+        if (theirs == null || theirs.length() == 0) return
+        life[key] = SyncCore.copyObj(life[key]).also { mine -> for (k in theirs.keys()) mine.put(k, theirs.get(k)) }
+    }
+
+    private fun persist() {
         val lo = JSONObject(); for ((k, v) in log) lo.put(k, v.toDouble())
         val li = JSONObject(); for ((k, v) in life) li.put(k, v)
-        lastImport = System.currentTimeMillis()
-        prefs.edit().putString("log", lo.toString()).putString("life", li.toString()).putLong("lastImport", lastImport).apply()
-        return logs to entries
+        prefs.edit().putString("log", lo.toString()).putString("life", li.toString()).apply()
     }
 
     /** The web app's profile settings that this app also uses (kept under "hp" with the same names). */
@@ -166,7 +215,7 @@ class Store(context: Context) {
     }
 
     fun foodPut(id: String, food: JSONObject?) {
-        if (food == null) myFoods.remove(id) else myFoods[id] = food
+        if (food == null) { if (myFoods.remove(id) != null) gone("foods.$id") } else myFoods[id] = food
         prefs.edit().putString("foods", JSONObject().also { o -> for ((k, v) in myFoods) o.put(k, v) }.toString()).apply()
     }
 
@@ -194,8 +243,8 @@ class Store(context: Context) {
         if (data.has("restSeconds")) changeRest(data.optInt("restSeconds", restSeconds))
         if (data.has("warmup")) changeWarmup(data.optBoolean("warmup", true))
         data.optJSONObject("reminders")?.let { changeReminders(ReminderSettings.from(it)) }
-        data.optJSONObject("joined")?.takeIf { it.length() > 0 }?.let { life["joined"] = it }
-        data.optJSONObject("videos")?.takeIf { it.length() > 0 }?.let { life["videos"] = it }
+        mergeInto("joined", data.optJSONObject("joined"))
+        mergeInto("videos", data.optJSONObject("videos"))
         val deleted = life["wo-del"]
         data.optJSONArray("workouts")?.let { a ->
             for (i in 0 until a.length()) {
@@ -208,6 +257,7 @@ class Store(context: Context) {
 
     /** Delete everything and start again. */
     fun reset() {
+        epoch++; syncDir.deleteRecursively(); removed.clear(); syncOn = false; lastSync = 0L; lastSyncResult = ""
         log.clear(); life.clear(); eaten.clear(); myFoods.clear(); prefs.edit().clear().apply()
         restSeconds = 90; rate = 1f; warmup = true; voice = true; draft = null
         name = ""; email = ""; lastImport = 0L; reminders = ReminderSettings(); healthConnected = false; goalWeight = null; waterGoal = 2500f; stepGoal = 9000f; sleepGoal = 450f; theme = "garden"
@@ -226,6 +276,9 @@ class Store(context: Context) {
 
     fun get(day: String, field: String): Float? = log["$day|$field"]
 
+    /** Everything in the daily log and the planner map, for the sync snapshot. */
+    fun logEntries(): Map<String, Float> = log.toSortedMap()
+
     /** Did you tick or log anything on [day]? */
     fun active(day: String): Boolean = log.keys.any { it.startsWith("$day|") && !it.startsWith("$day|hc:") }
 
@@ -233,7 +286,7 @@ class Store(context: Context) {
     fun setByHand(day: String, field: String, value: Float?) { log.remove("$day|hc:$field"); set(day, field, value) }
 
     fun set(day: String, field: String, value: Float?) {
-        if (value == null) log.remove("$day|$field") else log["$day|$field"] = value
+        if (value == null) { if (log.remove("$day|$field") != null) gone("hlog.$day|$field") } else log["$day|$field"] = value
         val o = JSONObject()
         for ((k, v) in log) o.put(k, v.toDouble())
         prefs.edit().putString("log", o.toString()).apply()
@@ -242,6 +295,7 @@ class Store(context: Context) {
     /* ---------- The planner map: the same keys as the web app's state.life ----------
        "j:<day>" journal · "ev:<id>" event · "hab:<id>" habit · "g:<id>" goal · "b:<id>" book · "m:<id>" money entry
        "v:<id>" vision card · "n:<id>" note · "r:<monday>" Sunday reset · "areas" ratings · "cfg" { budget }
+       Native only (never written to the account's life): "tr" { routineId, trainingDays }, "hp", "gro:<monday>", and below.
        Training (not in the web's state.life): "cur", "lv", "joined", "videos" mirror the web's state.current / levels / joined / videos,
        "wo:<id>" is one entry of the web's state.workouts, "wo-del" remembers workouts deleted on this phone            */
     private val life = mutableStateMapOf<String, JSONObject>()
@@ -251,12 +305,15 @@ class Store(context: Context) {
             val o = JSONObject(prefs.getString("life", "{}") ?: "{}")
             for (k in o.keys()) life[k] = o.getJSONObject(k)
         }
+        // Once: earlier versions kept the plan and training days inside "cfg", which is the web app's budget entry.
+        life["cfg"]?.let { if (it.has("routineId") || it.has("trainingDays")) quietly { lifePut("cfg", it) } }
         seed()
     }
 
     private fun seed() { seedSettings(life["hp"] ?: JSONObject())?.let { lifePut("hp", it) } }
 
     fun life(key: String): JSONObject? = life[key]
+    fun lifeEntries(): Map<String, JSONObject> = life.toSortedMap()
 
     /** Every entry whose key starts with [prefix], as (id, entry), in a stable order. */
     fun lifeList(prefix: String): List<Pair<String, JSONObject>> =
@@ -264,7 +321,21 @@ class Store(context: Context) {
 
     /** Save (or with null, delete) one entry. Always pass a new object so the screens redraw. */
     fun lifePut(key: String, value: JSONObject?) {
-        if (value == null) life.remove(key) else life[key] = value
+        var next = value
+        if (key == "cfg" && next != null && (next.has("routineId") || next.has("trainingDays"))) {
+            var tr = life["tr"] ?: JSONObject()
+            for (k in listOf("routineId", "trainingDays")) if (next.has(k)) tr = tr.with(k to next.get(k))
+            life["tr"] = tr
+            next = next.with("routineId" to null, "trainingDays" to null).takeIf { it.length() > 0 }
+                ?: life[key]?.with("routineId" to null, "trainingDays" to null)?.takeIf { it.length() > 0 }
+        }
+        val old = life[key]
+        if (next == null) {
+            if (life.remove(key) != null) gone(if (key.startsWith("wo:")) "workouts:" + key.removePrefix("wo:") else "life.$key")
+        } else {
+            if (key == "hp" && old != null) for (k in old.keys()) if (!next.has(k)) gone("hprofile.$k")
+            life[key] = next
+        }
         val o = JSONObject()
         for ((k, v) in life) o.put(k, v)
         prefs.edit().putString("life", o.toString()).apply()
@@ -276,6 +347,7 @@ class Store(context: Context) {
     }
 
     fun changeGoalWeight(value: Float?) {
+        if (value == null && goalWeight != null) gone("hprofile.goalWeight")
         goalWeight = value
         prefs.edit().putFloat("goalWeight", value ?: 0f).apply()
     }
@@ -284,6 +356,9 @@ class Store(context: Context) {
     fun lastWeight(day: String): Float? =
         log.filterKeys { it.endsWith("|weight") && it.substringBefore('|') <= day }.maxByOrNull { it.key }?.value
 }
+
+/** Entries of the planner map that are this app's own: the account's "life" never replaces them and they are never written to it. */
+internal val NATIVE_LIFE = setOf("cur", "lv", "hp", "tr", "joined", "videos", "wo-del")
 
 private val IMPORTED_PROFILE = setOf("shiftDays", "dislikes", "bread", "sex", "age", "height", "activity", "rate", "adaptive", "wake", "sleepAt", "prayer")
 

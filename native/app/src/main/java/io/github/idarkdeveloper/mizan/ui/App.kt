@@ -25,6 +25,8 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import io.github.idarkdeveloper.mizan.data.seedFoods
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -53,6 +55,7 @@ fun MizanApp(store: Store, content: Content) {
     var tab by rememberSaveable { mutableIntStateOf(0) }
     var more by rememberSaveable { mutableStateOf("more") }
     var startWorkout by rememberSaveable { mutableStateOf(false) }   // which screen of the More tab is open
+    remember { store.seedFoods(content.quickFoods) }
     BackHandler(enabled = tab != 0) { if (tab == 5 && more == "account") more = "profile" else if (tab == 5 && more != "more") more = "more" else tab = 0 }
     Scaffold(
         containerColor = Garden.Bg,
@@ -81,7 +84,7 @@ fun MizanApp(store: Store, content: Content) {
                 .padding(pad),
         ) {
             when (tab) {
-                0 -> TodayScreen(store, content, onRoutine = { tab = 4 }, onWorkout = { start -> startWorkout = start; tab = 1 }, onJournal = { more = "journal"; tab = 5 }, onMeals = { tab = 2 })
+                0 -> TodayScreen(store, content, onRoutine = { tab = 4 }, onWorkout = { start -> startWorkout = start; tab = 1 }, onJournal = { more = "journal"; tab = 5 })
                 1 -> ExerciseScreen(content.training(store), content, startWorkout) { startWorkout = false }
                 2 -> MealsScreen(store, content)
                 3 -> CareScreen(store, content.care(store))
@@ -89,6 +92,7 @@ fun MizanApp(store: Store, content: Content) {
                 5 -> MoreSection(store, content, more) { more = it }
                 else -> ComingSoon(tabs[tab].label)
             }
+            ToastHost(Modifier.align(Alignment.BottomCenter).padding(12.dp))
         }
     }
 }

@@ -8,18 +8,26 @@ global.window = {};
 require('../mealplan.js'); require('../recipes.js');
 require('../data.js'); for (const f of ['dumbbells.js', 'moves.js']) { try { require('../' + f); } catch { /* optional */ } }
 const M = window.PF_MEALS, R = window.PF_RECIPES;
+// Constants that live inside app.js are read out of it, so there is one source of truth.
+const APP = fs.readFileSync(path.join(__dirname, '..', 'app.js'), 'utf8');
+const fromApp = (re) => eval('(' + APP.match(re)[1] + ')');
+// The settings the web app seeds (seedShift): the plan leaves out cabbage and tea, and uses durum instead of roti.
+M.setDislikes(['cabbage', 'tea']); M.setBread('durum');
 
 const pad = (n) => String(n).padStart(2, '0');
 const key = (d) => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
-// Week plans for every Monday from 8 weeks ago to two years ahead (the generator is seeded by the Monday).
+// Week plans for every Monday from 8 weeks ago (at the latest from 26 Oct 2026) to two years ahead (the generator is seeded by the Monday).
 const monday = new Date(); monday.setHours(12, 0, 0, 0); monday.setDate(monday.getDate() - ((monday.getDay() + 6) % 7) - 56);
 const plans = {};
-for (let i = 0; i < 114; i++) { const k = key(monday); plans[k] = M.weekPlan(k); monday.setDate(monday.getDate() + 7); }
+const last = new Date(monday); last.setDate(last.getDate() + 7 * 113);
+if (monday > new Date(2026, 9, 26, 12)) monday.setTime(new Date(2026, 9, 26, 12).getTime());
+while (monday <= last) { const k = key(monday); plans[k] = M.weekPlan(k); monday.setDate(monday.getDate() + 7); }
 
 const dishes = {};
 for (const [id, [name, serving, kcal, protein, ing]] of Object.entries(M.DISH)) {
   const r = R[id];
-  dishes[id] = { name, serving, kcal, protein, ing: ing || {}, ...(r ? { time: r.t, spices: r.sp || '', steps: r.steps || [], tip: r.tip || '' } : {}) };
+  dishes[id] = { name, serving, kcal, protein, ing: ing || {}, ...(M.dishNut(id) ? { nut: M.dishNut(id) } : {}),
+    ...(r ? { time: r.t, spices: r.sp || '', steps: r.steps || [], tip: r.tip || '', ...(r.cut ? { cut: r.cut } : {}) } : {}) };
 }
 const ing = {};
 for (const [id, [name, section, unit]] of Object.entries(M.ING)) ing[id] = { name, section, unit };
@@ -28,7 +36,7 @@ for (const [id, [name, section, unit]] of Object.entries(M.ING)) ing[id] = { nam
 const pick = (o, keys) => Object.fromEntries(keys.filter((k) => o[k] != null).map((k) => [k, o[k]]));
 const categories = window.PF_DATA.categories.map((c) => ({ ...pick(c, ['id', 'name', 'blurb']),
   progressions: c.progressions.map((p) => pick(p, ['id', 'name', 'type', 'perSide', 'weight', 'overview', 'primary', 'secondary', 'levels', 'steps', 'harder', 'easier'])) }));
-const routines = eval(fs.readFileSync(path.join(__dirname, '..', 'app.js'), 'utf8').match(/const ROUTINES = (\[[\s\S]*?\n\]);/)[1])
+const routines = fromApp(/const ROUTINES = (\[[\s\S]*?\n\]);/)
   .map((r) => ({ ...r, sessions: r.sessions.map((s) => s.filter((id) => categories.some((c) => c.id === id))) }));
 
 // Care routines (skin, teeth, hair, home), with the products each one uses.
@@ -51,7 +59,17 @@ const goalPlan = { start: G.START, weeks: G.WEEKS, startKg: G.START_KG, goalKg: 
 
 const cook = window.PF_COOK || {};   // "until cooked through, 8-10 minutes" per ingredient, for {cook:x} in recipe steps
 
-const out = { sync, goalPlan, cook, care, sections: M.SECTIONS, ing, dishes, plans, pantryNote: M.PANTRY_NOTE, categories, routines };
+const shifts = fromApp(/const SHIFTS = (\{[\s\S]*?\n\});/);
+// Recipe wording: how to cut each ingredient and the friendly names used inside the method.
+const cut = window.PF_CUT || {}, recipeNames = fromApp(/const RECIPE_NAMES = (\{.*\});/);
+// Food log: the starter "My foods" (as seedQuickFoods saves them), the body profile choices and the halal word lists.
+const quickFoods = [...M.QUICK, ...M.QUICK_DE, ...M.QUICK_DRINKS, ...M.QUICK_OUT]
+  .map(([id, name, kcal, protein]) => [id, { name, kcal, ...(protein ? { protein } : {}), ...(M.nutFrom(kcal, protein, M.NUT[id]) || {}) }]);
+const activity = fromApp(/const ACTIVITY = (\[[\s\S]*?\n\]);/), rates = fromApp(/const RATES = (\[.*\]);/);
+const halal = { haram: fromApp(/const HARAM = (\[[\s\S]*?\n\]);/).map(([re, w]) => [re.source, w]),
+  doubt: fromApp(/const HALAL_DOUBT = (\[[\s\S]*?\n\]);/).map(([re, w, veg]) => [re.source, w, veg]) };
+
+const out = { shifts, cut, recipeNames, quickFoods, activity, rates, halal, sync, goalPlan, cook, care, sections: M.SECTIONS, ing, dishes, plans, pantryNote: M.PANTRY_NOTE, categories, routines };
 const file = path.join(__dirname, '..', 'native', 'app', 'src', 'main', 'assets', 'content.json');
 fs.mkdirSync(path.dirname(file), { recursive: true });
 fs.writeFileSync(file, JSON.stringify(out));

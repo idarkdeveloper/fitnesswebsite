@@ -29,9 +29,12 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import io.github.idarkdeveloper.mizan.data.Care
 import io.github.idarkdeveloper.mizan.data.Store
+import io.github.idarkdeveloper.mizan.data.mondayOfDay
+import io.github.idarkdeveloper.mizan.data.setShift
+import io.github.idarkdeveloper.mizan.data.shiftForWeek
 import io.github.idarkdeveloper.mizan.data.todayKey
 
-private val SHIFTS = listOf("morning" to "Morning shift", "evening" to "Evening shift", "off" to "Days off")
+private val SHIFT_CHOICES = listOf("morning" to "Morning shift", "evening" to "Evening shift", "off" to "Days off")
 
 /** The Care tab: today's skin, teeth, hair and home routines for your shift, each with its steps and products. */
 @Composable
@@ -43,18 +46,20 @@ fun CareScreen(store: Store, care: Care) {
         ScreenHeader("Care", "$done of ${routines.size} routines done today.")
         Box { Bar(if (routines.isEmpty()) 0f else done / routines.size.toFloat(), Garden.Lilac) }
         Panel {
-            Text("This week you work", color = Garden.Muted, fontSize = 13.sp)
+            val monday = mondayOfDay(day)
+            val shift = store.shiftForWeek(monday) ?: "off"
+            Text("This week", color = Garden.Muted, fontSize = 13.sp)
             Row(Modifier.padding(top = 8.dp), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                SHIFTS.forEach { (id, name) ->
-                    val on = care.shift == id
+                SHIFT_CHOICES.forEach { (id, name) ->
+                    val on = shift == id
                     Text(
                         name, textAlign = TextAlign.Center, color = if (on) Garden.Ink else Garden.Text, fontWeight = if (on) FontWeight.Bold else FontWeight.Normal, fontSize = 14.sp,
                         modifier = Modifier.weight(1f).clip(RoundedCornerShape(12.dp)).background(if (on) Garden.Apricot else Garden.Surface2)
-                            .clickable(role = Role.RadioButton) { care.chooseShift(id) }.semantics { selected = on }.heightIn(min = 48.dp).padding(vertical = 14.dp, horizontal = 4.dp),
+                            .clickable(role = Role.RadioButton) { store.setShift(monday, id) }.semantics { selected = on }.heightIn(min = 48.dp).padding(vertical = 14.dp, horizontal = 4.dp),
                     )
                 }
             }
-            Text("Saturday and Sunday always count as days off.", color = Garden.Muted, fontSize = 13.sp, modifier = Modifier.padding(top = 8.dp))
+            Text("Weeks you don't set alternate morning and evening. Work days are set on the Meal tab.", color = Garden.Muted, fontSize = 13.sp, modifier = Modifier.padding(top = 8.dp))
         }
         routines.forEach { r ->
             val on = isDone(store, day, "care:${r.id}")

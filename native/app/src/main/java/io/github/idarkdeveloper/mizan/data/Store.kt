@@ -2,6 +2,7 @@ package io.github.idarkdeveloper.mizan.data
 
 import android.content.Context
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
@@ -36,6 +37,11 @@ class Store(context: Context) {
 
     /** First run: start from the 14-week plan's goal weight and this phase's step goal (you can change both in Profile). */
     fun seedPlan(goalKg: Float, steps: Int) {
+        if (!prefs.getBoolean("rateSeeded", false)) {
+            prefs.edit().putBoolean("rateSeeded", true).apply()
+            val h = life("hp") ?: JSONObject()
+            if (!h.has("rate")) lifePut("hp", h.with("rate" to 1.0))
+        }
         if (prefs.getBoolean("planSeeded", false)) return
         prefs.edit().putBoolean("planSeeded", true).apply()
         if (goalWeight == null) changeGoalWeight(goalKg)
@@ -50,6 +56,8 @@ class Store(context: Context) {
         put("goals", JSONObject().put("water", waterGoal.toDouble()).put("steps", stepGoal.toDouble()).put("sleep", sleepGoal.toDouble()).put("weight", (goalWeight ?: 0f).toDouble()))
         put("log", JSONObject().also { o -> for ((k, v) in log) o.put(k, v.toDouble()) })
         put("life", JSONObject().also { o -> for ((k, v) in life) o.put(k, v) })
+        put("meals", JSONArray(mealLog))
+        put("foods", JSONObject().also { o -> for ((k, v) in savedFoods) o.put(k, v) })
     }.toString(2)
 
     /* ---------- Phone features ---------- */
@@ -86,6 +94,8 @@ class Store(context: Context) {
             changeGoals(h.optDouble("waterGoal", waterGoal.toDouble()).toFloat(), h.optDouble("stepGoal", stepGoal.toDouble()).toFloat(), h.optDouble("sleepGoal", sleepGoal.toDouble()).toFloat())
             if (h.has("goalWeight") && !h.isNull("goalWeight")) changeGoalWeight(h.optDouble("goalWeight").toFloat().takeIf { it > 0f })
         }
+        data.optJSONObject("hprofile")?.let { importProfile(it) }
+        importFood(data)
         var logs = 0; var entries = 0
         data.optJSONObject("hlog")?.let { h -> for (k in h.keys()) { val v = h.optDouble(k); if (!v.isNaN() && k.contains('|')) { log[k] = v.toFloat(); logs++ } } }
         data.optJSONObject("life")?.let { l -> for (k in l.keys()) l.optJSONObject(k)?.let { life[k] = it; entries++ } }
@@ -102,10 +112,62 @@ class Store(context: Context) {
         return logs to entries
     }
 
+    /** The web app's profile settings that this app also uses (kept under "hp" with the same names). */
+    private fun importProfile(h: JSONObject) {
+        var mine = life["hp"] ?: JSONObject()
+        val theirShifts = h.keys().asSequence().any { it.startsWith("shift|") }
+        if (theirShifts && !h.has("shift|2026-11-23") && mine.optString("shift|2026-11-23") == "evening") mine = mine.with("shift|2026-11-23" to null)   // drop our first-run guess
+        for (k in h.keys()) if (k.startsWith("shift|") || k in IMPORTED_PROFILE) mine = mine.with(k to h.get(k))
+        life["hp"] = mine
+    }
+
+    /* ---------- The food log ("meals") and "My foods" ("foods"), in the web app's shapes (see FoodLog.kt) ---------- */
+    private val eaten = mutableStateListOf<JSONObject>()
+    private val myFoods = mutableStateMapOf<String, JSONObject>()
+    val mealLog: List<JSONObject> get() = eaten
+    val savedFoods: Map<String, JSONObject> get() = myFoods
+
+    init {
+        runCatching { eaten.addAll(JSONArray(prefs.getString("meals", "[]") ?: "[]").objects()) }
+        runCatching { val o = JSONObject(prefs.getString("foods", "{}") ?: "{}"); for (k in o.keys()) myFoods[k] = o.getJSONObject(k) }
+    }
+
+    /** Replace the whole log (entries are never edited in place). */
+    fun changeMealLog(all: List<JSONObject>) {
+        val next = all.toList()
+        eaten.clear(); eaten.addAll(next)
+        prefs.edit().putString("meals", JSONArray(next).toString()).apply()
+    }
+
+    fun foodPut(id: String, food: JSONObject?) {
+        if (food == null) myFoods.remove(id) else myFoods[id] = food
+        prefs.edit().putString("foods", JSONObject().also { o -> for ((k, v) in myFoods) o.put(k, v) }.toString()).apply()
+    }
+
+    /** The starter foods are added once, so one you remove stays removed. */
+    val foodsSeeded: Boolean get() = prefs.getBoolean("foodsSeeded", false)
+    fun markFoodsSeeded() = prefs.edit().putBoolean("foodsSeeded", true).apply()
+
+    /** The account's eaten food and saved foods: its copy of an item wins, items only this phone has stay. */
+    private fun importFood(data: JSONObject) {
+        data.optJSONArray("meals")?.let { a ->
+            val theirs = a.objects().filter { it.str("id").isNotEmpty() && it.str("day").isNotEmpty() && !it.optDouble("kcal").isNaN() }
+            val ids = theirs.map { it.str("id") }.toSet()
+            changeMealLog(eaten.filter { it.str("id") !in ids } + theirs)
+        }
+        data.optJSONObject("foods")?.let { f -> for (k in f.keys()) f.optJSONObject(k)?.let { foodPut(k, it) } }
+    }
+
+    /** All logged values of one field between two days, oldest first. */
+    fun series(field: String, from: String, to: String): List<Pair<String, Float>> =
+        log.entries.filter { it.key.substringAfter('|') == field && it.key.substringBefore('|').let { d -> d >= from && d <= to } }
+            .map { it.key.substringBefore('|') to it.value }.sortedBy { it.first }
+
     /** Delete everything and start again. */
     fun reset() {
-        log.clear(); life.clear(); prefs.edit().clear().apply()
+        log.clear(); life.clear(); eaten.clear(); myFoods.clear(); prefs.edit().clear().apply()
         name = ""; email = ""; lastImport = 0L; waterReminder = false; healthConnected = false; goalWeight = null; waterGoal = 2500f; stepGoal = 9000f; sleepGoal = 450f; theme = "garden"
+        seed()
     }
 
     var goalWeight by mutableStateOf(prefs.getFloat("goalWeight", 0f).takeIf { it > 0f })
@@ -143,7 +205,10 @@ class Store(context: Context) {
             val o = JSONObject(prefs.getString("life", "{}") ?: "{}")
             for (k in o.keys()) life[k] = o.getJSONObject(k)
         }
+        seed()
     }
+
+    private fun seed() { seedSettings(life["hp"] ?: JSONObject())?.let { lifePut("hp", it) } }
 
     fun life(key: String): JSONObject? = life[key]
 
@@ -173,6 +238,8 @@ class Store(context: Context) {
     fun lastWeight(day: String): Float? =
         log.filterKeys { it.endsWith("|weight") && it.substringBefore('|') <= day }.maxByOrNull { it.key }?.value
 }
+
+private val IMPORTED_PROFILE = setOf("shiftDays", "dislikes", "bread", "sex", "age", "height", "activity", "rate", "adaptive")
 
 /** A short random id for new entries. */
 fun newId(): String = java.util.UUID.randomUUID().toString().replace("-", "").take(8)

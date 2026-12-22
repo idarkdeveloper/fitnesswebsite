@@ -1,136 +1,254 @@
 package io.github.idarkdeveloper.mizan.ui
 
 import androidx.activity.compose.BackHandler
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.ScrollState
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.outlined.KeyboardArrowLeft
+import androidx.compose.material.icons.automirrored.outlined.KeyboardArrowRight
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.TextButton
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import io.github.idarkdeveloper.mizan.data.Content
+import io.github.idarkdeveloper.mizan.data.PlannedMeal
+import io.github.idarkdeveloper.mizan.data.ShiftInfo
 import io.github.idarkdeveloper.mizan.data.Store
+import io.github.idarkdeveloper.mizan.data.mondayOfDay
+import io.github.idarkdeveloper.mizan.data.qtyName
+import io.github.idarkdeveloper.mizan.data.shiftDays
+import io.github.idarkdeveloper.mizan.data.shiftForWeek
+import io.github.idarkdeveloper.mizan.data.shiftOn
+import io.github.idarkdeveloper.mizan.data.targets
 import io.github.idarkdeveloper.mizan.data.todayKey
-import io.github.idarkdeveloper.mizan.data.with
-import org.json.JSONObject
+import io.github.idarkdeveloper.mizan.data.topUps
 import java.time.LocalDate
+import java.time.format.DateTimeFormatter
 import java.time.format.TextStyle
 import java.util.Locale
 
+internal fun thousands(v: Number): String = "%,d".format(Locale.UK, Math.round(v.toDouble()))
+
 @Composable
-private fun MealPage(content: @Composable () -> Unit) {
-    Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) { content() }
+internal fun MealPage(scroll: ScrollState = rememberScrollState(), content: @Composable () -> Unit) {
+    Column(Modifier.fillMaxSize().verticalScroll(scroll).padding(16.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) { content() }
 }
 
-/** The Meal tab: the week's plan day by day, each meal's recipes, and the grocery list for the week. */
+/** A row of choices where one is picked: tabs ("Meals" / "Grocery") or "This week" / "Next week". */
+@Composable
+internal fun Segmented(options: List<String>, selected: Int, role: Role = Role.Tab, onPick: (Int) -> Unit) {
+    Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp)).background(Garden.Surface2).padding(4.dp), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+        options.forEachIndexed { i, name ->
+            val on = i == selected
+            Text(
+                name, textAlign = TextAlign.Center, color = if (on) Garden.Ink else Garden.Text, fontWeight = if (on) FontWeight.Bold else FontWeight.Normal,
+                modifier = Modifier.weight(1f).clip(RoundedCornerShape(13.dp)).background(if (on) Garden.Apricot else Garden.Surface2)
+                    .clickable(role = role) { onPick(i) }.semantics { this.selected = on }.heightIn(min = 48.dp).padding(vertical = 14.dp, horizontal = 6.dp),
+            )
+        }
+    }
+}
+
+/** The Meal tab: this week's and next week's plan day by day with recipes, and the grocery list for each week. */
 @Composable
 fun MealsScreen(store: Store, content: Content) {
-    val today = todayKey()
-    var day by rememberSaveable { mutableStateOf(today) }
-    var inner by rememberSaveable { mutableStateOf<String?>(null) }     // null, "grocery" or a meal slot
+    val today = todayKey(); val ti = LocalDate.parse(today).dayOfWeek.value - 1
+    var tab by rememberSaveable { mutableIntStateOf(0) }            // 0 = Meals, 1 = Grocery
+    var weekPick by rememberSaveable { mutableIntStateOf(-1) }      // -1 = automatic: the Grocery tab shows next week from Friday
+    var picked by rememberSaveable { mutableIntStateOf(-1) }        // the day of the week on screen, -1 = the usual one
+    var inner by rememberSaveable { mutableStateOf<String?>(null) } // null, "shift" or "recipe|<dish>|<portions>"
+    var logPick by rememberSaveable { mutableStateOf<String?>(null) }   // the day of the food log on screen, null = today
+    var food by rememberSaveable { mutableStateOf<String?>(null) }      // a food screen, or "history"
+    var pours by remember { mutableIntStateOf(0) }
+    val logDay = logPick?.takeIf { it < today } ?: today
+    val scroll = rememberScrollState()          // kept here, so coming back from an inner screen lands where you were
     BackHandler(enabled = inner != null) { inner = null }
-    val meals = content.meals(day)
+    food?.let { route ->
+        if (route == "history") {
+            BackHandler { food = null }
+            MealPage { FoodHistory(store, logDay, { food = null }) { logPick = it.takeIf { d -> d < today }; food = null } }
+        } else FoodPages(store, content, logDay, route) { food = it }
+        return
+    }
 
-    when (val v = inner) {
-        "grocery" -> GroceryScreen(store, content, day) { inner = null }
-        null -> MealPage {
-            val eaten = meals.filter { isDone(store, day, "meal:${it.slot}") }
-            ScreenHeader("Meals", if (meals.isEmpty()) "No plan for this week yet." else "${eaten.sumOf { it.kcal }} of ${meals.sumOf { it.kcal }} kcal eaten · ${eaten.sumOf { it.protein }} g protein")
-            val monday = LocalDate.parse(content.mondayOf(day))
-            Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                (0..6).forEach { i ->
-                    val d = monday.plusDays(i.toLong()); val k = d.toString(); val on = k == day
-                    Column(
-                        Modifier.weight(1f).clip(RoundedCornerShape(14.dp)).background(if (on) Garden.Apricot else Garden.Surface)
-                            .clickable(role = Role.Tab) { day = k }.semantics { selected = on; contentDescription = d.dayOfWeek.getDisplayName(TextStyle.FULL, Locale.UK) + " " + d.dayOfMonth }
-                            .heightIn(min = 56.dp).padding(vertical = 8.dp),
-                        horizontalAlignment = Alignment.CenterHorizontally,
-                    ) {
-                        Text(d.dayOfWeek.getDisplayName(TextStyle.NARROW, Locale.UK), color = if (on) Garden.Ink else Garden.Muted, fontSize = 13.sp)
-                        Text(d.dayOfMonth.toString(), color = if (on) Garden.Ink else Garden.Text, fontWeight = if (k == today) FontWeight.Bold else FontWeight.Normal)
-                    }
-                }
-            }
-            if (meals.isEmpty()) EmptyNote("The meal plan does not cover this week. Update the app to get new weeks.")
+    val week = if (weekPick >= 0) weekPick else if (tab == 1 && ti >= 4) 1 else 0
+    val start = LocalDate.parse(mondayOfDay(today)).plusWeeks(week.toLong()).toString()
+
+    val v = inner
+    if (v != null) {
+        MealPage {
+            if (v == "shift") ShiftView(store, content, start) { inner = null }
             else {
-                Box { Bar(if (meals.isEmpty()) 0f else eaten.size / meals.size.toFloat(), Garden.Leaf) }
-                RowGroup(meals.map { m ->
-                    val on = isDone(store, day, "meal:${m.slot}");
-                    {
-                        ListRow(m.slot, m.title, done = on, onClick = { inner = m.slot },
-                            leading = { Box(Modifier.clickable(role = Role.Checkbox) { store.set(day, "rt:meal:${m.slot}", if (on) null else 1f) }.semantics { contentDescription = if (on) "Mark ${m.slot} not eaten" else "Mark ${m.slot} eaten" }.padding(8.dp)) { Tick(on) } },
-                        ) { Text("${m.kcal} kcal", color = Garden.Muted, fontSize = 14.sp); Chevron() }
-                    }
-                })
-                OutlinedButton(onClick = { inner = "grocery" }, modifier = Modifier.heightIn(min = 48.dp)) { Text("Grocery list for this week") }
+                val (_, id, n) = v.split('|')
+                content.dishes[id]?.let { RecipeView(content, it, n.toDouble()) { inner = null } } ?: run { inner = null }
             }
         }
-        else -> meals.firstOrNull { it.slot == v }?.let { m ->
-            MealPage {
-                ScreenHeader(m.slot, "${m.kcal} kcal · ${m.protein} g protein") { inner = null }
-                m.dishes.forEach { (dish, portions) ->
-                    Panel {
-                        Text(dish.name, style = MaterialTheme.typography.headlineSmall, color = Garden.Text)
-                        Text(listOfNotNull(dish.serving.takeIf { it.isNotEmpty() }, "${dish.kcal} kcal", "${dish.protein} g protein", dish.time?.let { "$it min" }).joinToString(" · "), color = Garden.Muted, fontSize = 14.sp)
-                        if (dish.ing.isNotEmpty()) {
-                            Text("You need", color = Garden.Lilac, fontWeight = FontWeight.Bold, modifier = Modifier.padding(top = 12.dp))
-                            dish.ing.forEach { (id, amt) -> content.ingredients[id]?.let { Text("${content.amount(it, amt * portions)}  ${it.name}", color = Garden.Text) } }
-                            if (dish.spices.isNotEmpty()) Text("Spices: ${dish.spices}", color = Garden.Muted, fontSize = 14.sp, modifier = Modifier.padding(top = 4.dp))
-                        }
-                        if (dish.steps.isNotEmpty()) {
-                            Text("How to make it", color = Garden.Lilac, fontWeight = FontWeight.Bold, modifier = Modifier.padding(top = 12.dp))
-                            dish.steps.forEachIndexed { i, s -> Text("${i + 1}. ${content.step(dish, s, portions)}", color = Garden.Text, modifier = Modifier.padding(top = 6.dp)) }
-                        }
-                        if (dish.tip.isNotEmpty()) Text("Tip: ${dish.tip}", color = Garden.Muted, fontSize = 14.sp, modifier = Modifier.padding(top = 10.dp))
-                    }
+        return
+    }
+
+    var editWater by remember { mutableStateOf(false) }
+    if (editWater) NumberDialog(if (logDay == today) "Water today" else "Water on ${shortDate(logDay)}", "ml", store.get(logDay, "water"), 0f, 10000f, false, { editWater = false }) { store.set(logDay, "water", it); editWater = false }
+    val sel = if (picked >= 0) picked else if (week == 1) 0 else ti
+    val target = store.targets(today)          // today's target applies to the whole week
+    val grocery = content.grocery(start, store) { topUps(it, target, content.dishes) }
+    MealPage(scroll) {
+        val short = DateTimeFormatter.ofPattern("d MMM", Locale.UK)
+        ScreenHeader("Meal", "Indian, from German shops · ${LocalDate.parse(start).format(short)} – ${LocalDate.parse(start).plusDays(6).format(short)}")
+        Segmented(listOf("Meals", "Grocery · ${grocery.sumOf { it.second.size }}"), tab) { i ->
+            if (i == 0 && weekPick < 0) weekPick = week       // coming back keeps the week you were looking at
+            if (tab != i) picked = -1
+            tab = i
+        }
+        Segmented(listOf("This week", if (ti >= 4) "Next week · ready" else "Next week"), week, Role.RadioButton) { weekPick = it; picked = -1 }
+        if (tab == 1) GroceryList(store, content, start, week == 1, grocery)
+        else {
+            if (week == 0) {
+                DayNavigator(logDay, today) { logPick = it.takeIf { d -> d < today } }
+                val water = store.get(logDay, "water") ?: 0f
+                WaterTile(water, store.waterGoal, pours, Modifier.fillMaxWidth(), onEdit = { editWater = true }) { store.set(logDay, "water", water + 250f); pours++ }
+                FoodCard(store, content, logDay, planTicks = false) { food = it }
+                RowGroup(listOf({ ListRow("History", "Calories and protein, last 14 days", onClick = { food = "history" }) { Chevron() } }))
+            }
+            WeekPlan(store, content, today, start, sel, onPick = { picked = it }, onShift = { inner = "shift" }, onRecipe = { id, n -> inner = "recipe|$id|$n" })
+        }
+        Text("General healthy-eating guidance, not medical advice. If you have diabetes, kidney problems or take regular medication, check the plan with your doctor or a dietitian first.", color = Garden.Muted, fontSize = 13.sp)
+    }
+}
+
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+private fun WeekPlan(store: Store, content: Content, today: String, start: String, sel: Int, onPick: (Int) -> Unit, onShift: () -> Unit, onRecipe: (String, Double) -> Unit) {
+    Text("Meal plan", style = MaterialTheme.typography.headlineSmall, color = Garden.Text)
+    val weekShift = content.shifts[store.shiftForWeek(start)]
+    RowGroup(listOf({
+        ListRow(weekShift?.let { "${it.name}, ${it.hours}" } ?: "No shift this week",
+            if (weekShift != null) "${daysText(store.shiftDays())} · meals timed around it" else "Working shifts? Set them and meals are timed around them", onClick = onShift) { Chevron() }
+    }))
+
+    val days = (0..6).map { LocalDate.parse(start).plusDays(it.toLong()) }
+    val plans = days.map { content.meals(it.toString(), store) }
+    val shifts: List<ShiftInfo?> = days.map { content.shifts[store.shiftOn(it.toString())] }
+    Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+        days.forEachIndexed { i, d ->
+            val on = i == sel; val kcal = plans[i].sumOf { it.kcal }; val s = shifts[i]
+            Column(
+                Modifier.weight(1f).clip(RoundedCornerShape(14.dp)).background(if (on) Garden.Apricot else Garden.Surface)
+                    .clickable(role = Role.Tab) { onPick(i) }
+                    .semantics { selected = on; contentDescription = "${d.dayOfWeek.getDisplayName(TextStyle.FULL, Locale.UK)}, ${s?.let { it.name.lowercase() + ", " }.orEmpty()}${thousands(kcal)} kcal" }
+                    .heightIn(min = 68.dp).padding(vertical = 8.dp),
+                horizontalAlignment = Alignment.CenterHorizontally,
+            ) {
+                Text(d.dayOfWeek.getDisplayName(TextStyle.SHORT, Locale.UK), color = if (on) Garden.Ink else Garden.Text, fontSize = 13.sp, fontWeight = if (d.toString() == today) FontWeight.Bold else FontWeight.Normal, maxLines = 1)
+                Text(thousands(kcal), color = if (on) Garden.Ink else Garden.Muted, fontSize = 12.sp, maxLines = 1)
+                Text(if (s == null) " " else if (s.id == "morning") "Early" else "Late", color = if (on) Garden.Ink else Garden.Lilac, fontSize = 11.sp, maxLines = 1)
+            }
+        }
+    }
+
+    val meals = plans[sel]; val day = days[sel].toString(); val shift = shifts[sel]; val isToday = day == today
+    if (meals.isEmpty()) { EmptyNote("The meal plan does not cover this week. Update the app to get new weeks."); return }
+    Panel(label = null) {
+        val name = days[sel].dayOfWeek.getDisplayName(TextStyle.FULL, Locale.UK)
+        Text(if (isToday) "Today · $name" else shortDate(day), color = Garden.Lilac, fontWeight = FontWeight.Bold, fontSize = 13.sp)
+        Text("${thousands(meals.sumOf { it.kcal })} kcal · ${thousands(meals.sumOf { it.protein })} g protein", style = MaterialTheme.typography.headlineSmall, color = Garden.Text)
+        val t = store.targets(today)
+        if (t != null) Text("Target ${thousands(t.kcal)} kcal · ${t.protein} g protein", color = Garden.Muted, fontSize = 14.sp)
+        if (shift != null) Text("${shift.name}, ${shift.hours} with travel · break ${shift.pause}", color = Garden.Text, fontSize = 14.sp)
+        meals.forEach { m ->
+            Spacer(Modifier.height(14.dp))
+            Text(m.slot + (if (m.whenText.isEmpty()) "" else " · ${m.whenText}"), color = Garden.Apricot, fontWeight = FontWeight.Bold, fontSize = 14.sp)
+            FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp), modifier = Modifier.padding(top = 4.dp)) {
+                m.dishes.forEach { (dish, n) ->
+                    Text(qtyName(n, dish.name), color = Garden.Text, modifier = Modifier.clip(RoundedCornerShape(12.dp)).border(BorderStroke(1.dp, Garden.Border), RoundedCornerShape(12.dp))
+                        .clickable(onClickLabel = "Recipe", role = Role.Button) { onRecipe(dish.id, n) }.heightIn(min = 48.dp).padding(horizontal = 12.dp, vertical = 13.dp))
                 }
             }
-        } ?: run { inner = null }
-    }
-}
-
-@Composable
-private fun GroceryScreen(store: Store, content: Content, day: String, back: () -> Unit) {
-    val monday = content.mondayOf(day)
-    val got = store.life("gro:$monday") ?: JSONObject()
-    val list = content.grocery(day)
-    val all = list.sumOf { it.second.size }; val have = list.sumOf { s -> s.second.count { got.optBoolean(it.first.id) } }
-    MealPage {
-        ScreenHeader("Grocery list", "Week of ${shortDate(monday)}. $have of $all in the basket.", back)
-        Box { Bar(if (all == 0) 0f else have / all.toFloat(), Garden.Leaf) }
-        list.forEach { (section, items) ->
-            GroupLabel(section)
-            RowGroup(items.map { (ing, amt) ->
-                val on = got.optBoolean(ing.id);
-                { ListRow(ing.name, content.amount(ing, amt), done = on, onClick = { store.lifePut("gro:$monday", got.with(ing.id to if (on) null else true)) }, leading = { Tick(on) }) }
-            })
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text("${thousands(m.kcal)} kcal · ${thousands(m.protein)} g protein", color = Garden.Muted, fontSize = 14.sp, modifier = Modifier.weight(1f))
+                if (isToday) LogButton(store, content, day, m)
+            }
         }
-        if (content.pantryNote.isNotEmpty()) Text(content.pantryNote, color = Garden.Muted, fontSize = 14.sp)
+    }
+    if (shift != null) Panel { Text(shift.tip, color = Garden.Text, fontSize = 15.sp) }
+    val ups = topUps(meals, store.targets(today), content.dishes)
+    if (ups.isNotEmpty()) Panel {
+        val text = ups.joinToString(", ") { (d, n) -> if (n == 1.0) "${d.name} (${d.serving})" else qtyName(n, d.name) }
+        Text("To reach your target, add: $text. About +${thousands(ups.sumOf { it.first.kcal * it.second })} kcal, +${thousands(ups.sumOf { it.first.protein * it.second })} g protein.", color = Garden.Text, fontSize = 15.sp)
+    }
+    listOf(sel + 1, sel + 2).filter { it < 7 }.forEach { i ->
+        Panel(onClick = { onPick(i) }) {
+            Row {
+                Text(days[i].dayOfWeek.getDisplayName(TextStyle.FULL, Locale.UK), color = Garden.Text, style = MaterialTheme.typography.titleMedium, modifier = Modifier.weight(1f))
+                Text("${thousands(plans[i].sumOf { it.kcal })} kcal · ${thousands(plans[i].sumOf { it.protein })} g", color = Garden.Muted, fontSize = 14.sp)
+            }
+            shifts[i]?.let { Text("${it.name}, ${it.hours}", color = Garden.Muted, fontSize = 14.sp) }
+            plans[i].forEach { m ->
+                Text(m.slot + (m.at?.let { " · $it" } ?: ""), color = Garden.Apricot, fontSize = 13.sp, fontWeight = FontWeight.Bold, modifier = Modifier.padding(top = 8.dp))
+                Text(m.title, color = Garden.Text, fontSize = 14.sp)
+            }
+        }
     }
 }
 
-@Suppress("unused") private val keepColor = Color.Unspecified
+/** "‹ Today ›": which day the water card and the food log show. */
+@Composable
+private fun DayNavigator(day: String, today: String, onDay: (String) -> Unit) {
+    Panel {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            IconButton(onClick = { onDay(LocalDate.parse(day).minusDays(1).toString()) }) { Icon(Icons.AutoMirrored.Outlined.KeyboardArrowLeft, contentDescription = "Previous day", tint = Garden.Text) }
+            Column(Modifier.weight(1f), horizontalAlignment = Alignment.CenterHorizontally) {
+                Text(if (day == today) "Today" else shortDate(day), color = Garden.Text, fontWeight = FontWeight.Bold)
+                if (day == today) Text(shortDate(day), color = Garden.Muted, fontSize = 14.sp)
+                else TextButton(onClick = { onDay(today) }) { Text("Back to today") }
+            }
+            IconButton(enabled = day < today, onClick = { onDay(LocalDate.parse(day).plusDays(1).toString()) }) { Icon(Icons.AutoMirrored.Outlined.KeyboardArrowRight, contentDescription = "Next day", tint = if (day < today) Garden.Text else Garden.Border) }
+        }
+    }
+}
+
+/** "Log" on today's meals, or "Logged" to take it back. */
+@Composable
+private fun LogButton(store: Store, content: Content, day: String, m: PlannedMeal) {
+    val on = isDone(store, day, "meal:${m.slot}")
+    val label = if (on) "${m.slot} logged. Remove it" else "Log ${m.slot.lowercase()} today"
+    OutlinedButton(onClick = { toggleMeal(store, content, day, m.slot) }, modifier = Modifier.heightIn(min = 48.dp).semantics { contentDescription = label }) {
+        Text(if (on) "✓ Logged ✕" else "+ Log", color = if (on) Garden.Leaf else Garden.Apricot, fontWeight = FontWeight.Bold)
+    }
+}

@@ -86,6 +86,7 @@ class Store(context: Context) {
             changeGoals(h.optDouble("waterGoal", waterGoal.toDouble()).toFloat(), h.optDouble("stepGoal", stepGoal.toDouble()).toFloat(), h.optDouble("sleepGoal", sleepGoal.toDouble()).toFloat())
             if (h.has("goalWeight") && !h.isNull("goalWeight")) changeGoalWeight(h.optDouble("goalWeight").toFloat().takeIf { it > 0f })
         }
+        data.optJSONObject("hprofile")?.let { importProfile(it) }
         var logs = 0; var entries = 0
         data.optJSONObject("hlog")?.let { h -> for (k in h.keys()) { val v = h.optDouble(k); if (!v.isNaN() && k.contains('|')) { log[k] = v.toFloat(); logs++ } } }
         data.optJSONObject("life")?.let { l -> for (k in l.keys()) l.optJSONObject(k)?.let { life[k] = it; entries++ } }
@@ -102,10 +103,20 @@ class Store(context: Context) {
         return logs to entries
     }
 
+    /** The web app's profile settings that this app also uses (kept under "hp" with the same names). */
+    private fun importProfile(h: JSONObject) {
+        var mine = life["hp"] ?: JSONObject()
+        val theirShifts = h.keys().asSequence().any { it.startsWith("shift|") }
+        if (theirShifts && !h.has("shift|2026-11-23") && mine.optString("shift|2026-11-23") == "evening") mine = mine.with("shift|2026-11-23" to null)   // drop our first-run guess
+        for (k in h.keys()) if (k.startsWith("shift|") || k in IMPORTED_PROFILE) mine = mine.with(k to h.get(k))
+        life["hp"] = mine
+    }
+
     /** Delete everything and start again. */
     fun reset() {
         log.clear(); life.clear(); prefs.edit().clear().apply()
         name = ""; email = ""; lastImport = 0L; waterReminder = false; healthConnected = false; goalWeight = null; waterGoal = 2500f; stepGoal = 9000f; sleepGoal = 450f; theme = "garden"
+        seed()
     }
 
     var goalWeight by mutableStateOf(prefs.getFloat("goalWeight", 0f).takeIf { it > 0f })
@@ -143,7 +154,10 @@ class Store(context: Context) {
             val o = JSONObject(prefs.getString("life", "{}") ?: "{}")
             for (k in o.keys()) life[k] = o.getJSONObject(k)
         }
+        seed()
     }
+
+    private fun seed() { seedSettings(life["hp"] ?: JSONObject())?.let { lifePut("hp", it) } }
 
     fun life(key: String): JSONObject? = life[key]
 
@@ -173,6 +187,8 @@ class Store(context: Context) {
     fun lastWeight(day: String): Float? =
         log.filterKeys { it.endsWith("|weight") && it.substringBefore('|') <= day }.maxByOrNull { it.key }?.value
 }
+
+private val IMPORTED_PROFILE = setOf("shiftDays", "dislikes", "bread", "sex", "age", "height", "activity", "rate", "adaptive")
 
 /** A short random id for new entries. */
 fun newId(): String = java.util.UUID.randomUUID().toString().replace("-", "").take(8)

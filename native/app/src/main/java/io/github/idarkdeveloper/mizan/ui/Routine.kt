@@ -29,6 +29,8 @@ internal data class RoutineItem(val time: String, val title: String, val sub: St
 internal fun routine(store: Store, content: Content, day: String): List<RoutineItem> {
     val items = mutableListOf(RoutineItem("07:00", "Wake up", "A big glass of water, open the curtains", "wake"))
     content.meals(day).forEach { m -> items += RoutineItem(MEAL_TIMES[m.slot] ?: "12:00", m.slot, "${m.title} · ${m.kcal} kcal", "meal:${m.slot}") }
+    val training = content.training(store)
+    if (training.session(day).isNotEmpty()) items += RoutineItem("18:00", "Workout", training.session(day).joinToString(", ") { it.name }, "workout")
     store.lifeList("ev:").filter { it.second.str("day") == day }.forEach { (_, e) -> items += RoutineItem(e.str("start"), e.str("title"), "Until ${e.str("end")} · from your calendar", null) }
     store.lifeList("hab:").forEachIndexed { i, (id, h) -> items += RoutineItem(h.str("at").ifEmpty { "%02d:%02d".format(10 + i / 3, (i % 3) * 20) }, h.str("name"), "Your habit", "hab:$id") }
     items += RoutineItem("22:30", "Wind down", "Screens off, lights low", "wind")

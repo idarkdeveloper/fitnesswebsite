@@ -6,6 +6,7 @@
 const fs = require('fs'), path = require('path');
 global.window = {};
 require('../mealplan.js'); require('../recipes.js');
+require('../data.js'); for (const f of ['dumbbells.js', 'moves.js']) { try { require('../' + f); } catch { /* optional */ } }
 const M = window.PF_MEALS, R = window.PF_RECIPES;
 
 const pad = (n) => String(n).padStart(2, '0');
@@ -23,8 +24,15 @@ for (const [id, [name, serving, kcal, protein, ing]] of Object.entries(M.DISH)) 
 const ing = {};
 for (const [id, [name, section, unit]] of Object.entries(M.ING)) ing[id] = { name, section, unit };
 
-const out = { sections: M.SECTIONS, ing, dishes, plans, pantryNote: M.PANTRY_NOTE };
+// Exercises: every ladder with its steps, and the routines (taken from app.js, where they are defined).
+const pick = (o, keys) => Object.fromEntries(keys.filter((k) => o[k] != null).map((k) => [k, o[k]]));
+const categories = window.PF_DATA.categories.map((c) => ({ ...pick(c, ['id', 'name', 'blurb']),
+  progressions: c.progressions.map((p) => pick(p, ['id', 'name', 'type', 'perSide', 'weight', 'overview', 'primary', 'secondary', 'levels', 'steps', 'harder', 'easier'])) }));
+const routines = eval(fs.readFileSync(path.join(__dirname, '..', 'app.js'), 'utf8').match(/const ROUTINES = (\[[\s\S]*?\n\]);/)[1])
+  .map((r) => ({ ...r, sessions: r.sessions.map((s) => s.filter((id) => categories.some((c) => c.id === id))) }));
+
+const out = { sections: M.SECTIONS, ing, dishes, plans, pantryNote: M.PANTRY_NOTE, categories, routines };
 const file = path.join(__dirname, '..', 'native', 'app', 'src', 'main', 'assets', 'content.json');
 fs.mkdirSync(path.dirname(file), { recursive: true });
 fs.writeFileSync(file, JSON.stringify(out));
-console.log(`content.json: ${Object.keys(dishes).length} dishes, ${Object.keys(plans).length} weeks, ${(fs.statSync(file).size / 1024).toFixed(0)} KB`);
+console.log(`content.json: ${categories.length} exercise ladders, ${routines.length} routines, ${Object.keys(dishes).length} dishes, ${Object.keys(plans).length} weeks, ${(fs.statSync(file).size / 1024).toFixed(0)} KB`);

@@ -81,6 +81,7 @@ fun MizanApp(store: Store, content: Content) {
         ) {
             when (tab) {
                 0 -> TodayScreen(store, content) { tab = 4 }
+                1 -> ExerciseScreen(content.training(store))
                 2 -> MealsScreen(store, content)
                 4 -> RoutineScreen(store, content)
                 5 -> MoreSection(store, more) { more = it }

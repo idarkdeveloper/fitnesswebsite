@@ -11,7 +11,9 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.lifecycle.lifecycleScope
+import io.github.idarkdeveloper.mizan.data.Cloud
 import io.github.idarkdeveloper.mizan.data.Content
+import io.github.idarkdeveloper.mizan.data.Sync
 import io.github.idarkdeveloper.mizan.data.DayWidget
 import io.github.idarkdeveloper.mizan.data.Health
 import io.github.idarkdeveloper.mizan.data.Reminders
@@ -30,7 +32,8 @@ class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
-        store = Store(applicationContext)
+        // One Store for the whole process, so a sync that is still running writes to the same data the screens show.
+        store = shared ?: Store(applicationContext).also { shared = it }
         content = Content(applicationContext)
         if (savedInstanceState == null) openTab = tabOf(intent)
         content.plan?.let { g -> store.seedPlan(g.goalKg, (g.phase(g.weekOf(todayKey()).coerceIn(1, g.weeks)) ?: g.phases.first()).steps) }
@@ -40,6 +43,16 @@ class MainActivity : ComponentActivity() {
         if (Build.VERSION.SDK_INT >= 33 && (r.daily.enabled || r.plan.enabled || r.water.enabled) && store.firstNotificationAsk())
             requestPermissions(arrayOf(Manifest.permission.POST_NOTIFICATIONS), 1)
         setContent { Garden.use(store.theme); MizanTheme { MizanApp(store, content, openTab) { openTab = null } } }
+        if (savedInstanceState == null) sync(2000)     // a little later: the first screen adds the starter foods
+    }
+
+    /** Two-way sync, only when you switched it on in Account and are signed in. */
+    private fun sync(delayMillis: Long) {
+        if (!store.syncOn || store.email.isEmpty()) return
+        val cloud = Cloud(content.syncUrl, content.syncKey)
+        if (!cloud.available) return
+        val context = applicationContext
+        Sync.schedule(Sync.forAccount(store, cloud), delayMillis) { Garden.use(store.theme); Reminders.schedule(context, store, content); DayWidget.refresh(context) }
     }
 
     /** Coming back to the app: pick up a glass added from the notification, and fresh numbers from Health Connect. */
@@ -51,12 +64,23 @@ class MainActivity : ComponentActivity() {
     }
 
     /** Leaving the app: the widget shows what you just ticked, and the reminders follow what you changed. */
-    override fun onPause() { super.onPause(); DayWidget.refresh(this); Reminders.schedule(this, store, content) }
+    override fun onPause() {
+        super.onPause(); DayWidget.refresh(this); Reminders.schedule(this, store, content)
+        runCatching { Sync(store, { error("not used") }).note() }     // remember when things changed, even without a connection
+    }
+
+    /** Gone to the background: send the changes (when syncing is on). */
+    override fun onStop() {
+        super.onStop()
+        if (!isChangingConfigurations) sync(1000)
+    }
 
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
         tabOf(intent)?.let { openTab = it }
     }
+
+    private companion object { var shared: Store? = null }
 
     private fun tabOf(intent: Intent?): Int? = intent?.getIntExtra(Reminders.TAB, -1)?.takeIf { it >= 0 }
 }

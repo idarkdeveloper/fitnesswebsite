@@ -28,10 +28,22 @@ import androidx.compose.ui.unit.dp
 import io.github.idarkdeveloper.mizan.data.Cloud
 import io.github.idarkdeveloper.mizan.data.Store
 import kotlinx.coroutines.launch
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.selection.toggleable
+import androidx.compose.material3.Switch
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.semantics.Role
+import io.github.idarkdeveloper.mizan.data.Reminders
+import io.github.idarkdeveloper.mizan.data.Sync
+import io.github.idarkdeveloper.mizan.data.SyncCore
+import io.github.idarkdeveloper.mizan.data.SyncState
+import io.github.idarkdeveloper.mizan.data.noteImport
+import kotlinx.coroutines.sync.withLock
 import java.text.DateFormat
 import java.util.Date
 
-/** Sign in to the Mizan account and bring its data into this app. Nothing is uploaded. */
+/** Sign in to the Mizan account, bring its data into this app and, if you switch it on, sync your changes back. */
 @Composable
 internal fun AccountScreen(store: Store, cloud: Cloud, back: () -> Unit) {
     val scope = rememberCoroutineScope()
@@ -42,11 +54,26 @@ internal fun AccountScreen(store: Store, cloud: Cloud, back: () -> Unit) {
     var note by rememberSaveable { mutableStateOf("") }
 
     fun run(block: suspend () -> Unit) { if (busy) return; busy = true; note = ""; scope.launch { try { block() } catch (e: Cloud.Failed) { note = e.message ?: "Something went wrong. Try again." } finally { busy = false } } }
-    suspend fun bring() {
-        val s = cloud.refresh(store.refreshToken); store.signedIn(store.email, s.refresh)
-        val data = cloud.data(s.access)
+    suspend fun bring() = Sync.lock.withLock {
+        val epoch = store.epoch
+        val remote = cloud.getDoc(Sync.freshAccess(store, cloud))
+        val data = remote?.doc?.optJSONObject("data")
+        if (store.epoch != epoch) return@withLock
         if (data == null) note = "Your account has no saved data yet. Open the Mizan app or website and sign in there first."
-        else { val (logs, entries) = store.importCloud(data); Garden.use(store.theme); note = "Done. Brought in $logs log entries and $entries planner entries." }
+        else {
+            val state = SyncState(store.syncDir)
+            Sync(store, { error("not used") }).note()                  // keep the time of changes made before this
+            val (logs, entries) = store.importCloud(data); Garden.use(store.theme)
+            // From here on, only what you change is uploaded (if syncing is on).
+            if (SyncCore.validateDoc(remote.doc) == null) noteImport(store, state, store.email, remote.doc, remote.version) else state.forget()
+            note = "Done. Brought in $logs log entries and $entries planner entries."
+        }
+    }
+    val context = LocalContext.current
+    fun syncNow() = run {
+        val result = Sync.forAccount(store, cloud).run()
+        Garden.use(store.theme); Reminders.schedule(context, store)
+        if (!result.ok) note = result.message
     }
 
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
@@ -58,8 +85,26 @@ internal fun AccountScreen(store: Store, cloud: Cloud, back: () -> Unit) {
                     Text("Signed in as ${store.email}", color = Garden.Text)
                     Text(if (store.lastImport > 0) "Last brought in: ${DateFormat.getDateTimeInstance(DateFormat.MEDIUM, DateFormat.SHORT).format(Date(store.lastImport))}" else "Nothing brought in yet.", color = Garden.Muted, modifier = Modifier.padding(top = 4.dp))
                 }
-                BigButton(if (busy) "Working…" else "Bring my data now") { run { bring() } }
-                Text("This copies your account's data into this app. Where both have the same item, the account's copy wins. Nothing is sent back, so what you enter here stays on this phone for now.", color = Garden.Muted)
+                Panel {
+                    Row(
+                        Modifier.fillMaxWidth().heightIn(min = 48.dp).toggleable(value = store.syncOn, role = Role.Switch) { store.changeSyncOn(it); note = "" },
+                        verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp),
+                    ) {
+                        Text("Sync changes back to your account", color = Garden.Text, modifier = Modifier.weight(1f))
+                        Switch(checked = store.syncOn, onCheckedChange = null)
+                    }
+                    Text("New. Your account is backed up on this phone before every upload.", color = Garden.Muted, modifier = Modifier.padding(top = 4.dp))
+                    if (store.syncOn) {
+                        val time = if (store.lastSync > 0) "Last synced: ${DateFormat.getDateTimeInstance(DateFormat.MEDIUM, DateFormat.SHORT).format(Date(store.lastSync))}" else "Not synced yet."
+                        Text(time, color = Garden.Muted, modifier = Modifier.padding(top = 10.dp))
+                        if (store.lastSyncResult.isNotEmpty()) Text(store.lastSyncResult, color = Garden.Text, modifier = Modifier.padding(top = 4.dp).semantics { liveRegion = LiveRegionMode.Polite })
+                    }
+                }
+                if (store.syncOn) BigButton(if (busy) "Working…" else "Sync now") { syncNow() }
+                else {
+                    BigButton(if (busy) "Working…" else "Bring my data now") { run { bring() } }
+                    Text("This copies your account's data into this app. Where both have the same item, the account's copy wins. Nothing is sent back, so what you enter here stays on this phone for now.", color = Garden.Muted)
+                }
                 OutlinedButton(onClick = { store.signedOut(); note = "Signed out. Your data stays on this phone." }, modifier = Modifier.heightIn(min = 48.dp)) { Text("Sign out") }
             }
             else -> Panel {
@@ -79,6 +124,6 @@ internal fun AccountScreen(store: Store, cloud: Cloud, back: () -> Unit) {
                 }
             }
         }
-        if (note.isNotEmpty()) Text(note, color = Garden.Text, modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite })
+        if (note.isNotEmpty() && !(store.syncOn && note == store.lastSyncResult)) Text(note, color = Garden.Text, modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite })
     }
 }

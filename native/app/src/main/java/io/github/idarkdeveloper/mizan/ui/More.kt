@@ -23,6 +23,7 @@ import androidx.compose.material.icons.automirrored.outlined.KeyboardArrowLeft
 import androidx.compose.material.icons.automirrored.outlined.KeyboardArrowRight
 import androidx.compose.material.icons.automirrored.outlined.MenuBook
 import androidx.compose.material.icons.automirrored.outlined.StickyNote2
+import androidx.compose.material.icons.outlined.AccountCircle
 import androidx.compose.material.icons.outlined.Add
 import androidx.compose.material.icons.outlined.Air
 import androidx.compose.material.icons.outlined.CalendarMonth
@@ -112,6 +113,7 @@ fun MoreSection(store: Store, route: String, go: (String) -> Unit) {
         "reset" -> ResetScreen(store, back)
         "areas" -> AreasScreen(store, back)
         "breathe" -> BreatheScreen(back)
+        "profile" -> ProfileScreen(store, back)
         else -> MoreMenu(store, go)
     }
 }
@@ -141,6 +143,8 @@ private fun MoreMenu(store: Store, go: (String) -> Unit) {
             { ListRow("Life areas", "How balanced your life feels", { go("areas") }, leading = { IconBadge(Icons.Outlined.FavoriteBorder) }) { Chevron() } },
             { ListRow("Breathe", "In for 4, out for 6", { go("breathe") }, leading = { IconBadge(Icons.Outlined.Air) }) { Chevron() } },
         ))
+        GroupLabel("You")
+        RowGroup(listOf({ ListRow("Profile & settings", store.name.ifEmpty { "Your name, goals, appearance, data" }, { go("profile") }, leading = { IconBadge(Icons.Outlined.AccountCircle) }) { Chevron() } }))
     }
 }
 

@@ -123,5 +123,15 @@ class ScreenshotTest {
             rule.onNodeWithText(screen).performScrollTo().performClick()
             shot(screen.lowercase().replace(' ', '-'))
         }
+
+        // Profile: switch to the Light theme, which is remembered
+        rule.onNodeWithContentDescription("Back").performClick()
+        rule.onNodeWithText("Profile & settings").performScrollTo().performClick()
+        rule.onNodeWithText("Light").performScrollTo().performClick()
+        shot("profile-light")
+        assertEquals("light", Store(rule.activity).theme)
+        rule.onNodeWithText("Today").performClick()
+        shot("today-light")
+        rule.runOnUiThread { io.github.idarkdeveloper.mizan.ui.Garden.use("garden") }
     }
 }

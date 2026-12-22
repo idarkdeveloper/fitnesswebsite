@@ -24,9 +24,32 @@ class Store(context: Context) {
     var name by mutableStateOf(prefs.getString("name", "") ?: "")
         private set
 
-    val waterGoal = 2500f      // ml
-    val stepGoal = 9000f
-    val sleepGoal = 450f       // minutes (7 h 30 min)
+    var waterGoal by mutableStateOf(prefs.getFloat("waterGoal", 2500f)); private set     // ml
+    var stepGoal by mutableStateOf(prefs.getFloat("stepGoal", 9000f)); private set
+    var sleepGoal by mutableStateOf(prefs.getFloat("sleepGoal", 450f)); private set     // minutes (7 h 30 min)
+    var theme by mutableStateOf(prefs.getString("theme", "garden") ?: "garden"); private set
+
+    fun changeGoals(water: Float = waterGoal, steps: Float = stepGoal, sleep: Float = sleepGoal) {
+        waterGoal = water; stepGoal = steps; sleepGoal = sleep
+        prefs.edit().putFloat("waterGoal", water).putFloat("stepGoal", steps).putFloat("sleepGoal", sleep).apply()
+    }
+
+    fun changeTheme(id: String) { theme = id; prefs.edit().putString("theme", id).apply() }
+
+    /** Everything this app has saved, as one JSON text (for a backup you can keep or share). */
+    fun export(): String = JSONObject().apply {
+        put("app", "mizan-native"); put("name", name)
+        put("goals", JSONObject().put("water", waterGoal.toDouble()).put("steps", stepGoal.toDouble()).put("sleep", sleepGoal.toDouble()).put("weight", (goalWeight ?: 0f).toDouble()))
+        put("log", JSONObject().also { o -> for ((k, v) in log) o.put(k, v.toDouble()) })
+        put("life", JSONObject().also { o -> for ((k, v) in life) o.put(k, v) })
+    }.toString(2)
+
+    /** Delete everything and start again. */
+    fun reset() {
+        log.clear(); life.clear(); prefs.edit().clear().apply()
+        name = ""; goalWeight = null; waterGoal = 2500f; stepGoal = 9000f; sleepGoal = 450f; theme = "garden"
+    }
+
     var goalWeight by mutableStateOf(prefs.getFloat("goalWeight", 0f).takeIf { it > 0f })
         private set
 

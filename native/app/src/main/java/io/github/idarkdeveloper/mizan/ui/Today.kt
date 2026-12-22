@@ -146,7 +146,7 @@ fun TodayScreen(store: Store, content: Content, onRoutine: () -> Unit) {
         }
         Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
             Tile(
-                "Sleep", Color(0xFFF2D98A), sleep?.let { sleepText(it) } ?: "–", "",
+                "Sleep", Garden.Apricot, sleep?.let { sleepText(it) } ?: "–", "",
                 when {
                     sleep == null -> "Not logged · goal ${sleepText(store.sleepGoal)}"
                     sleep < store.sleepGoal -> "Below target · ${sleepText(store.sleepGoal)}"
@@ -271,11 +271,11 @@ private fun MoodCard(mood: Int?, onPick: (Int) -> Unit) {
 internal fun DrawScope.face(m: Int) {
     val u = size.width / 36f
     drawCircle(Garden.Moods[m], 16 * u, center)
-    drawCircle(Garden.Surface, 1.8f * u, Offset(12.5f * u, 15 * u))
-    drawCircle(Garden.Surface, 1.8f * u, Offset(23.5f * u, 15 * u))
+    drawCircle(Color(0xFF2A1F37), 1.8f * u, Offset(12.5f * u, 15 * u))
+    drawCircle(Color(0xFF2A1F37), 1.8f * u, Offset(23.5f * u, 15 * u))
     val c = listOf(-5f, -2.5f, 0f, 3f, 5.5f)[m]
     val mouth = Path().apply { moveTo(11.5f * u, (23 - c / 2) * u); quadraticTo(18 * u, (23 + c) * u, 24.5f * u, (23 - c / 2) * u) }
-    drawPath(mouth, Garden.Surface, style = Stroke(2 * u, cap = StrokeCap.Round))
+    drawPath(mouth, Color(0xFF2A1F37), style = Stroke(2 * u, cap = StrokeCap.Round))
 }
 
 /* ---------- Tiles ---------- */

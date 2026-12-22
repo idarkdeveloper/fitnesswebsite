@@ -1,0 +1,74 @@
+package io.github.idarkdeveloper.mizan.ui
+
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.text.font.FontFamily
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import io.github.idarkdeveloper.mizan.data.Content
+import io.github.idarkdeveloper.mizan.data.MEAL_TIMES
+import io.github.idarkdeveloper.mizan.data.Store
+import io.github.idarkdeveloper.mizan.data.str
+import io.github.idarkdeveloper.mizan.data.todayKey
+
+/** One line of the day. [key] is what it is ticked under; null means it cannot be ticked (a calendar event). */
+internal data class RoutineItem(val time: String, val title: String, val sub: String, val key: String?)
+
+/** The day in order: wake up, the planned meals, your calendar events, your own habits, wind down. */
+internal fun routine(store: Store, content: Content, day: String): List<RoutineItem> {
+    val items = mutableListOf(RoutineItem("07:00", "Wake up", "A big glass of water, open the curtains", "wake"))
+    content.meals(day).forEach { m -> items += RoutineItem(MEAL_TIMES[m.slot] ?: "12:00", m.slot, "${m.title} · ${m.kcal} kcal", "meal:${m.slot}") }
+    store.lifeList("ev:").filter { it.second.str("day") == day }.forEach { (_, e) -> items += RoutineItem(e.str("start"), e.str("title"), "Until ${e.str("end")} · from your calendar", null) }
+    store.lifeList("hab:").forEachIndexed { i, (id, h) -> items += RoutineItem(h.str("at").ifEmpty { "%02d:%02d".format(10 + i / 3, (i % 3) * 20) }, h.str("name"), "Your habit", "hab:$id") }
+    items += RoutineItem("22:30", "Wind down", "Screens off, lights low", "wind")
+    return items.sortedBy { it.time }
+}
+
+internal fun isDone(store: Store, day: String, key: String) = store.get(day, "rt:$key") == 1f
+
+/** How much of the day is ticked: (done, total). */
+internal fun myDay(store: Store, content: Content, day: String): Pair<Int, Int> =
+    routine(store, content, day).filter { it.key != null }.let { list -> list.count { isDone(store, day, it.key!!) } to list.size }
+
+@Composable
+fun RoutineScreen(store: Store, content: Content) {
+    val day = todayKey()
+    val items = routine(store, content, day)
+    val (done, total) = myDay(store, content, day)
+    Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
+        ScreenHeader("Your day", "${longDate(day)}. $done of $total done.")
+        Panel {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text("My day", style = MaterialTheme.typography.titleMedium, color = Garden.Text, modifier = Modifier.weight(1f))
+                Text("${if (total == 0) 0 else done * 100 / total}%", style = MaterialTheme.typography.headlineSmall, color = Garden.Apricot)
+            }
+            Column(Modifier.padding(top = 10.dp)) { Bar(if (total == 0) 0f else done / total.toFloat(), Garden.Apricot) }
+        }
+        RowGroup(items.map { item ->
+            val on = item.key != null && isDone(store, day, item.key);
+            {
+                ListRow(
+                    item.title, item.sub, done = on,
+                    onClick = item.key?.let { k -> { store.set(day, "rt:$k", if (on) null else 1f) } },
+                    leading = {
+                        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                            Text(item.time, color = Garden.Lilac, fontFamily = FontFamily.Serif, fontSize = 16.sp, modifier = Modifier.width(48.dp))
+                            if (item.key != null) Tick(on)
+                        }
+                    },
+                )
+            }
+        })
+    }
+}

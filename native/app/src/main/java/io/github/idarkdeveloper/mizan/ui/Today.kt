@@ -69,6 +69,7 @@ import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import io.github.idarkdeveloper.mizan.data.Content
 import io.github.idarkdeveloper.mizan.data.Store
 import io.github.idarkdeveloper.mizan.data.todayKey
 import java.time.LocalDate
@@ -85,7 +86,7 @@ private fun whole(v: Float): String = "%,d".format(Locale.UK, v.toInt())
 
 /** Today: the garden, how you feel, and the four numbers you log most. */
 @Composable
-fun TodayScreen(store: Store) {
+fun TodayScreen(store: Store, content: Content, onRoutine: () -> Unit) {
     val day = todayKey()
     val water = store.get(day, "water") ?: 0f
     val steps = store.get(day, "steps")
@@ -102,6 +103,7 @@ fun TodayScreen(store: Store) {
         GardenHero(
             name = store.name,
             plants = listOf(
+                "Food" to content.meals(day).let { m -> if (m.isEmpty()) 0f else m.count { isDone(store, day, "meal:${it.slot}") } / m.size.toFloat() },
                 "Water" to (water / store.waterGoal),
                 "Steps" to ((steps ?: 0f) / store.stepGoal),
                 "Sleep" to ((sleep ?: 0f) / store.sleepGoal),
@@ -110,6 +112,15 @@ fun TodayScreen(store: Store) {
             ),
             onName = { editing = "name" },
         )
+        val (done, total) = myDay(store, content, day)
+        Panel(onClick = onRoutine, label = "My day: $done of $total done. Open your routine") {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text("My day", style = MaterialTheme.typography.titleMedium, color = Garden.Text, modifier = Modifier.weight(1f))
+                Text("$done of $total done", color = Garden.Muted)
+            }
+            Spacer(Modifier.height(10.dp))
+            Bar(if (total == 0) 0f else done / total.toFloat(), Garden.Apricot)
+        }
         MoodCard(mood) { m -> store.set(day, "mood", if (mood == m) null else m.toFloat()) }
         Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
             val last = weight ?: store.lastWeight(day)

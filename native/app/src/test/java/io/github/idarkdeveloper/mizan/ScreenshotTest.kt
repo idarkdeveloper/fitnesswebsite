@@ -8,6 +8,7 @@ import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import com.github.takahirom.roborazzi.captureRoboImage
+import io.github.idarkdeveloper.mizan.data.Content
 import io.github.idarkdeveloper.mizan.data.Store
 import io.github.idarkdeveloper.mizan.data.obj
 import io.github.idarkdeveloper.mizan.data.todayKey
@@ -46,7 +47,8 @@ class ScreenshotTest {
         store.lifePut("cfg", obj("budget" to 300.0))
         store.lifePut("j:$day", obj("mood" to 3, "text" to "A calm day."))
         store.lifePut("hab:h1", obj("name" to "Read 20 pages"))
-        rule.setContent { MizanTheme { MizanApp(store) } }
+        val content = Content(rule.activity)
+        rule.setContent { MizanTheme { MizanApp(store, content) } }
         rule.mainClock.advanceTimeBy(3000)
         shot("today-top")
 
@@ -55,6 +57,24 @@ class ScreenshotTest {
         rule.mainClock.advanceTimeBy(4000)
         shot("today-after")
         assertEquals(250f, Store(rule.activity).get(day, "water"))
+
+        // Meals: tick breakfast, open its recipe, then the grocery list
+        rule.onNodeWithText("Meal").performClick()
+        shot("meals")
+        rule.onNodeWithContentDescription("Mark Breakfast eaten").performClick()
+        assertEquals(1f, Store(rule.activity).get(day, "rt:meal:Breakfast"))
+        rule.onNodeWithText("Breakfast").performClick()
+        shot("meal-recipe")
+        rule.onNodeWithContentDescription("Back").performClick()
+        rule.onNodeWithText("Grocery list for this week").performScrollTo().performClick()
+        shot("grocery")
+        rule.onNodeWithContentDescription("Back").performClick()
+
+        // Routine: the day in order, with the meal already ticked
+        rule.onNodeWithText("Routine").performClick()
+        rule.onNodeWithText("Wake up").performClick()
+        shot("routine")
+        assertEquals(1f, Store(rule.activity).get(day, "rt:wake"))
 
         // More and the planner screens behind it
         rule.onNodeWithText("More").performClick()

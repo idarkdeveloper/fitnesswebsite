@@ -4,7 +4,7 @@ The web app stays live until this app has caught up. Data keys match the web app
 
 1. Done: project, Garden theme, bottom bar, Today (garden, mood, weight, steps, sleep, water jug).
 2. Done: More: Journal, Calendar, My habits, Goals, Library, Money, Vision board, Notes, Sunday reset, Life areas, Breathe.
-3. Routine (the day's timeline, My day) and Meals (plan, recipes, food log, grocery list).
+3. Done: Routine (the day's timeline, My day) and Meals (plan, recipes, food log, grocery list).
 4. Exercise: library, today's workout, the workout session, progress.
 5. Care: skin, teeth, cleaning, products.
 6. Profile and settings, themes, sign-in and sync with the existing account.

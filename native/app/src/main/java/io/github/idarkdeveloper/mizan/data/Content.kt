@@ -1,0 +1,82 @@
+package io.github.idarkdeveloper.mizan.data
+
+import android.content.Context
+import org.json.JSONObject
+import java.time.DayOfWeek
+import java.time.LocalDate
+import java.time.temporal.TemporalAdjusters
+
+/** One planned meal of a day: its slot ("Breakfast") and the dishes on the plate, with portions. */
+data class PlannedMeal(val slot: String, val dishes: List<Pair<Dish, Double>>) {
+    val kcal get() = dishes.sumOf { it.first.kcal * it.second }.toInt()
+    val protein get() = dishes.sumOf { it.first.protein * it.second }.toInt()
+    val title get() = dishes.joinToString(" + ") { (d, n) -> if (n == 1.0) d.name else "${if (n % 1.0 == 0.0) n.toInt().toString() else n.toString()} × ${d.name}" }
+}
+
+data class Dish(
+    val id: String, val name: String, val serving: String, val kcal: Int, val protein: Int, val ing: Map<String, Double>,
+    val time: Int?, val spices: String, val steps: List<String>, val tip: String,
+)
+
+data class Ingredient(val id: String, val name: String, val section: String, val unit: String)
+
+/**
+ * The dishes, recipes and weekly meal plans, read from assets/content.json.
+ * That file is written by tools/export-native.js from the web app's own data, so both apps show the same plan.
+ */
+class Content(context: Context) {
+    private val json by lazy { JSONObject(context.assets.open("content.json").bufferedReader().use { it.readText() }) }
+
+    val sections: List<String> by lazy { json.getJSONArray("sections").let { a -> (0 until a.length()).map { a.getString(it) } } }
+    val pantryNote: String by lazy { json.optString("pantryNote") }
+
+    val ingredients: Map<String, Ingredient> by lazy {
+        val o = json.getJSONObject("ing")
+        o.keys().asSequence().associateWith { id -> o.getJSONObject(id).let { Ingredient(id, it.getString("name"), it.getString("section"), it.getString("unit")) } }
+    }
+
+    val dishes: Map<String, Dish> by lazy {
+        val o = json.getJSONObject("dishes")
+        o.keys().asSequence().associateWith { id ->
+            val d = o.getJSONObject(id); val ing = d.getJSONObject("ing")
+            Dish(id, d.getString("name"), d.optString("serving"), d.optInt("kcal"), d.optInt("protein"),
+                ing.keys().asSequence().associateWith { ing.getDouble(it) },
+                if (d.has("time")) d.optInt("time") else null, d.optString("spices"),
+                d.optJSONArray("steps")?.let { a -> (0 until a.length()).map { a.getString(it) } } ?: emptyList(), d.optString("tip"))
+        }
+    }
+
+    fun mondayOf(day: String): String = LocalDate.parse(day).with(TemporalAdjusters.previousOrSame(DayOfWeek.MONDAY)).toString()
+
+    /** The planned meals of [day], in eating order; empty when the plan does not cover that week. */
+    fun meals(day: String): List<PlannedMeal> {
+        val week = json.getJSONObject("plans").optJSONArray(mondayOf(day)) ?: return emptyList()
+        val slots = week.getJSONArray(LocalDate.parse(day).dayOfWeek.value - 1)
+        return (0 until slots.length()).map { i ->
+            val s = slots.getJSONArray(i); val list = s.getJSONArray(1)
+            PlannedMeal(s.getString(0), (0 until list.length()).mapNotNull { k -> list.getJSONArray(k).let { p -> dishes[p.getString(0)]?.let { it to p.getDouble(1) } } })
+        }
+    }
+
+    /** What the week of [day] needs, summed over every planned dish: ingredient -> amount, grouped by shop section. */
+    fun grocery(day: String): List<Pair<String, List<Pair<Ingredient, Double>>>> {
+        val monday = LocalDate.parse(mondayOf(day)); val total = mutableMapOf<String, Double>()
+        for (i in 0..6) meals(monday.plusDays(i.toLong()).toString()).forEach { m -> m.dishes.forEach { (d, n) -> d.ing.forEach { (id, amt) -> total[id] = (total[id] ?: 0.0) + amt * n } } }
+        return sections.mapNotNull { s -> total.mapNotNull { (id, amt) -> ingredients[id]?.takeIf { it.section == s }?.let { it to amt } }.sortedBy { it.first.name }.takeIf { it.isNotEmpty() }?.let { s to it } }
+    }
+
+    /** "250 g", "2 tins", "1.5 pieces": an amount in the ingredient's own unit. */
+    fun amount(ing: Ingredient, amt: Double): String {
+        val n = if (amt % 1.0 == 0.0) amt.toInt().toString() else "%.1f".format(java.util.Locale.UK, amt)
+        return when (ing.unit) { "g", "ml" -> "${Math.round(amt)} ${ing.unit}"; "pc" -> Math.ceil(amt).toInt().let { if (it == 1) "1 piece" else "$it pieces" }; "tin" -> "$n ${if (amt == 1.0) "tin" else "tins"}"; else -> "$n ${ing.unit}" }
+    }
+
+    /** A recipe step with its {ingredient} placeholders filled in for [portions]. */
+    fun step(dish: Dish, text: String, portions: Double = 1.0): String = Regex("\\{(\\w+)\\}").replace(text) { m ->
+        val ing = ingredients[m.groupValues[1]]; val amt = dish.ing[m.groupValues[1]]
+        if (ing == null) m.groupValues[1] else { val name = ing.name.substringBefore(" (").lowercase(); if (amt == null) name else "${amount(ing, amt * portions)} $name" }
+    }
+}
+
+/** The fixed times of a day in the routine, and the key each one is ticked under ("<day>|rt:<key>" = 1). */
+val MEAL_TIMES = mapOf("Breakfast" to "08:00", "Lunch" to "13:00", "Snack" to "16:30", "Dinner" to "19:30")

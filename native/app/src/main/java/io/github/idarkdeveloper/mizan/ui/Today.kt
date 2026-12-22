@@ -252,9 +252,9 @@ fun TodayScreen(store: Store, content: Content, onRoutine: () -> Unit, onWorkout
 
     when (val f = editing) {
         "name" -> TextDialog("Your first name", store.name, onDismiss = { editing = null }) { store.rename(it); editing = null }
-        "weight" -> NumberDialog("Weight today", "kg", weight, 30f, 300f, true, { editing = null }) { store.set(day, f, it); editing = null }
-        "steps" -> NumberDialog("Steps today", "steps", steps, 0f, 100000f, false, { editing = null }) { store.set(day, f, it); editing = null }
-        "sleep" -> NumberDialog("Sleep last night", "hours", sleep?.div(60f), 0f, 24f, true, { editing = null }) { store.set(day, f, it?.times(60f)); editing = null }
+        "weight" -> NumberDialog("Weight today", "kg", weight, 30f, 300f, true, { editing = null }) { store.setByHand(day, f, it); editing = null }
+        "steps" -> NumberDialog("Steps today", "steps", steps, 0f, 100000f, false, { editing = null }) { store.setByHand(day, f, it); editing = null }
+        "sleep" -> NumberDialog("Sleep last night", "hours", sleep?.div(60f), 0f, 24f, true, { editing = null }) { store.setByHand(day, f, it?.times(60f)); editing = null }
         "water" -> NumberDialog("Water today", "ml", water.takeIf { it > 0f }, 0f, 10000f, false, { editing = null }) { store.set(day, f, it); editing = null }
     }
 }

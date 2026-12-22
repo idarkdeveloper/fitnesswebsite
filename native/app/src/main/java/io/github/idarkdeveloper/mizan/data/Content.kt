@@ -111,9 +111,14 @@ class Content(private val context: Context) {
     }
 
     /** A recipe step with its {ingredient} placeholders filled in for [portions]. */
-    fun step(dish: Dish, text: String, portions: Double = 1.0): String = Regex("\\{(\\w+)\\}").replace(text) { m ->
-        val ing = ingredients[m.groupValues[1]]; val amt = dish.ing[m.groupValues[1]]
-        if (ing == null) m.groupValues[1] else { val name = ing.name.substringBefore(" (").lowercase(); if (amt == null) name else "${amount(ing, amt * portions)} $name" }
+    fun step(dish: Dish, text: String, portions: Double = 1.0): String {
+        val cook = json.optJSONObject("cook")
+        return Regex("\\{(cook:)?(\\w+)\\}").replace(text) { m ->
+            val id = m.groupValues[2]
+            if (m.groupValues[1].isNotEmpty()) cook?.optString(id)?.ifEmpty { null } ?: "until cooked"      // {cook:chicken}: how long that ingredient takes
+            else { val ing = ingredients[id]; val amt = dish.ing[id]
+                if (ing == null) id else { val name = ing.name.substringBefore(" (").lowercase(); if (amt == null) name else "${amount(ing, amt * portions)} $name" } }
+        }
     }
 }
 

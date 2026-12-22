@@ -101,7 +101,8 @@ class ScreenshotTest {
         val first = content.care(store).forDay(day).first()
         rule.onNodeWithContentDescription("${first.title}, not done").performScrollTo().performClick()
         shot("care")
-        assertEquals(1f, Store(rule.activity).get(day, "rt:care:${first.id}"))
+        assertEquals(1f, Store(rule.activity).get(day, "care:${first.id}"))                 // the same key the web app uses
+        assertEquals(false, content.dishes.values.any { d -> d.steps.any { content.step(d, it).contains("{") } })   // no raw placeholders in recipes
 
         // Routine: the day in order, with the meal already ticked
         rule.onNodeWithText("Routine").performClick()

@@ -38,7 +38,9 @@ import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.listSaver
 import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.toMutableStateList
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -214,7 +216,8 @@ private fun LadderCard(t: Training, content: Content, l: Ladder, modifier: Modif
 @Composable
 private fun WorkoutScreen(t: Training, session: List<Ladder>, day: String, close: () -> Unit) {
     var ex by rememberSaveable { mutableIntStateOf(0) }
-    val results = remember { session.map { mutableStateListOf<Int>() } }
+    // What you have done so far is saved with the screen, so it survives Android recreating or restoring the app mid-workout.
+    val results = rememberSaveable(saver = listSaver(save = { it.map { sets -> sets.joinToString(",") } }, restore = { saved -> saved.map { text -> text.split(",").filter(String::isNotEmpty).map(String::toInt).toMutableStateList() } })) { session.map { mutableStateListOf<Int>() } }
     var rest by remember { mutableIntStateOf(0) }
     var summary by remember { mutableStateOf<List<String>?>(null) }
     LaunchedEffect(rest > 0) { while (rest > 0) { delay(1000); rest-- } }

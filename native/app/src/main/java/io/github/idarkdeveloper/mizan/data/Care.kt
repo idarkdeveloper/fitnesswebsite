@@ -33,6 +33,7 @@ class Care(private val store: Store, json: JSONObject) {
             shift == "evening" -> listOf("e-am", "e-teeth", "e-hair", "e-pm", "teeth-night")
             else -> listOf("off-am", "teeth-am", "off-hair", "off-pm", "teeth-night")
         }
-        return ids.mapNotNull { all[it] }.sortedBy { it.at }
+        val order = mapOf("Morning" to "07:30", "Midday" to "12:30", "Afternoon" to "15:30", "Evening" to "20:00", "Bedtime" to "23:30")
+        return ids.mapNotNull { all[it] }.sortedBy { order[it.at] ?: it.at }
     }
 }

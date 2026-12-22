@@ -117,7 +117,7 @@ internal fun ProfileScreen(store: Store, back: () -> Unit, onAccount: () -> Unit
             onDismissRequest = close, containerColor = Garden.Surface,
             title = { Text("Reset all progress?") },
             text = { Text("This deletes everything saved in this app: your log, journal, goals, notes and settings. It cannot be undone.") },
-            confirmButton = { Button(onClick = { store.reset(); Garden.use("garden"); close() }) { Text("Delete everything") } },
+            confirmButton = { Button(onClick = { store.reset(); Reminders.schedule(context, false); Garden.use("garden"); close() }) { Text("Delete everything") } },
             dismissButton = { TextButton(onClick = close) { Text("Keep my data") } },
         )
     }

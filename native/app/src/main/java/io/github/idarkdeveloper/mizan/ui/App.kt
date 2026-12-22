@@ -33,6 +33,7 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
+import io.github.idarkdeveloper.mizan.data.Content
 import io.github.idarkdeveloper.mizan.data.Store
 
 private data class Tab(val label: String, val icon: ImageVector)
@@ -48,7 +49,7 @@ private val tabs = listOf(
 
 /** The app frame: six tabs at the bottom, the chosen screen above. */
 @Composable
-fun MizanApp(store: Store) {
+fun MizanApp(store: Store, content: Content) {
     var tab by rememberSaveable { mutableIntStateOf(0) }
     var more by rememberSaveable { mutableStateOf("more") }   // which screen of the More tab is open
     BackHandler(enabled = tab != 0) { if (tab == 5 && more != "more") more = "more" else tab = 0 }
@@ -79,7 +80,9 @@ fun MizanApp(store: Store) {
                 .padding(pad),
         ) {
             when (tab) {
-                0 -> TodayScreen(store)
+                0 -> TodayScreen(store, content) { tab = 4 }
+                2 -> MealsScreen(store, content)
+                4 -> RoutineScreen(store, content)
                 5 -> MoreSection(store, more) { more = it }
                 else -> ComingSoon(tabs[tab].label)
             }

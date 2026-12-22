@@ -72,5 +72,5 @@ jobs:
         run: |
           gh release delete native --yes --cleanup-tag || true
           gh release create native mizan-native.apk --prerelease --latest=false \
-            --title "Mizan Native (Kotlin, in progress)" \
+            --title "Mizan Native (Kotlin, in progress) · build ${{ github.run_number }}" \
             --notes "The Kotlin rewrite of Mizan, built stage by stage. It installs beside the current app. Stage 1: Today (garden, mood, weight, steps, sleep, water). Built from ${{ github.sha }}."

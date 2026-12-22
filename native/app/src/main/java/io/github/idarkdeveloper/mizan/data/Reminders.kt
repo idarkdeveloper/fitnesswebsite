@@ -8,7 +8,9 @@ import android.app.PendingIntent
 import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
+import android.net.Uri
 import android.os.Build
+import android.provider.Settings
 import io.github.idarkdeveloper.mizan.MainActivity
 import org.json.JSONObject
 import java.time.LocalDate
@@ -118,8 +120,8 @@ private enum class Channel(val id: String, val title: String, val about: String,
 
 /**
  * Workout, meal plan and water reminders. Each kind has one alarm set for its next time; when it goes off the
- * notification is shown (if still wanted) and the next one is set. Alarms are the inexact kind, so Android may
- * deliver them a few minutes late.
+ * notification is shown (if still wanted) and the next one is set. Alarms are exact only when you switched on
+ * Android's "Alarms and reminders" for Mizan; otherwise Android may deliver them a few minutes late.
  */
 object Reminders {
     /** The extra on the notification's intent that says which tab to open. */
@@ -127,6 +129,16 @@ object Reminders {
 
     private fun broadcast(context: Context, action: String, code: Int) = PendingIntent.getBroadcast(
         context, code, Intent(context, ReminderReceiver::class.java).setAction(action), PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE)
+
+    /** May reminders fire at the exact minute? Before Android 12 there is nothing to allow. */
+    fun exactAllowed(context: Context): Boolean =
+        Build.VERSION.SDK_INT < 31 || (context.getSystemService(Context.ALARM_SERVICE) as AlarmManager).canScheduleExactAlarms()
+
+    /** Open Android's "Alarms and reminders" switch for this app. */
+    fun askExact(context: Context) {
+        if (Build.VERSION.SDK_INT < 31) return
+        runCatching { context.startActivity(Intent(Settings.ACTION_REQUEST_SCHEDULE_EXACT_ALARM, Uri.parse("package:${context.packageName}")).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }
+    }
 
     /** Set (or cancel) all three alarms from the settings. Safe to call any time. */
     fun schedule(context: Context, store: Store = Store(context.applicationContext), content: Content = Content(context.applicationContext)) {
@@ -138,7 +150,11 @@ object Reminders {
             fun set(action: String, code: Int, at: LocalDateTime?) {
                 val pending = broadcast(context, action, code)
                 if (at == null) alarms.cancel(pending)
-                else alarms.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, at.atZone(ZoneId.systemDefault()).toInstant().toEpochMilli(), pending)
+                else {
+                    val millis = at.atZone(ZoneId.systemDefault()).toInstant().toEpochMilli()
+                    if (exactAllowed(context)) alarms.setExactAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, millis, pending)
+                    else alarms.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, millis, pending)
+                }
             }
             val training = if (s.daily.enabled) content.training(store) else null
             set(WORKOUT, 10, training?.let { t -> nextWorkout(now, s.daily, t.days) { t.didWorkout(it.toString()) } })

@@ -91,7 +91,7 @@ fun MizanApp(store: Store, content: Content, openTab: Int? = null, onOpened: () 
                 1 -> ExerciseScreen(content.training(store), content, startWorkout, onFinished = { tab = 0 }) { startWorkout = false }
                 2 -> MealsScreen(store, content)
                 3 -> CareScreen(store, content.care(store))
-                4 -> RoutineScreen(store, content)
+                4 -> RoutineScreen(store, content, onWorkout = { start -> startWorkout = start; tab = 1 }, onCare = { tab = 3 })
                 5 -> MoreSection(store, content, more) { more = it }
                 else -> ComingSoon(tabs[tab].label)
             }

@@ -29,6 +29,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import io.github.idarkdeveloper.mizan.data.Care
 import io.github.idarkdeveloper.mizan.data.Store
+import io.github.idarkdeveloper.mizan.data.careSet
 import io.github.idarkdeveloper.mizan.data.mondayOfDay
 import io.github.idarkdeveloper.mizan.data.setShift
 import io.github.idarkdeveloper.mizan.data.shiftForWeek
@@ -64,8 +65,9 @@ fun CareScreen(store: Store, care: Care) {
         routines.forEach { r ->
             val on = isDone(store, day, "care:${r.id}")
             Panel {
+                // Ticking the routine ticks all its steps, as on the web.
                 Row(
-                    Modifier.clickable(role = Role.Checkbox) { store.set(day, "care:${r.id}", if (on) null else 1f) }.semantics(mergeDescendants = true) { contentDescription = "${r.title}, ${if (on) "done" else "not done"}" }.heightIn(min = 48.dp),
+                    Modifier.clickable(role = Role.Checkbox) { store.careSet(day, r.id, if (on) 0 else (1 shl r.steps.size) - 1, r.steps.size) }.semantics(mergeDescendants = true) { contentDescription = "${r.title}, ${if (on) "done" else "not done"}" }.heightIn(min = 48.dp),
                     verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp),
                 ) {
                     Tick(on)

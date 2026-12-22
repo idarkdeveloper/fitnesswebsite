@@ -285,7 +285,7 @@ class Store(context: Context) {
         log.filterKeys { it.endsWith("|weight") && it.substringBefore('|') <= day }.maxByOrNull { it.key }?.value
 }
 
-private val IMPORTED_PROFILE = setOf("shiftDays", "dislikes", "bread", "sex", "age", "height", "activity", "rate", "adaptive")
+private val IMPORTED_PROFILE = setOf("shiftDays", "dislikes", "bread", "sex", "age", "height", "activity", "rate", "adaptive", "wake", "sleepAt", "prayer")
 
 /** A short random id for new entries. */
 fun newId(): String = java.util.UUID.randomUUID().toString().replace("-", "").take(8)

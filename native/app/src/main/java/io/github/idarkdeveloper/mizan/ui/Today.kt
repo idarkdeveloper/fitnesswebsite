@@ -128,12 +128,12 @@ fun TodayScreen(store: Store, content: Content, onRoutine: () -> Unit, onWorkout
             onName = { editing = "name" },
         )
         val (done, total) = myDay(store, content, day)
-        val next = routine(store, content, day).firstOrNull { it.key != null && !isDone(store, day, it.key) }
+        val next = nextItem(store, content, day)
         Panel(onClick = onRoutine, label = "My day: $done of $total done. Open your routine") {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Column(Modifier.weight(1f)) {
                     Text("My day", style = MaterialTheme.typography.titleMedium, color = Garden.Text)
-                    Text(if (next != null) "Next ${next.time} · ${next.title}" else "Everything is done. Well done.", color = Garden.Muted)
+                    Text(if (next != null) "Next ${next.time} · ${next.title}" else "All done. Sleep well.", color = Garden.Muted)
                 }
                 Text("${if (total == 0) 0 else done * 100 / total}%", style = MaterialTheme.typography.headlineSmall, color = Garden.Apricot)
             }

@@ -131,6 +131,9 @@ class Content(private val context: Context) {
 
     fun mondayOf(day: String): String = LocalDate.parse(day).with(TemporalAdjusters.previousOrSame(DayOfWeek.MONDAY)).toString()
 
+    /** Prayer calculation methods and cities, from the web app's prayer.js. */
+    val prayer: PrayerData by lazy { PrayerData(json.getJSONObject("prayer")) }
+
     val shifts: Map<String, ShiftInfo> by lazy { ShiftInfo.read(json.getJSONObject("shifts")) }
 
     /** The generated plan of one day: slot -> (dish id, portions), before any shift changes. */

@@ -76,7 +76,7 @@ import java.time.LocalTime
 import java.time.format.DateTimeFormatter
 import java.util.Locale
 
-private val MOODS = listOf("Rough", "Low", "Okay", "Good", "Great")
+internal val MOODS = listOf("Rough", "Low", "Okay", "Good", "Great")
 
 private fun litres(ml: Float): String = (ml / 1000f).let { if (it % 1f == 0f) it.toInt().toString() else "%.2f".format(Locale.UK, it).trimEnd('0') }
 private fun sleepText(min: Float): String = "${(min / 60).toInt()}h ${(min % 60).toInt().toString().padStart(2, '0')}m"
@@ -257,7 +257,7 @@ private fun MoodCard(mood: Int?, onPick: (Int) -> Unit) {
 }
 
 /** A mood face: the curve of the mouth carries the mood (0 rough .. 4 great). */
-private fun DrawScope.face(m: Int) {
+internal fun DrawScope.face(m: Int) {
     val u = size.width / 36f
     drawCircle(Garden.Moods[m], 16 * u, center)
     drawCircle(Garden.Surface, 1.8f * u, Offset(12.5f * u, 15 * u))
@@ -270,7 +270,7 @@ private fun DrawScope.face(m: Int) {
 /* ---------- Tiles ---------- */
 
 @Composable
-private fun Panel(modifier: Modifier = Modifier, onClick: (() -> Unit)? = null, label: String? = null, content: @Composable () -> Unit) {
+internal fun Panel(modifier: Modifier = Modifier, onClick: (() -> Unit)? = null, label: String? = null, content: @Composable () -> Unit) {
     val base = modifier.fillMaxWidth().then(if (label != null) Modifier.semantics { contentDescription = label } else Modifier)
     val shape = RoundedCornerShape(22.dp)
     val body: @Composable () -> Unit = { Column(Modifier.padding(16.dp)) { content() } }
@@ -279,7 +279,7 @@ private fun Panel(modifier: Modifier = Modifier, onClick: (() -> Unit)? = null, 
 }
 
 @Composable
-private fun Bar(fraction: Float, color: Color) {
+internal fun Bar(fraction: Float, color: Color) {
     val f by animateFloatAsState(fraction.coerceIn(0f, 1f), tween(600, easing = FastOutSlowInEasing), label = "bar")
     Box(Modifier.fillMaxWidth().height(8.dp).clip(CircleShape).background(Garden.Surface2)) {
         Box(Modifier.fillMaxWidth(f).height(8.dp).clip(CircleShape).background(color))
@@ -354,7 +354,7 @@ private fun Jug(fraction: Float, pours: Int, modifier: Modifier) {
 /* ---------- Dialogs ---------- */
 
 @Composable
-private fun NumberDialog(title: String, unit: String, current: Float?, min: Float, max: Float, decimals: Boolean, onDismiss: () -> Unit, onSave: (Float?) -> Unit) {
+internal fun NumberDialog(title: String, unit: String, current: Float?, min: Float, max: Float, decimals: Boolean, onDismiss: () -> Unit, onSave: (Float?) -> Unit) {
     var text by remember { mutableStateOf(current?.let { if (decimals) "%.1f".format(Locale.UK, it) else it.toInt().toString() } ?: "") }
     var error by remember { mutableStateOf<String?>(null) }
     AlertDialog(
@@ -382,7 +382,7 @@ private fun NumberDialog(title: String, unit: String, current: Float?, min: Floa
 }
 
 @Composable
-private fun TextDialog(title: String, current: String, onDismiss: () -> Unit, onSave: (String) -> Unit) {
+internal fun TextDialog(title: String, current: String, onDismiss: () -> Unit, onSave: (String) -> Unit) {
     var text by remember { mutableStateOf(current) }
     AlertDialog(
         onDismissRequest = onDismiss,

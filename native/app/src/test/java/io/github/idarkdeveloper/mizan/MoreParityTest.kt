@@ -105,7 +105,7 @@ class MoreParityTest {
         fun account(id: String) = store.importCloud(JSONObject().put("routineId", id))
         account("focus:core:bw")
         assertEquals("focus:core:bw", t.plan.id); assertEquals("Focus: Stomach & core", t.plan.name)
-        assertNull(store.exportRegs()["routineId"])                      // focus routines are not written to the account
+        assertEquals("focus:core:bw", store.exportRegs()["routineId"])   // written back as the account had it
         // a choice made here stays while the account's has not changed...
         t.choosePlan("foundation"); account("focus:core:bw"); assertEquals("foundation", t.plan.id)
         // ...and a change made in the account wins

@@ -11,15 +11,30 @@ import java.io.File
  * is passed through untouched. A value is written only when it differs from the SNAPSHOT (what this phone held right
  * after the last sync or import), so a conversion that loses something (a long name cut short) never causes a write.
  *
- *   hlog        "<day>|weight|steps|sleep|water", "<day>|rt:<key>" (not rt:meal:, rt:workout, rt:care:), "<day>|care:<id>", "<day>|cs:<id>"
+ *   hlog        "<day>|weight|steps|sleep|water", the body fields (bodyfat ... calf, see BODY_LOG), "<day>|rt:<key>"
+ *               (with rt:hab:<id> and rt:mobility; not rt:meal:, rt:workout, rt:care:), "<day>|care:<id>", "<day>|cs:<id>"
  *   hprofile    "shift|<Monday>", shiftDays, dislikes, bread, sex, age, height, activity, rate, adaptive, wake, sleepAt, prayer,
  *               waterGoal, stepGoal, sleepGoal, goalWeight
  *   life        j: ev: hab: g: b: m: v: n: r: entries, "areas", "cfg" (the budget)
- *   foods.*, current.*, restSeconds, warmup, reminders, routineId, trainingDays, profile.name, profile.theme
+ *   grocery, stock, careshop    one register per key ("<monday>|<ingredient>", product id)
+ *   videos, joined              one register per progression / challenge (an 11-character YouTube id / "YYYY-MM-DD")
+ *   foods.*, current.*, restSeconds, warmup, reminders, routineId (ready-made or "focus:<parts>:<db|bw>"), trainingDays,
+ *   profile.name, profile.theme
  *   levels      highest wins
  *   workouts, meals   combined by id; a deletion you made becomes a tombstone
+ *
+ * NOT listed, so never written: hprofile.planStepsSet (this app notes a phase without applying its step goal in cases
+ * where the web app applies it, so the web app must not read ours), profile.pro, the web app's once-only flags
+ * (shiftSeeded ...), meter, and anything this app does not know.
+ *
+ * A GROWING LIST. A phone that synced under a shorter list has no snapshot of what was added since, so everything it
+ * holds would look new and go up over the account. [upgradeSnapshot] first records what the phone holds now; only
+ * changes made after that are uploaded. Raise [ALLOW_LIST] and extend [addedSince] when adding to the list.
  */
 
+/** The web app's MEASURES (cm), COMP and COMP_MORE. */
+private val BODY_LOG = setOf("bodyfat", "muscle", "visceral", "bmi", "ffm", "subfat", "bodywater", "skeletal", "bone", "protein", "bmr", "metage",
+    "waist", "chest", "hips", "neck", "shoulder", "abdomen", "armL", "arm", "forearmL", "forearm", "thighL", "thigh", "calfL", "calf")
 private val HLOG_FIELDS = setOf("weight", "steps", "sleep", "water")
 private val PROFILE_KEYS = listOf("shiftDays", "dislikes", "bread", "sex", "age", "height", "activity", "rate", "adaptive", "wake", "sleepAt", "prayer")
 private val GOAL_KEYS = listOf("waterGoal", "stepGoal", "sleepGoal", "goalWeight")
@@ -27,8 +42,22 @@ private val SHIFT = Regex("shift\\|\\d{4}-\\d{2}-\\d{2}")
 private val LIFE_ENTRY = Regex("(j|ev|hab|g|b|m|v|n|r):.+")
 private val DAY = Regex("\\d{4}-\\d{2}-\\d{2}")
 private val SINGLE = listOf("restSeconds", "warmup", "reminders", "routineId", "trainingDays", "profile.name", "profile.theme")
+private val ADDED_MAPS = setOf("grocery", "stock", "careshop", "videos", "joined")
+private val VIDEO_ID = Regex("[A-Za-z0-9_-]{11}")
+private val FOCUS_ORDER = listOf("core", "legs", "chest", "back", "shoulders", "arms")
+private const val ALLOW_LIST = 2
 
-fun syncedLogField(f: String): Boolean = f in HLOG_FIELDS || f.startsWith("care:") || f.startsWith("cs:") ||
+/** A routine id exactly as the web app writes one: focusRoutine() sorts the parts, and six of them become "full". */
+internal fun webRoutineId(id: String): Boolean {
+    if (!id.startsWith("focus:")) return id.isNotBlank()
+    val parts = focusOf(id)?.parts ?: return false
+    return parts == listOf("full") || (parts.size < FOCUS_ORDER.size && parts == FOCUS_ORDER.filter { it in parts })
+}
+
+/** Was [path] put on the list after the first version of it? */
+private fun addedSince(path: String) = path.substringBefore('.') in ADDED_MAPS || (path.startsWith("hlog.") && path.substringAfter('|') in BODY_LOG)
+
+fun syncedLogField(f: String): Boolean = f in HLOG_FIELDS || f in BODY_LOG || f.startsWith("care:") || f.startsWith("cs:") ||
     (f.startsWith("rt:") && f != "rt:workout" && !f.startsWith("rt:meal:") && !f.startsWith("rt:care:"))
 
 fun syncedProfileKey(k: String) = k in PROFILE_KEYS || k in GOAL_KEYS || SHIFT.matches(k)
@@ -43,7 +72,7 @@ fun syncedPath(path: String): Boolean {
         "hlog" -> DAY.matches(tail.substringBefore('|')) && syncedLogField(tail.substringAfter('|', ""))
         "hprofile" -> syncedProfileKey(tail)
         "life" -> syncedLifeKey(tail)
-        "foods", "current" -> true
+        "foods", "current", "grocery", "stock", "careshop", "videos", "joined" -> true
         else -> false
     }
 }
@@ -80,10 +109,15 @@ fun Store.exportRegs(): Map<String, Any> {
         put("life.$key", if (key == "cfg") v.with("routineId" to null, "trainingDays" to null).takeIf { it.length() > 0 } else v)
     }
     for ((id, f) in savedFoods) put("foods.$id", f)
+    for (k in grocery.keys()) grocery.get(k).takeIf { it is Number || it is JSONObject }?.let { put("grocery.$k", it) }
+    for (k in stock.keys()) put("stock.$k", stock.optJSONObject(k))
+    for (k in careshop.keys()) if (onDmByHand(k)) put("careshop.$k", 1)
+    life("videos")?.let { v -> for (k in v.keys()) (v.opt(k) as? String)?.takeIf { VIDEO_ID.matches(it) }?.let { put("videos.$k", it) } }
+    life("joined")?.let { j -> for (k in j.keys()) (j.opt(k) as? String)?.takeIf { DAY.matches(it) }?.let { put("joined.$k", it) } }
     life("cur")?.let { c -> for (k in c.keys()) put("current.$k", c.optInt(k)) }
     put("restSeconds", restSeconds); put("warmup", warmup); put("reminders", reminders.json())
     val tr = life("tr")
-    put("routineId", tr?.str("routineId")?.takeIf { it.isNotBlank() && !it.startsWith("focus:") })
+    put("routineId", tr?.str("routineId")?.takeIf { webRoutineId(it) })
     tr?.optJSONArray("trainingDays")?.ints()?.takeIf { it.isNotEmpty() }?.let { d -> put("trainingDays", JSONArray(d.map { it % 7 }.sorted())) }   // the web counts Sunday as 0
     put("profile.name", name.takeIf { it.isNotBlank() }); put("profile.theme", theme.takeIf { it.isNotBlank() })
     return out
@@ -127,6 +161,10 @@ fun Store.applyRegister(path: String, value: Any?) {
         head == "life" -> lifePut(tail, (v as? JSONObject)?.let { SyncCore.copyObj(it) })
         head == "foods" -> foodPut(tail, (v as? JSONObject)?.let { SyncCore.copyObj(it) })
         head == "current" -> lifePut("cur", (life("cur") ?: JSONObject()).with(tail to (v as? Number)?.toInt()))
+        head == "grocery" -> groceryPut(tail, SyncCore.copy(v))
+        head == "stock" -> if (v == null || v is JSONObject) stockPut(tail, (v as? JSONObject)?.let { SyncCore.copyObj(it) })
+        head == "careshop" -> careshopPut(tail, v != null && v != 0 && v != false)
+        head == "videos" || head == "joined" -> if (v != null || life(head)?.has(tail) == true) lifePut(head, (life(head) ?: JSONObject()).with(tail to v))
     }
 }
 
@@ -149,6 +187,8 @@ class SyncState(private val dir: File) {
         val tombstones: MutableMap<String, String> = LinkedHashMap(),
         /** Ids that were in an upload we started, so deleting one later counts even if the answer got lost. */
         var sent: Set<String> = emptySet(),
+        /** Which version of the allow-list [snapRegs] was taken with. */
+        var list: Int = ALLOW_LIST,
     )
 
     private val file = File(dir, "state.json")
@@ -165,6 +205,7 @@ class SyncState(private val dir: File) {
             o.optJSONObject("pending")?.let { p -> for (k in p.keys()) p.getJSONObject(k).let { d.pending[k] = Pending(it.opt("v"), it.getString("t")) } }
             o.optJSONObject("tombstones")?.let { t -> for (k in t.keys()) d.tombstones[k] = t.getString(k) }
             d.sent = strings(o.optJSONArray("sent"))
+            d.list = o.optInt("list", 1)
         }
     }.getOrElse { Data() }
 
@@ -175,6 +216,7 @@ class SyncState(private val dir: File) {
         o.put("pending", JSONObject().also { p -> d.pending.forEach { (k, v) -> p.put(k, JSONObject().put("t", v.at).put("v", v.value)) } })
         o.put("tombstones", JSONObject(d.tombstones as Map<*, *>))
         o.put("sent", JSONArray(d.sent))
+        o.put("list", d.list)
         dir.mkdirs()
         val tmp = File(dir, "state.tmp")
         tmp.writeText(o.toString())
@@ -198,6 +240,26 @@ class SyncState(private val dir: File) {
     fun backups(name: String = "backup"): List<File> = (dir.listFiles { f -> f.name.startsWith("$name-") && f.name.endsWith(".json") } ?: emptyArray()).sortedBy { it.name }
 }
 
+/**
+ * The snapshot was taken under a shorter allow-list: add what this phone holds now of the parts added since, so that
+ * none of it is taken for a change. Run before anything else changes (Store does, when it is opened).
+ */
+fun upgradeSnapshot(store: Store, state: SyncState) {
+    val d = state.load()
+    if (d.list >= ALLOW_LIST) return
+    d.snapRegs?.let { old ->
+        val snap = LinkedHashMap(old)
+        for ((p, v) in store.exportRegs()) if (addedSince(p)) snap[p] = v
+        // Focus routines were not written before. A choice made while the account held one was held back too: it stays so.
+        val choice = store.exportRegs()["routineId"] as? String
+        val theirs = d.base?.optJSONObject("data")?.str("routineId").orEmpty()
+        if (choice != null && (choice.startsWith("focus:") || theirs.startsWith("focus:"))) snap["routineId"] = choice
+        d.snapRegs = snap
+    }
+    d.list = ALLOW_LIST
+    state.save(d)
+}
+
 private val ABSENT = Any()
 private fun same(a: Any?, b: Any?) = SyncCore.stable(a ?: ABSENT) == SyncCore.stable(b ?: ABSENT)
 
@@ -206,13 +268,13 @@ private fun same(a: Any?, b: Any?) = SyncCore.stable(a ?: ABSENT) == SyncCore.st
  * so nothing that goes missing for another reason is ever deleted in the account. Does nothing before the first sync or import.
  */
 fun noteChanges(store: Store, state: SyncState, now: String, export: Export = store.exportSync()): SyncState.Data {
+    upgradeSnapshot(store, state)
     val d = state.load()
     val snap = d.snapRegs ?: return d
     val removed = store.removedPaths
-    val focus = d.base?.optJSONObject("data")?.str("routineId")?.startsWith("focus:") == true    // never write over a focus routine
     for (p in export.regs.keys + snap.keys + d.pending.keys) {
         val value = export.regs[p]
-        val changed = !same(value, snap[p]) && (value != null || (p in removed && p !in SINGLE)) && !(p == "routineId" && focus)
+        val changed = !same(value, snap[p]) && (value != null || (p in removed && p !in SINGLE))
         if (!changed) d.pending.remove(p)
         else if (d.pending[p]?.let { same(it.value, value) } != true) d.pending[p] = Pending(value, now)
     }
@@ -249,9 +311,8 @@ fun buildLocal(d: SyncState.Data, export: Export, remote: JSONObject?): LocalDoc
     val data = doc.getJSONObject("data"); val stamps = doc.getJSONObject("stamps"); val deleted = doc.getJSONObject("deleted")
     var contributes = false
     if (remote == null) for ((p, v) in export.regs) { SyncCore.setRegister(data, p, v); contributes = true }
-    val focus = data.str("routineId").startsWith("focus:")
     for ((p, change) in d.pending) {
-        if (!syncedPath(p) || (p == "routineId" && focus)) continue
+        if (!syncedPath(p)) continue
         var value = change.value
         // Keep any part of the reminders this app does not know about.
         if (p == "reminders" && value is JSONObject) value = overlay(data.optJSONObject("reminders"), value)
@@ -288,8 +349,16 @@ fun applyMerged(store: Store, merged: JSONObject, built: Export, reset: Boolean)
     val stamps = merged.optJSONObject("stamps") ?: JSONObject()
     val deleted = merged.optJSONObject("deleted") ?: JSONObject()
     fun edited(p: String) = !same(built.regs[p], now.regs[p])
+    val mine = SyncState(store.syncDir).load().pending.keys                  // what went into this merge from this phone
     store.quietly {
         store.importCloud(data)
+        // importCloud keeps a grocery note or a routine of this phone while the account's has not changed since it was
+        // last seen. For something this phone just sent in, the merged value is the answer, whichever side won.
+        for (p in mine) {
+            if (p.startsWith("grocery.")) store.applyRegister(p, regs[p])
+            val routine = regs[p] as? String
+            if (p == "routineId" && routine != null) store.lifePut("tr", (store.life("tr") ?: JSONObject()).with("routineId" to routine, "acct" to routine))
+        }
         // A number that came from the account is not Health Connect's to replace any more (the web app's rule for typed numbers).
         for ((p, v) in regs) if (p.startsWith("hlog.") && !same(v, now.regs[p])) p.substringAfter('.').let { store.set(it.substringBefore('|'), "hc:" + it.substringAfter('|'), null) }
         // Removed in the account.
@@ -329,7 +398,17 @@ fun noteImport(store: Store, state: SyncState, email: String, doc: JSONObject, v
     val export = store.exportSync()
     val theirs = SyncCore.registers(doc.getJSONObject("data"))
     val d = SyncState.Data(email, version, SyncCore.copyObj(doc), export.regs, SyncCore.COLLECTIONS.flatMapTo(LinkedHashSet()) { export.ids(it) })
-    for ((p, c) in old.pending) if (theirs[p] == null && same(c.value, export.regs[p])) d.pending[p] = c
+    // Also kept: a grocery note or routine the import left as it was here, the account's being the one already seen.
+    val before = old.base?.optJSONObject("data")?.let { SyncCore.registers(it) }
+    val snap = LinkedHashMap(export.regs)
+    for ((p, c) in old.pending) {
+        val kept = (p.startsWith("grocery.") || p == "routineId") && before != null && same(theirs[p], before[p])
+        if ((theirs[p] != null && !kept) || !same(c.value, export.regs[p])) continue
+        d.pending[p] = c
+        // The snapshot holds the account's value, so the change still counts as one.
+        theirs[p]?.takeIf { it != JSONObject.NULL }?.let { snap[p] = it } ?: snap.remove(p)
+    }
+    d.snapRegs = snap
     state.save(d)
-    store.consumeRemoved(store.removedPaths)
+    store.consumeRemoved(store.removedPaths - d.pending.keys)     // a kept removal must still count as yours
 }

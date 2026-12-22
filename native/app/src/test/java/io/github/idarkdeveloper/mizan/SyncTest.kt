@@ -73,19 +73,20 @@ class SyncTest {
         "profile":{"name":"Sam Example-Very-Long-Name Of The Account","theme":"midnight","pro":false},
         "routineId":"foundation","trainingDays":[0,2,4],"restSeconds":60,"warmup":false,
         "reminders":{"daily":{"enabled":true,"time":"07:30","extra":1},"plan":{"enabled":true,"day":6,"time":"18:00"},"water":{"enabled":false,"every":2,"from":"09:00","to":"21:00"}},
-        "current":{"pushups":1},"levels":{"wall-pushups":2,"incline-pushups":1},"joined":{"pushups":"2026-12-01"},
+        "current":{"pushups":1},"levels":{"wall-pushups":2,"incline-pushups":1},"joined":{"pushup-ladder":"2026-12-01"},
         "workouts":[${workout("w1", "2026-12-18T07:00:00.000Z")},${workout("w2", "2026-12-19T07:00:00.000Z")}],
         "meals":[${meal("m1", "2026-12-20T08:00:00.000Z", "Breakfast: Oats")},${meal("m2", "2026-12-20T12:00:00.000Z", "Kebab 🌯")}],
         "hprofile":{"sex":"female","age":30,"height":168,"activity":1.375,"rate":0.75,"adaptive":false,"goalWeight":72.5,"stepGoal":7000,"sleepGoal":465,"waterGoal":2750,
             "shift|2026-12-21":"evening","shiftDays":"1,2,3,4","dislikes":"okra,tea","bread":"roti","wake":"07:15","sleepAt":"23:00",
             "prayer":{"on":true,"lat":50.11,"lon":8.682,"place":"Frankfurt","method":"isna","asr":"hanafi"},
-            "shiftSeeded":1,"dislikesSeeded":1,"breadSeeded":1,"teaSeeded":1,"meter":{"addr":"aa:bb","name":"LYWSD03"}},
-        "hlog":{"$day|weight":80.5,"$day|water":2500,"$day|sleep":437,"$day|steps":8123,"$day|waist":7.25,"$day|bodyfat":31.4,
+            "planStepsSet":7000,"shiftSeeded":1,"dislikesSeeded":1,"breadSeeded":1,"teaSeeded":1,"meter":{"addr":"aa:bb","name":"LYWSD03"}},
+        "hlog":{"$day|weight":80.5,"$day|water":2500,"$day|sleep":437,"$day|steps":8123,"$day|waist":7.25,"$day|bodyfat":31.4,"$day|muscle":44.1,"$day|visceral":9,"$day|bmr":1452,"$day|bmi":28.3,"$day|armL":31,"$day|mood":3,"$day|rt:mobility":1,
             "$day|rt:wake":1,"$day|rt:hab:h1":1,"$day|care:m-am":1,"$day|cs:m-pm":5},
         "foods":{"f1":{"name":"Oats","kcal":380,"protein":13.2,"fat":7}},
-        "grocery":{"2026-12-21|eggs":1,"2026-12-21|spinach":{"b":0.5,"sub":"kale","sb":0.25}},
+        "grocery":{"2026-12-21|eggs":1,"2026-12-21|spinach":{"b":0.5,"sub":"kale","sb":0.25},"2020-01-06|rice":1,"2026-12-21|semolina":{"b":0,"sub":"other","cn":"Bulgur","ck":342,"cp":12.3}},
         "videos":{"wall-pushups":"dQw4w9WgXcQ"},
-        "stock":{"sun":{"name":"SPF 50","size":50,"unit":"ml","perUse":1.25,"left":33.75}},
+        "stock":{"sun":{"name":"SPF 50","size":50,"unit":"ml","perUse":1.25,"left":33.75},
+            "c-k1":{"pid":"c-k1","name":"Shaving gel","brand":"","size":200,"unit":"ml","perUse":2.5,"kind":"hair","left":150,"note":"web only field"}},
         "careshop":{"sun":1},
         "life":{"j:$day":{"mood":3,"energy":7,"good":["tea","",""],"text":"A calm day."},"ev:e1":{"title":"Dentist","day":"$day","start":"14:00","end":"15:00"},
             "hab:h1":{"name":"Read","at":"21:00"},"g:g1":{"title":"Read 24 books","target":24,"value":3,"unit":"books","at":1766000000000,"tone":2},
@@ -205,7 +206,7 @@ class SyncTest {
         val sent = JSONObject(fake.puts.single().first)
         assertEquals(name, 4L, fake.puts.single().second)
         if (expected != null) assertEquals(name, expected.toSortedSet(), diff(richDoc(), sent))
-        sameData(richDoc(), sent, "grocery", "stock", "careshop", "futureThing", "videos", "joined")
+        sameData(richDoc(), sent, "futureThing")
         assertEquals(name, "Up to date", sync(store, fake).message)
         assertEquals(name, 1, fake.puts.size)
         return sent
@@ -276,18 +277,261 @@ class SyncTest {
         val fake = account()
         val store = imported(fake)
         store.set(day, "hc:steps", 1f); store.set(day, "rt:meal:Lunch", 1f); store.set(day, "rt:workout", 1f); store.set(day, "mood", 2f)
-        store.lifePut("gro:2026-12-21", obj("eggs" to true)); store.lifePut("videos", obj("x" to "y")); Content(rule.activity).training(store).join(Content(rule.activity).training(store).challenges.first())
+        store.lifePut("gro:2026-12-21", obj("eggs" to true)); store.hpSet("planStepsSet" to 9000)
         store.changeVoice(false)
         assertEquals("Up to date", sync(store, fake).message)
         assertTrue(fake.puts.isEmpty())
     }
 
-    @Test fun aFocusRoutineIsNeverWrittenOver() {
+    @Test fun aFocusRoutineIsWrittenOnlyWhenChosenHere() {
         val fake = account { data(it).put("routineId", "focus:chest:db") }
         val store = imported(fake)
-        Content(rule.activity).training(store).choosePlan("dumbbell-full")
         assertEquals("Up to date", sync(store, fake).message)
-        assertEquals("focus:chest:db", data(fake.doc).getString("routineId"))
+        assertTrue(fake.puts.isEmpty())
+        Content(rule.activity).training(store).choosePlan("dumbbell-full")
+        assertEquals("Uploaded 1 change", sync(store, fake).message)
+        assertEquals("dumbbell-full", data(fake.doc).getString("routineId"))
+        Content(rule.activity).training(store).toggleFocus("legs", "bw")
+        assertEquals("Uploaded 1 change", sync(store, fake).message)
+        assertEquals("focus:legs:bw", data(fake.doc).getString("routineId"))
+        assertEquals("Up to date", sync(store, fake).message)
+    }
+
+    @Test fun onlyRoutineIdsAsTheWebAppWritesThemGoUp() {
+        for (id in listOf("foundation", "focus:full:db", "focus:legs+arms:bw", "focus:core+legs+chest+back+shoulders:db")) assertTrue(id, webRoutineId(id))
+        for (id in listOf("", "focus:arms+legs:db", "focus:legs+legs:db", "focus:full+legs:db", "focus:core+legs+chest+back+shoulders+arms:db", "focus:neck:db", "focus:legs:kb", "focus:legs"))
+            assertFalse(id, webRoutineId(id))
+        // every choice the routine sheet can make is one of them
+        val t = Content(rule.activity).training(Store(rule.activity))
+        val parts = t.focusParts.map { it.id }
+        for (mask in 0 until (1 shl parts.size)) for (gear in listOf("db", "bw")) assertTrue(webRoutineId(t.focusPlan(parts.filterIndexed { i, _ -> mask and (1 shl i) != 0 }, gear).id))
+    }
+
+    /* ---------- The families added to the list later ---------- */
+
+    private fun training(s: Store) = Content(rule.activity).training(s)
+
+    @Test fun everyListedValueComesOutOfThePhoneAsItWentIn() {
+        val store = imported(account())
+        val mine = store.exportRegs()
+        val theirs = SyncCore.registers(data(richDoc())).filter { (p, v) -> v != null && syncedPath(p) && p != "profile.name" && p != "reminders" }   // both hold more than this app uses
+        for ((p, v) in theirs) assertEquals(p, SyncCore.stable(v), SyncCore.stable(mine[p]))
+        for (p in listOf("grocery.2026-12-21|semolina", "grocery.2026-12-21|eggs", "stock.sun", "stock.c-k1", "careshop.sun", "videos.wall-pushups", "joined.pushup-ladder",
+            "hlog.$day|bodyfat", "hlog.$day|visceral", "hlog.$day|armL", "hlog.$day|rt:mobility", "hlog.$day|rt:hab:h1")) assertTrue(p, p in theirs)
+        assertFalse(syncedPath("hprofile.planStepsSet")); assertFalse(syncedPath("hlog.$day|mood")); assertFalse(syncedPath("profile.pro"))
+    }
+
+    @Test fun eachNewFamilyWritesOnlyItself() {
+        one("tick grocery", reg("grocery.2026-12-21|milk")) { it.tickGrocery("2026-12-21", "milk", true) }
+        one("untick grocery", reg("grocery.2026-12-21|eggs")) { it.tickGrocery("2026-12-21", "eggs", false) }
+        val bought = one("bought", reg("grocery.2026-12-21|milk")) { it.saveGrocery("2026-12-21", "milk", 1.5, null, null) }
+        assertEquals("""{"b":1.5}""", data(bought).getJSONObject("grocery").getJSONObject("2026-12-21|milk").toString())
+        one("clear the week", reg("grocery.2026-12-21|eggs") + reg("grocery.2026-12-21|spinach") + reg("grocery.2026-12-21|semolina")) { it.clearGrocery("2026-12-21") }
+
+        val used = one("use a product", reg("stock.sun")) { it.useProducts(listOf("sun"), 1) }
+        assertEquals(32.5, data(used).getJSONObject("stock").getJSONObject("sun").getDouble("left"), 0.0)
+        val refilled = one("new pack", reg("stock.c-k1")) { it.stockRefill("c-k1") }
+        assertEquals("web only field", data(refilled).getJSONObject("stock").getJSONObject("c-k1").getString("note"))
+        var id = ""
+        val added = one("own product") { id = it.addCustomProduct("Gel", 200.0, "ml", 2.0, "hair", 1_766_000_000_000)!! }
+        assertEquals((reg("stock.$id")).toSortedSet(), diff(richDoc(), added))
+        assertEquals(SyncCore.stable(obj("pid" to id, "name" to "Gel", "brand" to "", "size" to 200, "unit" to "ml", "perUse" to 2, "kind" to "hair", "left" to 200)),
+            SyncCore.stable(data(added).getJSONObject("stock").getJSONObject(id)))
+        one("remove a product", reg("stock.sun") + reg("careshop.sun")) { it.stockRemove("sun") }
+        one("on the dm list", reg("careshop.c-k1")) { it.careshopPut("c-k1", true) }
+        one("off the dm list", reg("careshop.sun")) { it.careshopPut("sun", false) }
+
+        one("own video", reg("videos.db-goblet")) { training(it).setVideo("db-goblet", "abcdefghijk") }
+        val suggested = one("suggested video again", reg("videos.wall-pushups")) { training(it).setVideo("wall-pushups", null) }
+        assertFalse(data(suggested).getJSONObject("videos").has("wall-pushups"))
+
+        val joined = one("join a challenge", reg("joined.pullup-ladder")) { s -> training(s).let { t -> t.join(t.challenges.first { it.id == "pullup-ladder" }) } }
+        assertEquals(todayKey(), data(joined).getJSONObject("joined").getString("pullup-ladder"))
+
+        val body = one("body fat", reg("hlog.$day|bodyfat")) { it.setByHand(day, "bodyfat", 30.9f) }
+        assertEquals("30.9", data(body).getJSONObject("hlog").get("$day|bodyfat").toString())
+        one("waist", reg("hlog.2026-12-22|waist")) { it.setByHand("2026-12-22", "waist", 82.3f) }
+        one("remove a measurement", reg("hlog.$day|armL")) { it.setByHand(day, "armL", null) }
+        one("mobility", reg("hlog.2026-12-22|rt:mobility")) { it.set("2026-12-22", "rt:mobility", 1f) }
+        one("focus routine", reg("routineId")) { training(it).toggleFocus("arms", "db") }
+    }
+
+    /** One register changed by the web and one by the phone, then the same register by both, each side newer once. */
+    private class Two(val phonePath: String, val webPath: String, val web: Any?, val phone: (Store) -> Unit, val webSame: Any?)
+
+    private val families by lazy {
+        fun sun(left: Int) = JSONObject("""{"name":"SPF 50","size":50,"unit":"ml","perUse":1.25,"left":$left}""")
+        listOf(
+            Two("grocery.2026-12-21|eggs", "grocery.2026-12-21|spinach", JSONObject("""{"b":2}"""), { it.saveGrocery("2026-12-21", "eggs", 6.0, null, null) }, JSONObject("""{"b":12}""")),
+            Two("stock.sun", "stock.c-k1", null, { it.stockAdjust("sun", -5.0) }, sun(11)),
+            Two("careshop.sun", "careshop.c-k1", 1, { it.careshopPut("sun", false) }, 1),
+            Two("videos.wall-pushups", "videos.db-goblet", "bbbbbbbbbbb", { training(it).setVideo("wall-pushups", "ccccccccccc") }, "ddddddddddd"),
+            Two("hlog.$day|bodyfat", "hlog.$day|waist", 80, { it.setByHand(day, "bodyfat", 29.5f) }, 33),
+        )
+    }
+
+    private fun webWrites(fake: Fake, path: String, value: Any?, at: String) {
+        fake.text = fake.doc.also { SyncCore.setRegister(data(it), path, value); it.getJSONObject("stamps").put(path, at) }.toString()
+        fake.version++
+    }
+
+    private fun held(store: Store, path: String) = SyncCore.stable(store.exportRegs()[path])
+
+    @Test fun changesToDifferentKeysBothSurvive() {
+        for (f in families) {
+            val fake = account(); val store = imported(fake)
+            f.phone(store)
+            webWrites(fake, f.webPath, f.web, "2026-12-22T10:00:30.000Z")
+            val sentValue = held(store, f.phonePath)
+            assertTrue(f.phonePath, sync(store, fake).ok)
+            val regs = SyncCore.registers(data(fake.doc))
+            assertEquals(f.phonePath, sentValue, SyncCore.stable(regs[f.phonePath]))
+            assertEquals(f.webPath, SyncCore.stable(f.web), SyncCore.stable(regs[f.webPath]))
+            assertEquals(f.webPath, SyncCore.stable(f.web), held(store, f.webPath))
+            assertEquals(f.phonePath, sentValue, held(store, f.phonePath))
+            val puts = fake.puts.size
+            assertEquals("Up to date", sync(store, fake).message); assertEquals(puts, fake.puts.size)
+        }
+    }
+
+    @Test fun onTheSameKeyTheNewerChangeWins() {
+        for (f in families) for (webIsNewer in listOf(true, false)) {
+            val fake = account(); val store = imported(fake)
+            f.phone(store)
+            clock = Instant.parse("2026-12-22T11:00:00Z")
+            Sync(store, { fake }, { clock }).note()
+            val phoneValue = held(store, f.phonePath)
+            webWrites(fake, f.phonePath, f.webSame, if (webIsNewer) "2026-12-22T11:30:00.000Z" else "2026-12-22T10:30:00.000Z")
+            assertTrue(f.phonePath, sync(store, fake).ok)
+            val expected = if (webIsNewer) SyncCore.stable(f.webSame) else phoneValue
+            val label = "${f.phonePath} webIsNewer=$webIsNewer"
+            assertEquals(label, expected, SyncCore.stable(SyncCore.registers(data(fake.doc))[f.phonePath]))
+            assertEquals(label, expected, held(store, f.phonePath))
+            val puts = fake.puts.size
+            assertEquals("Up to date", sync(store, fake).message); assertEquals(label, puts, fake.puts.size)
+        }
+    }
+
+    @Test fun aNewerWebValueWinsEvenWhenItIsTheOneLastSeen() {
+        for (path in listOf("grocery.2026-12-21|eggs", "routineId")) {
+            val fake = account(); val store = imported(fake)
+            if (path == "routineId") training(store).choosePlan("dumbbell-full") else store.tickGrocery("2026-12-21", "eggs", false)
+            clock = Instant.parse("2026-12-22T11:00:00Z"); Sync(store, { fake }, { clock }).note()
+            val before = SyncCore.registers(data(richDoc()))[path]
+            webWrites(fake, path, before, "2026-12-22T11:30:00.000Z")
+            assertTrue(sync(store, fake).ok)
+            assertEquals(path, SyncCore.stable(before), held(store, path))
+            assertEquals("Up to date", sync(store, fake).message)
+        }
+    }
+
+    @Test fun removalsInTheAccountReachThePhone() {
+        val fake = account(); val store = imported(fake)
+        val gone = listOf("grocery.2026-12-21|eggs", "stock.sun", "careshop.sun", "videos.wall-pushups", "joined.pushup-ladder", "hlog.$day|waist")
+        for (p in gone) webWrites(fake, p, null, "2026-12-22T10:00:30.000Z")
+        assertEquals("Up to date", sync(store, fake).message)
+        for (p in gone) assertNull(p, store.exportRegs()[p])
+        assertEquals("Up to date", sync(store, fake).message); assertTrue(fake.puts.isEmpty())
+    }
+
+    @Test fun oldGroceryRecordsTidiedAwayHereStayInTheAccount() {
+        val fake = account(); val store = imported(fake)
+        store.saveGrocery("2026-12-21", "milk", 1.0, null, null)
+        assertNull(store.grocery.opt("2020-01-06|rice"))
+        assertTrue(sync(store, fake).ok)
+        assertEquals(reg("grocery.2026-12-21|milk").toSortedSet(), diff(richDoc(), fake.doc))
+        assertNull(store.grocery.opt("2020-01-06|rice"))
+        assertEquals("Up to date", sync(store, fake).message)
+    }
+
+    @Test fun aGroceryChangeWaitingThroughAnImportStillGoesUp() {
+        val fake = account(); val store = imported(fake)
+        store.tickGrocery("2026-12-21", "eggs", false)
+        Sync(store, { fake }, { clock }).note()
+        store.importCloud(data(fake.doc)); noteImport(store, SyncState(store.syncDir), me, fake.doc, fake.version)
+        assertTrue(sync(store, fake).ok)
+        assertEquals(reg("grocery.2026-12-21|eggs").toSortedSet(), diff(richDoc(), fake.doc))
+    }
+
+    @Test fun whatIsNotOnTheListPassesThroughAnUploadUntouched() {
+        val fake = account(); val store = imported(fake)
+        store.set(day, "mood", 1f); store.hpSet("planStepsSet" to 9000); store.hpSet("meter" to "mine")
+        store.useProducts(listOf("sun"), 1); store.changeRest(120)
+        assertTrue(sync(store, fake).ok)
+        val a = SyncCore.registers(data(richDoc())); val b = SyncCore.registers(data(fake.doc))
+        for (p in a.keys + b.keys) if (!syncedPath(p)) assertEquals(p, SyncCore.stable(a[p]), SyncCore.stable(b[p]))
+        sameData(richDoc(), fake.doc, "futureThing", "profile")
+        val text = fake.puts.single().first
+        for (piece in listOf("\"planStepsSet\":7000", "\"meter\":{", "\"$day|mood\":3", "\"note\":\"web only field\"", "\"shiftSeeded\":1")) assertTrue(piece, text.contains(piece))
+    }
+
+    /** A phone that synced before these parts were on the list: its snapshot has none of them. */
+    private fun asTheOldList(store: Store) {
+        val state = SyncState(store.syncDir)
+        val d = state.load()
+        val body = Regex("hlog\\..*\\|(bodyfat|muscle|visceral|bmr|bmi|armL|waist)")
+        d.snapRegs = d.snapRegs!!.filterKeys { it.substringBefore('.') !in listOf("grocery", "stock", "careshop", "videos", "joined") && !body.matches(it) && !(it == "routineId" && d.base!!.getJSONObject("data").getString("routineId").startsWith("focus:")) }
+        d.list = 1
+        state.save(d)
+    }
+
+    @Test fun aLongerListUploadsNothingThatWasAlreadyThere() {
+        val fake = account(); val store = imported(fake)
+        // things that differ from the account from before, never stamped
+        store.stockAdjust("sun", -10.0); store.stockRemove("c-k1"); store.setByHand(day, "bodyfat", 20f); store.setByHand("2026-12-22", "neck", 38f)
+        store.consumeRemoved(store.removedPaths)
+        asTheOldList(store)
+        val opened = Store(rule.activity)
+        assertEquals("Up to date", sync(opened, fake).message)
+        assertTrue(fake.puts.isEmpty())
+        assertEquals(31.4f, opened.get(day, "bodyfat"))          // the account's, as before
+        // a change from now on goes up, and only it
+        opened.careshopPut("c-k1", true)
+        assertEquals("Uploaded 1 change", sync(opened, fake).message)
+        assertEquals(reg("careshop.c-k1").toSortedSet(), diff(richDoc(), fake.doc))
+    }
+
+    @Test fun anOldFocusChoiceIsNotSentByTheUpgrade() {
+        for ((theirs, mine) in listOf("focus:chest:db" to "dumbbell-full", "foundation" to "focus:legs:db", "focus:chest:db" to "focus:chest:db")) {
+            val fake = account { data(it).put("routineId", theirs) }
+            val store = imported(fake)
+            training(store).choosePlan(mine)
+            asTheOldList(store)
+            val opened = Store(rule.activity)
+            assertEquals("$theirs $mine", "Up to date", sync(opened, fake).message)
+            assertTrue(fake.puts.isEmpty())
+        }
+    }
+
+    @Test fun healthConnectBodyFatFollowsTheRuleForWeight() {
+        val fake = account(); val store = imported(fake)
+        Health.put(store, "2026-12-22", "bodyfat", 30.2f); Health.put(store, "2026-12-22", "weight", 80.1f)
+        Health.put(store, day, "bodyfat", 12f)                     // the account's number is never replaced
+        assertEquals(31.4f, store.get(day, "bodyfat"))
+        assertEquals("Uploaded 2 changes", sync(store, fake).message)
+        assertEquals(reg("hlog.2026-12-22|bodyfat") + reg("hlog.2026-12-22|weight"), diff(richDoc(), fake.doc))
+        // a number brought in over one of Health Connect's is no longer Health Connect's
+        store.importCloud(JSONObject("""{"hlog":{"2026-12-22|bodyfat":28}}"""))
+        Health.put(store, "2026-12-22", "bodyfat", 30.2f)
+        assertEquals(28f, store.get("2026-12-22", "bodyfat"))
+    }
+
+    @Test fun aPhasesStepGoalIsRaisedOnlyOnce() {
+        val store = blankStore()
+        store.seedPlan(85f, 7000); store.seedPlan(85f, 9000)
+        assertEquals(9000f, store.stepGoal)
+        store.changeGoals(steps = 8500f); store.hpSet("planStepsSet" to 7000)     // a sync brought the web app's older note back
+        store.seedPlan(85f, 9000)
+        assertEquals(8500f, store.stepGoal)
+    }
+
+    @Test fun challengesJoinedAsATimeBecomeADay() {
+        val store = blankStore()
+        rule.activity.getSharedPreferences("mizan", 0).edit().remove("joinedDays")
+            .putString("life", """{"joined":{"pushup-ladder":"2026-12-01T12:00:00.000Z","squat-ladder":"2026-11-30"}}""").commit()
+        val again = Store(rule.activity)
+        assertEquals("""{"pushup-ladder":"2026-12-01","squat-ladder":"2026-11-30"}""", SyncCore.stable(again.life("joined")))
+        assertTrue(again.removedPaths.isEmpty())
     }
 
     @Test fun somethingThatVanishedWithoutYouRemovingItIsNotDeleted() {

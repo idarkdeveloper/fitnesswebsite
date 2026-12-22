@@ -1,6 +1,7 @@
 package io.github.idarkdeveloper.mizan.data
 
 import android.app.AlarmManager
+import android.app.Notification
 import android.app.NotificationChannel
 import android.app.NotificationManager
 import android.app.PendingIntent
@@ -9,57 +10,203 @@ import android.content.Context
 import android.content.Intent
 import android.os.Build
 import io.github.idarkdeveloper.mizan.MainActivity
+import org.json.JSONObject
+import java.time.LocalDate
+import java.time.LocalDateTime
 import java.time.LocalTime
-import java.util.Calendar
-
-private const val CHANNEL = "water"
-private const val TICK = "io.github.idarkdeveloper.mizan.WATER_TICK"
-private const val GLASS = "io.github.idarkdeveloper.mizan.WATER_GLASS"
-private const val NOTE_ID = 3000
+import java.time.ZoneId
 
 /**
- * The water reminder: every two hours between 09:00 and 21:00, if you are still under your goal,
- * a notification with a "+ Glass" button that logs 250 ml without opening the app.
+ * The reminder settings, in the shape of the web app's synced `reminders` object:
+ * { daily: { enabled, time }, plan: { enabled, day (0 = Sunday .. 6), time }, water: { enabled, every (hours), from, to } }.
  */
-object Reminders {
-    private fun pending(context: Context, action: String, code: Int) = PendingIntent.getBroadcast(
-        context, code, Intent(context, ReminderReceiver::class.java).setAction(action), PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE)
+data class ReminderSettings(
+    val daily: Daily = Daily(), val plan: Plan = Plan(), val water: Water = Water(),
+) {
+    data class Daily(val enabled: Boolean = false, val time: String = "18:00")
+    data class Plan(val enabled: Boolean = true, val day: Int = 5, val time: String = "18:00")
+    data class Water(val enabled: Boolean = false, val every: Double = 2.0, val from: String = "09:00", val to: String = "21:00")
 
-    /** Turn the repeating check on or off to match the setting. Safe to call any time (app start, after a restart of the phone). */
-    fun schedule(context: Context, enabled: Boolean) {
-        val alarms = context.getSystemService(Context.ALARM_SERVICE) as AlarmManager
-        val tick = pending(context, TICK, 1)
-        alarms.cancel(tick)
-        if (!enabled) return
-        val next = Calendar.getInstance().apply { add(Calendar.HOUR_OF_DAY, 1); set(Calendar.MINUTE, 0); set(Calendar.SECOND, 0) }
-        alarms.setInexactRepeating(AlarmManager.RTC_WAKEUP, next.timeInMillis, 2 * AlarmManager.INTERVAL_HOUR, tick)
-    }
+    fun json(): JSONObject = obj(
+        "daily" to obj("enabled" to daily.enabled, "time" to daily.time),
+        "plan" to obj("enabled" to plan.enabled, "day" to plan.day, "time" to plan.time),
+        "water" to obj("enabled" to water.enabled, "every" to water.every, "from" to water.from, "to" to water.to),
+    )
 
-    internal fun notify(context: Context, store: Store) {
-        val manager = context.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
-        val day = todayKey(); val had = store.get(day, "water") ?: 0f
-        val hour = LocalTime.now().hour
-        if (hour < 9 || hour > 21 || had >= store.waterGoal) { manager.cancel(NOTE_ID); return }
-        if (Build.VERSION.SDK_INT >= 26) manager.createNotificationChannel(NotificationChannel(CHANNEL, "Water reminder", NotificationManager.IMPORTANCE_DEFAULT))
-        val open = PendingIntent.getActivity(context, 2, Intent(context, MainActivity::class.java), PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE)
-        val litres = { ml: Float -> "%.2f".format(java.util.Locale.UK, ml / 1000f).trimEnd('0').trimEnd('.') }
-        val text = if (had > 0f) "${litres(had)} of ${litres(store.waterGoal)} L so far today. Have a glass now." else "Nothing logged yet today. Start with a glass."
-        @Suppress("DEPRECATION")
-        val builder = if (Build.VERSION.SDK_INT >= 26) android.app.Notification.Builder(context, CHANNEL) else android.app.Notification.Builder(context)
-        val note = builder.setSmallIcon(android.R.drawable.ic_popup_reminder).setContentTitle("Drink water").setContentText(text)
-            .setContentIntent(open).setAutoCancel(true)
-            .addAction(android.app.Notification.Action.Builder(null, "+ Glass (250 ml)", pending(context, GLASS, 3)).build()).build()
-        runCatching { manager.notify(NOTE_ID, note) }      // without the notification permission this does nothing
+    companion object {
+        fun from(o: JSONObject?): ReminderSettings {
+            val d = o?.optJSONObject("daily"); val p = o?.optJSONObject("plan"); val w = o?.optJSONObject("water")
+            return ReminderSettings(
+                Daily(d?.optBoolean("enabled") ?: false, d?.optString("time", "18:00") ?: "18:00"),
+                Plan(p?.optBoolean("enabled", true) ?: true, p?.optInt("day", 5) ?: 5, p?.optString("time", "18:00") ?: "18:00"),
+                Water(w?.optBoolean("enabled") ?: false, w?.optDouble("every", 2.0) ?: 2.0, w?.optString("from", "09:00") ?: "09:00", w?.optString("to", "21:00") ?: "21:00"),
+            )
+        }
     }
 }
 
-class ReminderReceiver : BroadcastReceiver() {
-    override fun onReceive(context: Context, intent: Intent) {
-        val store = Store(context.applicationContext)
-        when (intent.action) {
-            Intent.ACTION_BOOT_COMPLETED -> Reminders.schedule(context, store.waterReminder)
-            TICK -> if (store.waterReminder) Reminders.notify(context, store)
-            GLASS -> { val day = todayKey(); store.set(day, "water", (store.get(day, "water") ?: 0f) + 250f); Reminders.notify(context, store); DayWidget.refresh(context) }
+/* ---------- When each reminder is next due, as plain functions so they can be tested ---------- */
+
+private fun timeOf(text: String, fallback: LocalTime = LocalTime.of(18, 0)): LocalTime = runCatching { LocalTime.parse(text) }.getOrDefault(fallback)
+
+/** The first of [times] after [now] on a day that [wanted] accepts, looking 28 days ahead. */
+fun nextFire(now: LocalDateTime, times: List<LocalTime>, wanted: (LocalDate) -> Boolean): LocalDateTime? {
+    for (i in 0L..28L) {
+        val day = now.toLocalDate().plusDays(i)
+        if (!wanted(day)) continue
+        times.sorted().map { day.atTime(it) }.firstOrNull { it.isAfter(now) }?.let { return it }
+    }
+    return null
+}
+
+/** The web app's waterSlots(): every N hours from `from` until `to`, at most 24 a day. */
+fun waterTimes(w: ReminderSettings.Water): List<LocalTime> {
+    val step = maxOf(30, Math.round(w.every * 60).toInt())
+    val to = timeOf(w.to, LocalTime.of(21, 0)).toSecondOfDay() / 60
+    var t = timeOf(w.from, LocalTime.of(9, 0)).toSecondOfDay() / 60
+    val out = mutableListOf<LocalTime>()
+    while (t <= to && out.size < 24) { out += LocalTime.of(t / 60, t % 60); t += step }
+    return out
+}
+
+/** Is [now] between the first and (up to an hour after) the last reminder of the day? */
+fun inWaterHours(w: ReminderSettings.Water, now: LocalTime): Boolean {
+    val times = waterTimes(w); if (times.isEmpty()) return false
+    fun minutes(t: LocalTime) = t.toSecondOfDay() / 60
+    return minutes(now) in minutes(times.first())..minutes(times.last()) + 59
+}
+
+/** Training days only, and not on a day you have already trained. [trainingDays]: 1 = Monday .. 7 = Sunday. */
+fun nextWorkout(now: LocalDateTime, s: ReminderSettings.Daily, trainingDays: List<Int>, trained: (LocalDate) -> Boolean): LocalDateTime? =
+    if (!s.enabled) null else nextFire(now, listOf(timeOf(s.time))) { it.dayOfWeek.value in trainingDays && !trained(it) }
+
+fun nextPlan(now: LocalDateTime, s: ReminderSettings.Plan): LocalDateTime? =
+    if (!s.enabled) null else nextFire(now, listOf(timeOf(s.time))) { it.dayOfWeek.value % 7 == s.day }
+
+/** [reachedToday]: the water goal is already met, so nothing more today. */
+fun nextWater(now: LocalDateTime, s: ReminderSettings.Water, reachedToday: Boolean): LocalDateTime? =
+    if (!s.enabled) null else nextFire(now, waterTimes(s)) { !(reachedToday && it == now.toLocalDate()) }
+
+/* ---------- Wording, from the web app ---------- */
+
+fun trainText(names: List<String>): String = if (names.isEmpty()) "Today's session is waiting. A few sets is all it takes!"
+else "${if (names.size > 1) "${names.dropLast(1).joinToString(", ")} and ${names.last()}" else names[0]} today. A few sets is all it takes!"
+
+/** From Friday it is about next week's shopping. [day]: 0 = Sunday. */
+fun planTitle(day: Int): String = if ((day + 6) % 7 >= 4) "Groceries for next week" else "This week's groceries"
+
+fun planText(day: Int): String = "${if ((day + 6) % 7 >= 4) "Next week's" else "This week's"} meal plan is ready." +
+    when (day) { 6 -> " Shops are closed tomorrow, so get the groceries today."; 5 -> " Check the grocery list and shop tomorrow."; else -> " Time to get the groceries." }
+
+fun litresText(ml: Float): String = "%.2f".format(java.util.Locale.UK, ml / 1000f).trimEnd('0').trimEnd('.')
+
+fun waterText(had: Float, goal: Float): String =
+    if (had > 0f) "${litresText(had)} of ${litresText(goal)} L so far today. Have a glass now." else "Nothing logged yet today. Start with a glass, your goal is ${litresText(goal)} L."
+
+/* ---------- The phone side ---------- */
+
+private const val WORKOUT = "io.github.idarkdeveloper.mizan.REMIND_WORKOUT"
+private const val PLAN = "io.github.idarkdeveloper.mizan.REMIND_PLAN"
+private const val WATER = "io.github.idarkdeveloper.mizan.WATER_TICK"
+private const val GLASS = "io.github.idarkdeveloper.mizan.WATER_GLASS"
+
+private enum class Channel(val id: String, val title: String, val about: String, val high: Boolean, val note: Int, val tab: Int) {
+    WORKOUT_C("workout", "Workout reminders", "On your training days, at the time you chose", true, 1000, 0),
+    WATER_C("water", "Water reminders", "Every few hours until you reach your water goal", false, 3000, 0),
+    PLAN_C("mealplan", "Meal plan reminder", "Once a week, to plan meals and groceries", false, 2000, 2),
+}
+
+/**
+ * Workout, meal plan and water reminders. Each kind has one alarm set for its next time; when it goes off the
+ * notification is shown (if still wanted) and the next one is set. Alarms are the inexact kind, so Android may
+ * deliver them a few minutes late.
+ */
+object Reminders {
+    /** The extra on the notification's intent that says which tab to open. */
+    const val TAB = "tab"
+
+    private fun broadcast(context: Context, action: String, code: Int) = PendingIntent.getBroadcast(
+        context, code, Intent(context, ReminderReceiver::class.java).setAction(action), PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE)
+
+    /** Set (or cancel) all three alarms from the settings. Safe to call any time. */
+    fun schedule(context: Context, store: Store = Store(context.applicationContext), content: Content = Content(context.applicationContext)) {
+        runCatching {
+            channels(context)
+            val alarms = context.getSystemService(Context.ALARM_SERVICE) as AlarmManager
+            val now = LocalDateTime.now()
+            val s = store.reminders
+            fun set(action: String, code: Int, at: LocalDateTime?) {
+                val pending = broadcast(context, action, code)
+                if (at == null) alarms.cancel(pending)
+                else alarms.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, at.atZone(ZoneId.systemDefault()).toInstant().toEpochMilli(), pending)
+            }
+            val training = if (s.daily.enabled) content.training(store) else null
+            set(WORKOUT, 10, training?.let { t -> nextWorkout(now, s.daily, t.days) { t.didWorkout(it.toString()) } })
+            set(PLAN, 11, nextPlan(now, s.plan))
+            set(WATER, 1, nextWater(now, s.water, (store.get(todayKey(), "water") ?: 0f) >= store.waterGoal))
         }
     }
+
+    private fun channels(context: Context) {
+        if (Build.VERSION.SDK_INT < 26) return
+        val manager = context.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
+        Channel.entries.forEach { c ->
+            manager.createNotificationChannel(NotificationChannel(c.id, c.title, if (c.high) NotificationManager.IMPORTANCE_HIGH else NotificationManager.IMPORTANCE_DEFAULT).apply { description = c.about; enableVibration(true) })
+        }
+    }
+
+    private fun post(context: Context, c: Channel, title: String, text: String, action: Notification.Action? = null) {
+        channels(context)
+        val manager = context.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
+        val open = PendingIntent.getActivity(context, c.note,
+            Intent(context, MainActivity::class.java).putExtra(TAB, c.tab).addFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP or Intent.FLAG_ACTIVITY_CLEAR_TOP),
+            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE)
+        @Suppress("DEPRECATION")
+        val builder = if (Build.VERSION.SDK_INT >= 26) Notification.Builder(context, c.id) else Notification.Builder(context)
+        builder.setSmallIcon(android.R.drawable.ic_popup_reminder).setContentTitle(title).setContentText(text).setStyle(Notification.BigTextStyle().bigText(text))
+            .setContentIntent(open).setAutoCancel(true)
+        action?.let { builder.addAction(it) }
+        runCatching { manager.notify(c.note, builder.build()) }      // without the notification permission this does nothing
+    }
+
+    /** "Send a test notification" in Profile. */
+    fun test(context: Context) = post(context, Channel.WORKOUT_C, "Reminders are on ✅", "Test notification: reminders are working.")
+
+    internal fun workout(context: Context, store: Store, content: Content, day: String = todayKey()) {
+        val t = content.training(store)
+        if (!store.reminders.daily.enabled || t.session(day).isEmpty() || t.didWorkout(day)) return
+        post(context, Channel.WORKOUT_C, "Time to train", trainText(t.session(day).map { it.name }))
+    }
+
+    internal fun plan(context: Context, store: Store) {
+        if (!store.reminders.plan.enabled) return
+        val day = LocalDate.now().dayOfWeek.value % 7
+        post(context, Channel.PLAN_C, planTitle(day), planText(day))
+    }
+
+    internal fun water(context: Context, store: Store) {
+        val manager = context.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
+        val had = store.get(todayKey(), "water") ?: 0f
+        if (!store.reminders.water.enabled || had >= store.waterGoal) { manager.cancel(Channel.WATER_C.note); return }
+        post(context, Channel.WATER_C, "Drink water", waterText(had, store.waterGoal),
+            Notification.Action.Builder(null, "+ Glass (250 ml)", broadcast(context, GLASS, 3)).build())
+    }
+
+    /** Handle one alarm, button press or system event. */
+    internal fun receive(context: Context, action: String?) {
+        val store = Store(context); val content = Content(context)
+        when (action) {
+            WORKOUT -> workout(context, store, content)
+            PLAN -> plan(context, store)
+            // a very late alarm (the phone was off or dozing) must not nudge in the middle of the night
+            WATER -> if (inWaterHours(store.reminders.water, LocalTime.now())) water(context, store)
+            GLASS -> { val day = todayKey(); store.set(day, "water", (store.get(day, "water") ?: 0f) + 250f); water(context, store); DayWidget.refresh(context) }
+        }
+        schedule(context, store, content)
+    }
+}
+
+/** Alarms, the "+ Glass" button, and setting the alarms again after a restart, an update or a clock change. */
+class ReminderReceiver : BroadcastReceiver() {
+    override fun onReceive(context: Context, intent: Intent) = Reminders.receive(context.applicationContext, intent.action)
 }

@@ -124,7 +124,7 @@ fun TodayScreen(store: Store, content: Content, onRoutine: () -> Unit, onWorkout
                 "Sleep" to ((sleep ?: 0f) / store.sleepGoal),
                 "Care" to (if (care.isEmpty()) 0f else care.count { isDone(store, day, "care:${it.id}") } / care.size.toFloat()),
             ),
-            streak = streak(store, day),
+            streak = training.streak().current,
             onName = { editing = "name" },
         )
         val (done, total) = myDay(store, content, day)
@@ -152,10 +152,10 @@ fun TodayScreen(store: Store, content: Content, onRoutine: () -> Unit, onWorkout
                 val steps = session.map { it to it.steps[training.current(it)] }
                 Photo(content, listOf(steps[0].second.id, steps[0].first.id, steps[0].first.steps[0].id), Modifier.fillMaxWidth().padding(top = 8.dp).height(170.dp))
                 Text(steps.joinToString(" · ") { it.second.name }, style = MaterialTheme.typography.titleMedium, color = Garden.Text, modifier = Modifier.padding(top = 10.dp))
-                Text("${session.size} exercises · about ${session.sumOf { l -> training.target(l.steps[training.current(l)]).first } * 2 + 4} min", color = Garden.Muted)
+                Text("${session.size} exercises · about ${training.minutes(session)} min", color = Garden.Muted)
                 Spacer(Modifier.height(10.dp))
                 if (training.didWorkout(day)) Text("Done for today. Well done.", color = Garden.Leaf, fontWeight = FontWeight.Bold)
-                else BigButton("Start workout") { onWorkout(true) }
+                BigButton(if (training.didWorkout(day)) "Train again" else "Start workout") { onWorkout(true) }
             }
             TextButton(onClick = { onWorkout(false) }) { Text(if (session.isEmpty()) "See all exercises" else "See the exercises") }
         }
@@ -491,12 +491,4 @@ internal fun TextDialog(title: String, current: String, onDismiss: () -> Unit, o
         confirmButton = { Button(onClick = { onSave(text) }) { Text("Save") } },
         dismissButton = { TextButton(onClick = onDismiss) { Text("Cancel") } },
     )
-}
-
-/** Days in a row, ending today or yesterday, on which you ticked or logged anything. */
-private fun streak(store: Store, day: String): Int {
-    fun active(d: String) = store.active(d)
-    var d = LocalDate.parse(day); if (!active(d.toString())) d = d.minusDays(1)
-    var n = 0; while (n < 400 && active(d.toString())) { n++; d = d.minusDays(1) }
-    return n
 }

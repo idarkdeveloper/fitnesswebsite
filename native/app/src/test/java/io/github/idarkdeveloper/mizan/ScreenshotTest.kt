@@ -67,17 +67,24 @@ class ScreenshotTest {
         Thread.sleep(1200); shot("today-workout")
         rule.onNodeWithText("Breakfast").performScrollTo().performClick()            // tick a meal on Today
         assertEquals(1f, Store(rule.activity).get(day, "rt:meal:Breakfast"))
+        rule.mainClock.advanceTimeBy(5200)                                           // let the "Added" message go: it covers the buttons under it
         shot("today-food")
         rule.onNodeWithText("Start workout").performScrollTo().performClick()
         shot("workout")
         var guard = 0
-        while (!Store(rule.activity).let { it.life("w:$day") != null } && guard++ < 40) {
-            rule.onNodeWithText("Set done").performScrollTo().performClick()
-            runCatching { rule.onNodeWithText("Skip rest").performClick() }
+        fun there(text: String) = rule.onAllNodesWithText(text, substring = true).fetchSemanticsNodes().isNotEmpty()
+        rule.onNodeWithText("Skip").performClick()                                   // the warm-up
+        while (Store(rule.activity).lifeList("wo:").isEmpty() && guard++ < 80) {
+            when {
+                there("· Skip") -> rule.onNodeWithText("· Skip", substring = true).performScrollTo().performClick()
+                there("Set done") -> rule.onNodeWithText("Set done").performScrollTo().performClick()
+                else -> rule.onNodeWithText("✓ Finish workout").performScrollTo().performClick()
+            }
         }
         shot("workout-done")
         assertEquals(1f, Store(rule.activity).get(day, "rt:workout"))
-        rule.onNodeWithText("Back to Exercise").performClick()
+        rule.onNodeWithText("Done").performScrollTo().performClick()                 // back to Today, as in the web app
+        rule.onNodeWithText("Exercise").performClick()
         rule.onNodeWithTag("ladder-pushups").performScrollTo()
         Thread.sleep(1500); shot("exercise-grid")                                   // photos load off the main thread
         assertEquals(true, content.hasPicture("pushups"))

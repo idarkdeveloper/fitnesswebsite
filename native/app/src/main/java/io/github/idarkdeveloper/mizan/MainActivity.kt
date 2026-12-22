@@ -29,6 +29,7 @@ class MainActivity : ComponentActivity() {
     private lateinit var store: Store
     private lateinit var content: Content
     private var openTab by mutableStateOf<Int?>(null)     // set when a reminder is tapped
+    private var firstResume = false                       // the app was just opened
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -44,6 +45,7 @@ class MainActivity : ComponentActivity() {
         if (Build.VERSION.SDK_INT >= 33 && (r.daily.enabled || r.plan.enabled || r.water.enabled) && store.firstNotificationAsk())
             requestPermissions(arrayOf(Manifest.permission.POST_NOTIFICATIONS), 1)
         setContent { Garden.use(store.theme); MizanTheme { MizanApp(store, content, openTab) { openTab = null } } }
+        firstResume = savedInstanceState == null
         if (savedInstanceState == null) sync(2000)     // a little later: the first screen adds the starter foods
     }
 
@@ -53,7 +55,15 @@ class MainActivity : ComponentActivity() {
         val cloud = Cloud(content.syncUrl, content.syncKey)
         if (!cloud.available) return
         val context = applicationContext
-        Sync.schedule(Sync.forAccount(store, cloud), delayMillis) { Garden.use(store.theme); Reminders.schedule(context, store, content); DayWidget.refresh(context) }
+        Sync.schedule(Sync.forAccount(store, cloud), delayMillis) {
+            Garden.use(store.theme); Reminders.schedule(context, store, content); DayWidget.refresh(context)
+            health(force = true)    // the account may have brought older steps or sleep: Health Connect's newer ones go back on top
+        }
+    }
+
+    /** Fresh numbers from Health Connect (when connected). */
+    private fun health(force: Boolean = false) {
+        if (store.healthConnected) lifecycleScope.launch { if (Health.refresh(applicationContext, store, force) != null) DayWidget.refresh(applicationContext) }
     }
 
     /** Coming back to the app: pick up a glass added from the notification, and fresh numbers from Health Connect. */
@@ -62,7 +72,8 @@ class MainActivity : ComponentActivity() {
         store.reload()
         DayWidget.refresh(this)
         lifecycleScope.launch(kotlinx.coroutines.Dispatchers.IO) { io.github.idarkdeveloper.mizan.data.AppUpdate.check(applicationContext) }
-        if (store.healthConnected) lifecycleScope.launch { Health.read(applicationContext, store) }
+        health(force = firstResume)     // on opening; coming back, only when the last read is over five minutes old (the web app's rule)
+        firstResume = false
     }
 
     /** Leaving the app: the widget shows what you just ticked, and the reminders follow what you changed. */

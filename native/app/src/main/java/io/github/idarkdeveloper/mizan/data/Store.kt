@@ -162,6 +162,9 @@ class Store(context: Context) {
     val waterReminder: Boolean get() = reminders.water.enabled
     var healthConnected by mutableStateOf(prefs.getBoolean("health", false)); private set
     fun changeHealth(on: Boolean) { healthConnected = on; prefs.edit().putBoolean("health", on).apply() }
+    /** What Health Connect last gave (the web app's `state.health`): this phone only, never synced or exported. See Health.kt. */
+    var healthState by mutableStateOf(saved("hcState")); private set
+    fun changeHealthState(value: JSONObject?) { healthState = value ?: JSONObject(); prefs.edit().putString("hcState", healthState.toString()).apply() }
 
     /** Read the daily log again from the phone's storage (a notification button may have added a glass while the app was closed). */
     fun reload() {
@@ -364,7 +367,7 @@ class Store(context: Context) {
     /** Delete everything and start again. */
     fun reset() {
         epoch++; syncDir.deleteRecursively(); removed.clear(); syncOn = false; lastSync = 0L; lastSyncResult = ""
-        log.clear(); life.clear(); eaten.clear(); myFoods.clear(); grocery = JSONObject(); stock = JSONObject(); careshop = JSONObject(); weatherCache = null; prefs.edit().clear().apply()
+        log.clear(); life.clear(); eaten.clear(); myFoods.clear(); grocery = JSONObject(); stock = JSONObject(); careshop = JSONObject(); weatherCache = null; healthState = JSONObject(); prefs.edit().clear().apply()
         restSeconds = 90; rate = 1f; warmup = true; voice = true; draft = null
         name = ""; email = ""; lastImport = 0L; reminders = ReminderSettings(); healthConnected = false; goalWeight = null; waterGoal = 2500f; stepGoal = 9000f; sleepGoal = 450f; theme = "garden"
         seed()
@@ -390,6 +393,8 @@ class Store(context: Context) {
 
     /** You typed this number yourself: save it and stop Health Connect from replacing it. */
     fun setByHand(day: String, field: String, value: Float?) {
+        // Saving an editor without changing Health Connect's number is not typing it: it keeps following Health Connect.
+        if (value != null && get(day, field) == value && get(day, "hc:$field") == 1f) return
         if (value == null) log.remove("$day|hc:$field") else log["$day|hc:$field"] = 2f      // 2 = typed on this phone
         set(day, field, value)
     }

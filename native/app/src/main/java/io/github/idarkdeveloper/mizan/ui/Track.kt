@@ -118,8 +118,9 @@ internal fun TrackScreen(store: Store, content: Content, start: String, close: (
     val parts = route.split(':')
     when (parts[0]) {
         "add", "barcode", "nutrients", "targets" -> FoodPages(store, content, day, route) { next -> if (next == null) pop() else stack = (routes.dropLast(1) + next).joinToString("\n") }
+        "health" -> MealPage { HealthPage(store, content, ::pop) }
         "history" -> MealPage { FoodHistory(store, day, ::pop) { picked = it.takeIf { d -> d < today }; tab = "food"; pop() } }
-        "edit" -> MealPage { key(route) { EditView(store, parts[1], parts[2], ::pop) { open("trends:${parts[1]}") } } }
+        "edit" -> MealPage { key(route) { EditView(store, parts[1], parts[2], ::pop, health = { open("health") }) { open("trends:${parts[1]}") } } }
         "trends" -> MealPage { TrendsView(store, parts[1], ::pop, onTab = { stack = (routes.dropLast(1) + "trends:$it").joinToString("\n") }) { f, d -> open("edit:$f:$d") } }
         "comp" -> MealPage { key(route) { CompView(store, content.body, parts[1], ::pop) { open("compHistory") } } }
         "compHistory" -> MealPage { CompHistory(store, content.body, ::pop) { open("comp:$it") } }
@@ -484,7 +485,7 @@ private fun hint(field: String) = when (field) {
 
 /** Weight, steps, sleep or water on one date (the web app's numberSheet and sleepSheet). */
 @Composable
-private fun EditView(store: Store, field: String, start: String, done: () -> Unit, trends: () -> Unit) {
+private fun EditView(store: Store, field: String, start: String, done: () -> Unit, health: () -> Unit, trends: () -> Unit) {
     var day by rememberSaveable { mutableStateOf(start) }
     val title = when (field) { "weight" -> "Weight"; "steps" -> "Steps"; "sleep" -> "Sleep"; else -> "Water" }
     ScreenHeader(title, "", done)
@@ -522,7 +523,14 @@ private fun EditView(store: Store, field: String, start: String, done: () -> Uni
                 else { store.setByHand(day, field, if (field == "weight") round1(v) else Math.round(v).toFloat()); finish() }
             }
         }
-        if (stored != null) OutlinedButton(onClick = { store.setByHand(day, field, null); Toasts.show("Entry removed") { store.setByHand(day, field, stored) }; done() }, modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)) { Text("Remove this entry") }
+        if (field == "sleep" && stored == null && store.healthConnected) TextButton(onClick = health, modifier = Modifier.heightIn(min = 48.dp)) { Text("Not coming from your watch? Check sleep in Health Connect") }
+        if (stored != null) OutlinedButton(onClick = {
+            val mark = store.get(day, "hc:$field")
+            store.setByHand(day, field, null)
+            // undo puts it back as it was: a Health Connect number keeps following Health Connect
+            Toasts.show("Entry removed") { store.setByHand(day, field, stored); if (mark == 1f) store.set(day, "hc:$field", 1f) }
+            done()
+        }, modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)) { Text("Remove this entry") }
     }
     TextButton(onClick = trends, modifier = Modifier.heightIn(min = 48.dp)) { Text("See all days") }
 }

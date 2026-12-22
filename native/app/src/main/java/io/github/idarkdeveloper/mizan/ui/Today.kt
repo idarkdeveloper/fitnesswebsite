@@ -88,6 +88,8 @@ import io.github.idarkdeveloper.mizan.data.Content
 import io.github.idarkdeveloper.mizan.data.Store
 import io.github.idarkdeveloper.mizan.data.todayKey
 import io.github.idarkdeveloper.mizan.data.with
+import io.github.idarkdeveloper.mizan.data.healthDenied
+import io.github.idarkdeveloper.mizan.data.watchText
 import java.time.LocalTime
 import java.time.format.DateTimeFormatter
 import java.util.Locale
@@ -131,6 +133,7 @@ fun TodayScreen(store: Store, content: Content, onRoutine: () -> Unit, onWorkout
                 route == "plan" -> PlanPage(store, content, day, back) { inner = "routine" }
                 route == "routine" -> RoutinePicker(training, back)
                 route == "intro" -> IntroPage(store, back)
+                route == "health" -> HealthPage(store, content, back)
                 else -> GroceryPage(store, content, day, route.substringAfter(':').toIntOrNull() ?: 0, back)
             }
         }
@@ -233,7 +236,7 @@ fun TodayScreen(store: Store, content: Content, onRoutine: () -> Unit, onWorkout
             Tile(
                 "Sleep", Garden.Apricot, sleep?.let { sleepText(it) } ?: "–", "",
                 when {
-                    sleep == null -> "Not logged · goal ${sleepText(store.sleepGoal)}"
+                    sleep == null -> if (store.healthConnected && "sleep" in store.healthDenied()) "allow in Health Connect" else "Not logged · goal ${sleepText(store.sleepGoal)}"
                     sleep < store.sleepGoal -> "Below target · ${sleepText(store.sleepGoal)}"
                     else -> "Target reached · ${sleepText(store.sleepGoal)}"
                 },
@@ -241,11 +244,20 @@ fun TodayScreen(store: Store, content: Content, onRoutine: () -> Unit, onWorkout
             ) { log = "edit:sleep:$day" }
             WaterTile(water, store.waterGoal, pours, Modifier.weight(1f), onEdit = { log = "edit:water:$day" }) { addWater(store, day); pours++ }
         }
-        if (store.healthConnected) Text("Steps, sleep and weight are read from Health Connect.", color = Garden.Muted, fontSize = 13.sp)
+        if (store.healthConnected) WatchLine(store, day) { inner = "health" }
         Spacer(Modifier.height(8.dp))
     }
 
     if (naming) TextDialog("Your first name", store.name, onDismiss = { naming = false }) { store.rename(it); naming = false }
+}
+
+/** What the watch recorded today, and when it was read (the web app's watch line). */
+@Composable
+private fun WatchLine(store: Store, day: String, onOpen: () -> Unit) {
+    val watch = store.watchText(day)
+    val title = if (watch.isEmpty()) "Steps, sleep and weight come from Samsung Health" else "Watch today: $watch"
+    val sub = "Health Connect · synced ${healthAgo(store.healthState.optString("last"))}"
+    RowGroup(listOf({ ListRow(title, sub, onOpen) { Chevron() } }))
 }
 
 /* ---------- Mood ---------- */

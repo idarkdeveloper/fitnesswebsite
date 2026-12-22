@@ -29,7 +29,6 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -43,7 +42,6 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import androidx.health.connect.client.PermissionController
 import io.github.idarkdeveloper.mizan.data.Content
 import io.github.idarkdeveloper.mizan.data.Health
 import io.github.idarkdeveloper.mizan.data.ReminderSettings
@@ -52,7 +50,6 @@ import io.github.idarkdeveloper.mizan.data.Store
 import io.github.idarkdeveloper.mizan.data.latestOn
 import io.github.idarkdeveloper.mizan.data.targets
 import io.github.idarkdeveloper.mizan.data.todayKey
-import kotlinx.coroutines.launch
 import java.time.DayOfWeek
 import java.time.format.TextStyle
 import java.util.Locale
@@ -60,7 +57,7 @@ import java.util.Locale
 /** A Profile screen to open from outside (Health Connect asks why the app reads health data: "privacy"). */
 var profileLink by mutableStateOf<String?>(null)
 
-/** Profile and settings, in the web app's order. Inner screens: you, routine, days, targets, widget, data, help, faq, privacy, reset. */
+/** Profile and settings, in the web app's order. Inner screens: you, routine, days, targets, health, widget, data, help, faq, privacy, reset. */
 @Composable
 internal fun ProfileScreen(store: Store, content: Content, back: () -> Unit, onAccount: () -> Unit) {
     var page by rememberSaveable { mutableStateOf("") }
@@ -76,6 +73,7 @@ internal fun ProfileScreen(store: Store, content: Content, back: () -> Unit, onA
                 "days" -> DaysPage(content.training(store), up)
                 "targets" -> TargetsView(store, content, up)
                 "widget" -> WidgetPage(up)
+                "health" -> HealthPage(store, content, up)
                 "data" -> DataPage(store, up)
                 "help" -> HelpPage(up) { page = it }
                 "faq" -> FaqPage(content, up)
@@ -89,8 +87,6 @@ internal fun ProfileScreen(store: Store, content: Content, back: () -> Unit, onA
 
     var editing by remember { mutableStateOf("") }
     val context = LocalContext.current
-    val scope = rememberCoroutineScope()
-    var healthNote by remember { mutableStateOf("") }
     val askNotifications = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { }
     var restOpen by remember { mutableStateOf(false) }
     val r = store.reminders
@@ -98,9 +94,6 @@ internal fun ProfileScreen(store: Store, content: Content, back: () -> Unit, onA
         val turnedOn = (value.daily.enabled && !r.daily.enabled) || (value.plan.enabled && !r.plan.enabled) || (value.water.enabled && !r.water.enabled)
         store.changeReminders(value); Reminders.schedule(context, store)
         if (turnedOn && Build.VERSION.SDK_INT >= 33) askNotifications.launch(Manifest.permission.POST_NOTIFICATIONS)
-    }
-    val askHealth = rememberLauncherForActivityResult(PermissionController.createRequestPermissionResultContract()) { granted ->
-        if (granted.isNotEmpty()) { store.changeHealth(true); scope.launch { healthNote = Health.read(context, store)?.let { "Connected. Today: $it" } ?: "Connected. Nothing recorded for today yet." } }
     }
     val training = content.training(store)
 
@@ -165,9 +158,7 @@ internal fun ProfileScreen(store: Store, content: Content, back: () -> Unit, onA
 
         GroupLabel("Watch & health")
         RowGroup(listOf(
-            { ListRow("Galaxy Watch & Samsung Health", when { !Health.available(context) -> "Health Connect is not available on this phone"; store.healthConnected -> healthNote.ifEmpty { "Health Connect · connected, read when you open the app" }; else -> "Not connected" }, {
-                if (Health.available(context)) { if (store.healthConnected) { store.changeHealth(false); healthNote = "" } else askHealth.launch(Health.permissions) }
-            }, leading = { Tick(store.healthConnected) }) },
+            { ListRow("Galaxy Watch & Samsung Health", healthLine(store, Health.available(context)), { page = "health" }) { Chevron() } },
             { ListRow("Home screen widget", "My day and your water at a glance", { page = "widget" }) { Chevron() } },
         ))
 

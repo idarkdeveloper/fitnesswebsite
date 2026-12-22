@@ -29,7 +29,6 @@ import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
-import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
@@ -132,7 +131,7 @@ private fun CareRow(store: Store, content: Content, day: String, r: CareRoutine,
         ) { Tick(on) }
         Row(Modifier.weight(1f).clickable(role = Role.Button, onClick = onOpen).heightIn(min = 56.dp).padding(start = if (today) 6.dp else 0.dp, top = 10.dp, bottom = 10.dp), verticalAlignment = Alignment.CenterVertically) {
             Column(Modifier.weight(1f)) {
-                Text(r.at, color = Garden.Lilac, fontFamily = FontFamily.Serif, fontSize = 14.sp)
+                Text(r.at, color = Garden.Lilac, fontFamily = Garden.Display, fontSize = 14.sp)
                 Text(r.title, color = if (on) Garden.Muted else Garden.Text, fontSize = 17.sp, fontWeight = FontWeight.Bold)
                 if (r.sub.isNotEmpty()) Text(r.sub, color = Garden.Muted, fontSize = 14.sp)
             }

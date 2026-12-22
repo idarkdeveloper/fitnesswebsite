@@ -72,6 +72,7 @@ import androidx.compose.ui.unit.sp
 import io.github.idarkdeveloper.mizan.data.Content
 import io.github.idarkdeveloper.mizan.data.Store
 import io.github.idarkdeveloper.mizan.data.todayKey
+import io.github.idarkdeveloper.mizan.data.with
 import java.time.LocalDate
 import java.time.LocalTime
 import java.time.format.DateTimeFormatter
@@ -92,7 +93,8 @@ fun TodayScreen(store: Store, content: Content, onRoutine: () -> Unit) {
     val steps = store.get(day, "steps")
     val sleep = store.get(day, "sleep")
     val weight = store.get(day, "weight")
-    val mood = store.get(day, "mood")?.toInt()
+    val journal = store.life("j:$day") ?: org.json.JSONObject()
+    val mood = if (journal.has("mood")) journal.optInt("mood") else null
     var editing by remember { mutableStateOf<String?>(null) }
     var pours by remember { mutableIntStateOf(0) }
 
@@ -121,7 +123,7 @@ fun TodayScreen(store: Store, content: Content, onRoutine: () -> Unit) {
             Spacer(Modifier.height(10.dp))
             Bar(if (total == 0) 0f else done / total.toFloat(), Garden.Apricot)
         }
-        MoodCard(mood) { m -> store.set(day, "mood", if (mood == m) null else m.toFloat()) }
+        MoodCard(mood) { m -> store.lifePut("j:$day", journal.with("mood" to if (mood == m) null else m)) }
         Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
             val last = weight ?: store.lastWeight(day)
             val goal = store.goalWeight

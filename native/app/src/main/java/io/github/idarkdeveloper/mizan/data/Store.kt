@@ -44,10 +44,45 @@ class Store(context: Context) {
         put("life", JSONObject().also { o -> for ((k, v) in life) o.put(k, v) })
     }.toString(2)
 
+    /* ---------- Account: the sign-in kept on this phone ---------- */
+    var email by mutableStateOf(prefs.getString("email", "") ?: ""); private set
+    var lastImport by mutableStateOf(prefs.getLong("lastImport", 0L)); private set
+    val refreshToken: String get() = prefs.getString("refresh", "") ?: ""
+
+    fun signedIn(email: String, refresh: String) { this.email = email; prefs.edit().putString("email", email).putString("refresh", refresh).apply() }
+    fun signedOut() { email = ""; prefs.edit().remove("email").remove("refresh").apply() }
+
+    /**
+     * Bring the account's data (the web app's sync document) into this app. Nothing is sent back.
+     * For every item the account has, the account's copy replaces the one on this phone; items only this phone has are kept.
+     * Returns how many log entries and planner entries were brought in.
+     */
+    fun importCloud(data: JSONObject): Pair<Int, Int> {
+        data.optJSONObject("profile")?.let { p -> p.optString("name").takeIf { it.isNotBlank() }?.let { rename(it) }; p.optString("theme").takeIf { it.isNotBlank() }?.let { changeTheme(it) } }
+        data.optJSONObject("hprofile")?.let { h ->
+            changeGoals(h.optDouble("waterGoal", waterGoal.toDouble()).toFloat(), h.optDouble("stepGoal", stepGoal.toDouble()).toFloat(), h.optDouble("sleepGoal", sleepGoal.toDouble()).toFloat())
+            if (h.has("goalWeight") && !h.isNull("goalWeight")) changeGoalWeight(h.optDouble("goalWeight").toFloat().takeIf { it > 0f })
+        }
+        var logs = 0; var entries = 0
+        data.optJSONObject("hlog")?.let { h -> for (k in h.keys()) { val v = h.optDouble(k); if (!v.isNaN() && k.contains('|')) { log[k] = v.toFloat(); logs++ } } }
+        data.optJSONObject("life")?.let { l -> for (k in l.keys()) l.optJSONObject(k)?.let { life[k] = it; entries++ } }
+        data.optJSONObject("current")?.takeIf { it.length() > 0 }?.let { life["cur"] = it }
+        data.optJSONObject("levels")?.takeIf { it.length() > 0 }?.let { life["lv"] = it }
+        var cfg = life["cfg"] ?: JSONObject()
+        data.optString("routineId").takeIf { it.isNotBlank() && !it.startsWith("focus:") }?.let { cfg = cfg.with("routineId" to it) }
+        data.optJSONArray("trainingDays")?.takeIf { it.length() > 0 }?.let { a -> cfg = cfg.with("trainingDays" to JSONArray((0 until a.length()).map { a.getInt(it).let { d -> if (d == 0) 7 else d } }.sorted())) }   // the web counts Sunday as 0
+        if (cfg.length() > 0) life["cfg"] = cfg
+        val lo = JSONObject(); for ((k, v) in log) lo.put(k, v.toDouble())
+        val li = JSONObject(); for ((k, v) in life) li.put(k, v)
+        lastImport = System.currentTimeMillis()
+        prefs.edit().putString("log", lo.toString()).putString("life", li.toString()).putLong("lastImport", lastImport).apply()
+        return logs to entries
+    }
+
     /** Delete everything and start again. */
     fun reset() {
         log.clear(); life.clear(); prefs.edit().clear().apply()
-        name = ""; goalWeight = null; waterGoal = 2500f; stepGoal = 9000f; sleepGoal = 450f; theme = "garden"
+        name = ""; email = ""; lastImport = 0L; goalWeight = null; waterGoal = 2500f; stepGoal = 9000f; sleepGoal = 450f; theme = "garden"
     }
 
     var goalWeight by mutableStateOf(prefs.getFloat("goalWeight", 0f).takeIf { it > 0f })

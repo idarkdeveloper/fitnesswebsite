@@ -52,7 +52,7 @@ private val tabs = listOf(
 fun MizanApp(store: Store, content: Content) {
     var tab by rememberSaveable { mutableIntStateOf(0) }
     var more by rememberSaveable { mutableStateOf("more") }   // which screen of the More tab is open
-    BackHandler(enabled = tab != 0) { if (tab == 5 && more != "more") more = "more" else tab = 0 }
+    BackHandler(enabled = tab != 0) { if (tab == 5 && more == "account") more = "profile" else if (tab == 5 && more != "more") more = "more" else tab = 0 }
     Scaffold(
         containerColor = Garden.Bg,
         bottomBar = {
@@ -85,7 +85,7 @@ fun MizanApp(store: Store, content: Content) {
                 2 -> MealsScreen(store, content)
                 3 -> CareScreen(store, content.care(store))
                 4 -> RoutineScreen(store, content)
-                5 -> MoreSection(store, more) { more = it }
+                5 -> MoreSection(store, content, more) { more = it }
                 else -> ComingSoon(tabs[tab].label)
             }
         }

@@ -1,5 +1,6 @@
 package io.github.idarkdeveloper.mizan.ui
 
+import androidx.compose.material.icons.Icons
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.Spring
@@ -73,10 +74,12 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.activity.compose.BackHandler
+import androidx.compose.material.icons.outlined.Notifications
 import io.github.idarkdeveloper.mizan.data.average7
 import io.github.idarkdeveloper.mizan.data.firstOf
 import io.github.idarkdeveloper.mizan.data.latestOn
 import io.github.idarkdeveloper.mizan.data.str
+import io.github.idarkdeveloper.mizan.data.weatherNow
 import io.github.idarkdeveloper.mizan.data.weeklyRate
 import io.github.idarkdeveloper.mizan.data.weighIns
 import java.time.LocalDate
@@ -98,8 +101,10 @@ private fun whole(v: Float): String = "%,d".format(Locale.UK, v.toInt())
 
 /** Today: the garden, the day, the workout and the numbers you log most (the web app's Today). */
 @Composable
-fun TodayScreen(store: Store, content: Content, onRoutine: () -> Unit, onWorkout: (start: Boolean) -> Unit, onJournal: () -> Unit) {
+fun TodayScreen(store: Store, content: Content, onRoutine: () -> Unit, onWorkout: (start: Boolean) -> Unit, onJournal: () -> Unit,
+    /** Refreshes the forecast; the app passes Store.weatherLoad, tests leave it so nothing goes to the network. */ loadWeather: suspend () -> Unit = {}) {
     val day = todayKey()
+    LaunchedEffect(Unit) { loadWeather() }
     val water = store.get(day, "water") ?: 0f
     val steps = store.get(day, "steps")
     val sleep = store.get(day, "sleep")
@@ -154,6 +159,7 @@ fun TodayScreen(store: Store, content: Content, onRoutine: () -> Unit, onWorkout
             // and one plant for each of your first three habits
             ) + store.lifeList("hab:").take(3).map { (id, h) -> h.str("name").split(' ').first().take(8) to (if (store.get(day, "rt:hab:$id") == 1f) 1f else 0f) },
             streak = streak.current,
+            climate = store.weatherNow().let { if (it.isEmpty()) "" else "Outside $it" },
             onName = { naming = true },
             onStreak = { streakInfo = !streakInfo },
         )
@@ -162,9 +168,9 @@ fun TodayScreen(store: Store, content: Content, onRoutine: () -> Unit, onWorkout
             Text("Your streak counts consecutive scheduled training days with a logged workout. Rest days are skipped, so they never break it.", color = Garden.Text)
             Text("Current: ${streak.current} · Best: ${streak.best}", color = Garden.Muted, modifier = Modifier.padding(top = 6.dp))
         }
-        reminderText(store, training, day)?.let { Banner(it) }
+        TodayBanners(store, content)          // a new build, and a workout still waiting
         planBanner(store, day)?.let { (text, week) ->
-            Banner(text) { OutlinedButton(onClick = { inner = "grocery:$week" }, modifier = Modifier.heightIn(min = 48.dp)) { Text("Groceries") } }
+            Banner(Icons.Outlined.Notifications, text) { OutlinedButton(onClick = { inner = "grocery:$week" }, modifier = Modifier.heightIn(min = 48.dp)) { Text("Groceries") } }
         }
         MyDayCard(store, content, day, onRoutine)
         val written = journal.str("text").isNotBlank() || (journal.optJSONArray("good")?.let { a -> (0 until a.length()).any { a.optString(it).isNotBlank() } } == true)

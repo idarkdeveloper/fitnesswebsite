@@ -61,6 +61,7 @@ class MainActivity : ComponentActivity() {
         super.onResume()
         store.reload()
         DayWidget.refresh(this)
+        lifecycleScope.launch(kotlinx.coroutines.Dispatchers.IO) { io.github.idarkdeveloper.mizan.data.AppUpdate.check(applicationContext) }
         if (store.healthConnected) lifecycleScope.launch { Health.read(applicationContext, store) }
     }
 

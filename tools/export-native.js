@@ -45,7 +45,7 @@ const careKind = eval(APP.match(/const CARE_KIND = (.*);$/m)[1]);   // the kind 
 const care = {};
 for (const [id, r] of Object.entries(window.PF_CARE.R)) {
   care[id] = { at: r.at, title: r.title, sub: r.sub || '', kind: window.PF_CARE.kindOf(id), timelineKind: careKind(id), steps: r.steps,
-    products: (window.PF_PRODUCT_USES[id] || []).map((k) => (window.PF_PRODUCTS[k] || {}).name).filter(Boolean) };
+    note: r.note || '', uses: window.PF_PRODUCT_USES[id] || [] };
 }
 
 // Prayer times: the calculation methods, the cities for a quick pick and the names (the maths is ported to Prayer.kt).
@@ -100,9 +100,11 @@ privacy.splice(2, 0, ['Health Connect', 'Only if you connect it, this app reads 
 const help = { faq, privacy };
 
 require('../videos.js');
-const videos = window.PF_VIDEOS || {};
+const videos = window.PF_VIDEOS || {}, clips = window.PF_CLIPS || {};
+// Focus routines: the body parts and the exercises each one draws from (the builder itself is ported to Training.kt).
+const focusParts = literal('FOCUS_PARTS'), focusPool = literal('FOCUS_POOL');
 
-const out = { body, help, prayer, shifts, cut, recipeNames, recipeStyles, keep, gen, quickFoods, activity, rates, halal, warmups, warmupFor, challenges, streakBadges, videos, sync, goalPlan, cook, care, sections: M.SECTIONS, ing, dishes, pantryNote: M.PANTRY_NOTE, categories, routines };
+const out = { body, help, prayer, shifts, cut, recipeNames, recipeStyles, keep, gen, quickFoods, activity, rates, halal, warmups, warmupFor, challenges, streakBadges, videos, clips, focusParts, focusPool, sync, goalPlan, cook, care, products: window.PF_PRODUCTS, sections: M.SECTIONS, ing, dishes, pantryNote: M.PANTRY_NOTE, categories, routines };
 const file = path.join(__dirname, '..', 'native', 'app', 'src', 'main', 'assets', 'content.json');
 fs.mkdirSync(path.dirname(file), { recursive: true });
 fs.writeFileSync(file, JSON.stringify(out));

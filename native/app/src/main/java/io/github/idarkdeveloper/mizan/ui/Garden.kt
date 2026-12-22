@@ -73,7 +73,7 @@ internal fun greeting(name: String, hour: Int): String {
 }
 
 @Composable
-internal fun GardenHero(name: String, plants: List<Pair<String, Float>>, streak: Int, onName: () -> Unit, onStreak: () -> Unit) {
+internal fun GardenHero(name: String, plants: List<Pair<String, Float>>, streak: Int, onName: () -> Unit, onStreak: () -> Unit, climate: String = "") {
     val hour = LocalTime.now().hour
     val sky = skyAt(hour)
     val grown = plants.map { (_, p) -> animateFloatAsState(p.coerceIn(0f, 1f), spring(Spring.DampingRatioMediumBouncy, Spring.StiffnessLow), label = "plant").value }
@@ -96,6 +96,7 @@ internal fun GardenHero(name: String, plants: List<Pair<String, Float>>, streak:
                 modifier = Modifier.clickable(onClickLabel = "Change your name", role = Role.Button, onClick = onName).heightIn(min = 48.dp),
             )
             Text(LocalDate.now().format(DateTimeFormatter.ofPattern("EEEE d MMMM", Locale.UK)), color = Color.White)
+            if (climate.isNotEmpty()) Text(climate, color = Color.White, fontSize = 13.sp)
         }
         Box(
             Modifier.align(Alignment.TopEnd).padding(14.dp).heightIn(min = 48.dp).widthIn(min = 56.dp).clip(RoundedCornerShape(50)).background(Color(0xCC1B1424))

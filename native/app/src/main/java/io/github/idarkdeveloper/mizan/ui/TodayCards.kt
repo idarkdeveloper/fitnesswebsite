@@ -77,25 +77,6 @@ private fun count(n: Int, one: String) = "$n $one${if (n == 1) "" else "s"}"
 
 /* ---------- Banners ---------- */
 
-@Composable
-internal fun Banner(text: String, action: (@Composable () -> Unit)? = null) {
-    Row(
-        Modifier.fillMaxWidth().clip(RoundedCornerShape(18.dp)).background(Garden.Surface2).border(1.dp, Garden.Apricot, RoundedCornerShape(18.dp)).padding(14.dp),
-        verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp),
-    ) {
-        Text(text, color = Garden.Text, modifier = Modifier.weight(1f))
-        action?.invoke()
-    }
-}
-
-/** "It's past 18:00…" when the daily reminder is on and today's session is not done (the web app's reminderBanner). */
-internal fun reminderText(store: Store, training: Training, today: String, now: LocalTime = LocalTime.now()): String? {
-    val r = store.reminders.daily
-    val at = runCatching { LocalTime.parse(r.time) }.getOrNull() ?: return null
-    if (!r.enabled || now.isBefore(at) || training.didWorkout(today) || training.session(today).isEmpty()) return null
-    return "It's past ${r.time}. Today's session is still waiting for you."
-}
-
 /**
  * The meal plan banner: from the reminder day until Saturday, until something on that week's list is ticked.
  * Returns the text and 0 (this week) or 1 (next week: from Friday).
@@ -335,13 +316,6 @@ internal fun PlanPage(store: Store, content: Content, today: String, back: () ->
     })
     Text("Weight targets are for the end of each week. Read your 7-day average, not single days. If the average stalls for 3 weeks, walk an extra 2,000 steps a day before cutting food. Check with your doctor before the interval weeks if you have heart, blood pressure or joint problems.", color = Garden.Muted, fontSize = 13.sp)
     OutlinedButton(onClick = onRoutine, modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)) { Text("Strength routine: ${content.training(store).plan.name}") }
-}
-
-/** Choose the routine (the web app's routine sheet). */
-@Composable
-internal fun RoutinePicker(t: Training, back: () -> Unit) {
-    ScreenHeader("Choose a plan", "It decides which exercises each session has.", back)
-    RowGroup(t.plans.map { p -> { ListRow(p.name, p.desc, { t.choosePlan(p.id); back() }, leading = { Tick(p.id == t.plan.id) }) } })
 }
 
 /* ---------- First run ---------- */

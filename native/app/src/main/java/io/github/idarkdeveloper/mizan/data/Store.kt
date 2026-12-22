@@ -126,6 +126,10 @@ class Store(context: Context) {
         prefs.edit().putString("careshop", careshop.toString()).apply()
     }
 
+    /** The last weather answer (the web app's local "pf-weather"): never synced or exported. See Weather.kt. */
+    var weatherCache by mutableStateOf(saved("weather").takeIf { it.has("at") }); private set
+    fun changeWeather(value: JSONObject?) { weatherCache = value; prefs.edit().putString("weather", value?.toString() ?: "{}").apply() }
+
     /* ---------- Phone features ---------- */
     /** The reminder settings (the web app's `reminders`). An earlier version only had a water on/off switch. */
     var reminders by mutableStateOf(prefs.getString("reminders", null)?.let { runCatching { ReminderSettings.from(JSONObject(it)) }.getOrNull() }
@@ -286,7 +290,7 @@ class Store(context: Context) {
     /** Delete everything and start again. */
     fun reset() {
         epoch++; syncDir.deleteRecursively(); removed.clear(); syncOn = false; lastSync = 0L; lastSyncResult = ""
-        log.clear(); life.clear(); eaten.clear(); myFoods.clear(); stock = JSONObject(); careshop = JSONObject(); prefs.edit().clear().apply()
+        log.clear(); life.clear(); eaten.clear(); myFoods.clear(); stock = JSONObject(); careshop = JSONObject(); weatherCache = null; prefs.edit().clear().apply()
         restSeconds = 90; rate = 1f; warmup = true; voice = true; draft = null
         name = ""; email = ""; lastImport = 0L; reminders = ReminderSettings(); healthConnected = false; goalWeight = null; waterGoal = 2500f; stepGoal = 9000f; sleepGoal = 450f; theme = "garden"
         seed()

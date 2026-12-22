@@ -13,7 +13,7 @@ import kotlin.math.min
  * The web app's day timeline (app.js "My day": dayTimes, dayTimeline, the rtDone and careSet rules), ported
  * rule for rule. TimelineTest compares it item for item with what the web code itself produces.
  *
- * Not ported: the weather sentence on the walk (the web app fetches Open-Meteo) and the room thermometer's hint
+ * The walk ends with the weather of its hour when it is known (Weather.kt). Not ported: the room thermometer's hint
  * on "Wind down" (Bluetooth).
  *
  * Wake and sleep on days off are hprofile.wake / hprofile.sleepAt ("HH:MM", default 07:00 and 22:00).
@@ -173,8 +173,8 @@ fun dayTimeline(store: Store, content: Content, day: String, preview: String? = 
     if (trains) add(workoutAt, "workout", "dumbbell", "Workout · ${training.plan.name.replace(Regex("\\s*Routine$", RegexOption.IGNORE_CASE), "")}",
         "${session.size} exercises, about 35 min" + (if (fasted) ", before breakfast. Drink water first." else ""), workout = true)
     val goal = grouped(Math.round(store.stepGoal))
-    add(walkAt, "walk", "run", "Walk", if (walkLen < 30) "$walkLen minutes today: the morning is full. Make up the steps in your break (goal $goal)."
-        else "30 minutes towards $goal steps (after a meal is best for blood sugar).")
+    add(walkAt, "walk", "run", "Walk", (if (walkLen < 30) "$walkLen minutes today: the morning is full. Make up the steps in your break (goal $goal)."
+        else "30 minutes towards $goal steps (after a meal is best for blood sugar).") + store.walkWeather(day, walkAt))
     add(if (sh == "evening") s - 8 else s - 45, "wind", "moon", "Wind down", "Screens away, dim lights, lay out tomorrow's clothes and food.")
     val awake = (((w + 1440) - s) % 1440)
     add(s, "sleep", "moon", "Sleep", "Lights out. ${awake / 60}h ${"%02d".format(Locale.ROOT, awake % 60)}m until you wake.")

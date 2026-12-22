@@ -53,6 +53,7 @@ import io.github.idarkdeveloper.mizan.data.Store
 import io.github.idarkdeveloper.mizan.data.workedOut
 import io.github.idarkdeveloper.mizan.data.str
 import io.github.idarkdeveloper.mizan.data.TimelineItem
+import io.github.idarkdeveloper.mizan.data.subsFor
 import io.github.idarkdeveloper.mizan.data.careMask
 import io.github.idarkdeveloper.mizan.data.careSet
 import io.github.idarkdeveloper.mizan.data.dayTimeline
@@ -125,7 +126,7 @@ fun RoutineScreen(store: Store, content: Content, onWorkout: (start: Boolean) ->
                 v == "shift" -> ShiftView(store, content, mondayOfDay(day)) { inner = null }
                 else -> {
                     val (_, id, n) = v.split('|')
-                    content.dishes[id]?.let { RecipeView(content, it, n.toDouble()) { inner = null } } ?: run { inner = null }
+                    content.dishes[id]?.let { RecipeView(content, it, n.toDouble(), content.subsFor(store, mondayOfDay(day))) { inner = null } } ?: run { inner = null }
                 }
             }
         }

@@ -21,6 +21,21 @@ data class Ladder(val id: String, val name: String, val blurb: String, val steps
 
 data class TrainingPlan(val id: String, val name: String, val desc: String, val sessions: List<List<String>>)
 
+/** A body part a focus routine can be built around. */
+data class FocusPart(val id: String, val label: String, val desc: String)
+
+/** The choice inside a routine id "focus:legs+arms:db". [gear]: "db" = dumbbells and bench too, "bw" = bodyweight only. */
+data class FocusChoice(val parts: List<String>, val gear: String)
+
+fun focusOf(id: String): FocusChoice? = Regex("^focus:([a-z+]+):(db|bw)$").find(id)?.let { FocusChoice(it.groupValues[1].split("+"), it.groupValues[2]) }
+
+/** A YouTube link (watch, youtu.be, shorts, embed, live) or a bare 11-character id; null for anything else. */
+fun youtubeId(text: String): String? {
+    val t = text.trim()
+    if (Regex("[A-Za-z0-9_-]{11}").matches(t)) return t
+    return Regex("(?:youtu\\.be/|[?&]v=|/shorts/|/embed/|/live/)([A-Za-z0-9_-]{11})").find(t)?.groupValues?.get(1)
+}
+
 /** A challenge of the Progress tab: the first five steps of one exercise. */
 data class Challenge(val id: String, val ladder: String, val name: String)
 
@@ -61,11 +76,70 @@ class Training(val store: Store, private val json: JSONObject) {
 
     fun ladder(id: String) = byId[id]
     private val cfg get() = store.life("tr") ?: JSONObject()
-    val plan: TrainingPlan get() = plans.firstOrNull { it.id == cfg.optString("routineId") } ?: plans.firstOrNull { it.id == defaultPlan } ?: plans.first()
+    val plan: TrainingPlan get() = cfg.optString("routineId").let { id ->
+        focusOf(id)?.let { focusPlan(it.parts, it.gear) } ?: plans.firstOrNull { it.id == id } ?: plans.firstOrNull { it.id == defaultPlan } ?: plans.first()
+    }
+
+    /* ---------- Focus routines (app.js FOCUS_PARTS / FOCUS_POOL / focusRoutine) ---------- */
+    val focusParts: List<FocusPart> = json.optJSONArray("focusParts")?.let { a -> (0 until a.length()).map { a.getJSONArray(it).let { p -> FocusPart(p.getString(0), p.getString(1), p.getString(2)) } } } ?: emptyList()
+    private val focusPool: Map<String, List<String>> = json.optJSONObject("focusPool")?.let { o -> o.keys().asSequence().associateWith { strings(o.getJSONArray(it)) } } ?: emptyMap()
+    val focus: FocusChoice? get() = focusOf(cfg.optString("routineId"))
+
+    /**
+     * The routine built around [parts] (app.js focusRoutine): each session is mostly the focus areas, plus a couple of
+     * exercises for the rest of the body. Its id is what the web app stores in state.routineId.
+     */
+    fun focusPlan(parts: List<String>, gearChoice: String): TrainingPlan {
+        val order = focusParts.map { it.id }
+        var want = parts.ifEmpty { listOf("full") }.distinct().filter { it in order }.sortedBy { order.indexOf(it) }
+        if (want.isEmpty() || "full" in want || want.size >= order.size - 1) want = listOf("full")
+        val gear = if (gearChoice == "bw") "bw" else "db"
+        fun label(k: String) = focusParts.first { it.id == k }.label
+        fun pool(k: String) = focusPool.getValue(k).filter { it in byId && (gear != "bw" || !it.startsWith("db-")) }
+        val full = want[0] == "full"
+        val main = if (full) emptyList() else want
+        val others = listOf("legs", "chest", "back", "core", "shoulders").filter { it !in main && !("arms" in main && it == "chest") }
+        val extra = if (full) others.size else maxOf(0, 3 - main.size)
+        fun per(k: String) = minOf(pool(k).size, if (main.size == 1) (if (pool(k).size > 4) 4 else 3) else if (main.size == 2) 3 else 2)
+        val count = if (full || main.any { pool(it).size > per(it) }) 3 else 2
+        val cap = if (main.size > 3) 6 else 99
+        val sessions = (0 until count).map { s ->
+            val ses = mutableListOf<String>()
+            fun add(c: String?) { if (c != null && c !in ses) ses += c }
+            for (i in 0 until 4) for (k in main) { val p = pool(k); val n = per(k); if (i < n && ses.size < cap) add(p[(s * n + i) % p.size]) }
+            var i = 0
+            while (i < extra && others.isNotEmpty()) {
+                val p = pool(others[(if (full) i else s + i) % others.size]).filter { it !in ses }
+                add(p.getOrNull(s % maxOf(1, p.size)))
+                i++
+            }
+            ses.toList()
+        }
+        val short = mapOf("core" to "Core", "legs" to "Legs", "chest" to "Chest", "back" to "Back", "shoulders" to "Shoulders", "arms" to "Arms")
+        val names = if (main.size > 1) main.map { short.getValue(it) } else main.map(::label)
+        val name = if (full) "Whole Body Mix" else "Focus: " + if (names.size > 1) "${names.dropLast(1).joinToString(", ")} & ${names.last()}" else names[0]
+        val desc = "${if (full) focusParts[0].desc else "Built around ${names.joinToString(", ").lowercase()}."} ${if (gear == "bw") "Bodyweight only." else "With your dumbbells and bench."}"
+        return TrainingPlan("focus:${want.joinToString("+")}:$gear", name, desc, sessions)
+    }
+
+    /** Add or remove a body part ("Whole body" stands alone), as tapping it in the web app's routine sheet does. */
+    fun toggleFocus(part: String, gear: String) {
+        var parts = focus?.parts?.filter { it != "full" } ?: emptyList()
+        parts = if (part == "full") listOf("full") else if (part in parts) parts - part else parts + part
+        choosePlan(focusPlan(parts, gear).id)
+    }
+
+    /** Switching the equipment rebuilds a focus routine you already have. */
+    fun focusGear(gear: String) { focus?.takeIf { it.gear != gear }?.let { choosePlan(focusPlan(it.parts, gear).id) } }
     val days: List<Int> get() = cfg.optJSONArray("trainingDays")?.let { a -> (0 until a.length()).map { a.getInt(it) } } ?: defaultDays
 
     fun choosePlan(id: String) = store.lifePut("tr", cfg.with("routineId" to id))
-    fun toggleDay(d: Int) = store.lifePut("tr", cfg.with("trainingDays" to JSONArray((if (d in days) days - d else days + d).sorted())))
+    /** False when [d] is your only training day: the web app keeps at least one. */
+    fun toggleDay(d: Int): Boolean {
+        if (days == listOf(d)) return false
+        store.lifePut("tr", cfg.with("trainingDays" to JSONArray((if (d in days) days - d else days + d).sorted())))
+        return true
+    }
 
     /** The index of the step you are on in [ladder], and how many of its three levels you have finished. */
     fun current(ladder: Ladder): Int = (store.life("cur")?.optInt(ladder.id, 0) ?: 0).coerceIn(0, ladder.steps.size - 1)
@@ -122,11 +196,17 @@ class Training(val store: Store, private val json: JSONObject) {
 
     /* ---------- Videos (videos.js); your own link from the account wins ---------- */
     private val videos = json.optJSONObject("videos")
-    fun videoId(progId: String): String? {
-        store.life("videos")?.optString(progId)?.takeIf { it.isNotEmpty() }?.let { return it }
-        val stock = videos?.optJSONArray(progId) ?: Regex("^db-[a-z]+").find(progId)?.let { videos?.optJSONArray(it.value) }
-        return stock?.optString(0)?.takeIf { it.isNotEmpty() }
-    }
+    private val clips = json.optJSONObject("clips")
+    private fun shared(progId: String) = Regex("^db-[a-z]+").find(progId)?.value
+    private fun stock(progId: String) = videos?.optJSONArray(progId) ?: shared(progId)?.let { videos?.optJSONArray(it) }
+    /** The link you chose yourself (the web app's state.videos). */
+    fun ownVideo(progId: String): String? = store.life("videos")?.optString(progId)?.takeIf { it.isNotEmpty() }
+    fun videoId(progId: String): String? = ownVideo(progId) ?: stock(progId)?.optString(0)?.takeIf { it.isNotEmpty() }
+    /** "Title · Channel" of the suggested video, or "Your video". */
+    fun videoCredit(progId: String): String = if (ownVideo(progId) != null) "Your video" else stock(progId)?.let { "${it.optString(1)} · ${it.optString(2)}" }.orEmpty()
+    /** Mizan's own demo clip (asset path), shared by every weight step. */
+    fun clip(progId: String): String? = (clips?.optString(progId)?.takeIf { it.isNotEmpty() } ?: shared(progId)?.let { clips?.optString(it) })?.takeIf { it.isNotEmpty() }
+    fun setVideo(progId: String, id: String?) = store.lifePut("videos", (store.life("videos") ?: JSONObject()).with(progId to id))
 
     /* ---------- Starting and saving a workout ---------- */
     private fun entry(step: Step): DraftEntry = target(step).let { (sets, n) -> DraftEntry(step.id, List(sets) { n }, List(sets) { false }) }

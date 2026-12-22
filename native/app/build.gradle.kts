@@ -73,5 +73,10 @@ val webImages = tasks.register<Copy>("webImages") {
     from("../../img") { include("*.webp") }
     into(layout.buildDirectory.dir("webAssets/img"))
 }
+// Mizan's own demo clips (../video), the same way.
+val webClips = tasks.register<Copy>("webClips") {
+    from("../../video") { include("*.mp4") }
+    into(layout.buildDirectory.dir("webAssets/video"))
+}
 android.sourceSets["main"].assets.srcDir(layout.buildDirectory.dir("webAssets"))
-tasks.named("preBuild") { dependsOn(webImages) }
+tasks.named("preBuild") { dependsOn(webImages, webClips) }

@@ -20,6 +20,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
@@ -55,6 +56,7 @@ import io.github.idarkdeveloper.mizan.data.Draft
 import io.github.idarkdeveloper.mizan.data.Ladder
 import io.github.idarkdeveloper.mizan.data.Step
 import io.github.idarkdeveloper.mizan.data.Training
+import io.github.idarkdeveloper.mizan.data.focusOf
 import io.github.idarkdeveloper.mizan.data.todayKey
 import io.github.idarkdeveloper.mizan.data.workouts
 import kotlinx.coroutines.Dispatchers
@@ -79,6 +81,10 @@ fun ExerciseScreen(t: Training, content: Content, autoStart: Boolean = false, on
     var section by rememberSaveable { mutableStateOf("list") }   // "list" (Exercises) or "progress"
     var filter by rememberSaveable { mutableStateOf("all") }
     var inner by rememberSaveable { mutableStateOf("") }     // "", "plans", "workout", "ladder:<id>", "step:<ladder>:<index>"
+    var walk by remember { mutableStateOf(false) }           // the steps editor of a rest day's "Log a walk"
+    if (walk) FormDialog("Steps", listOf(Field("steps", "Steps today", Kind.NUMBER, t.store.get(day, "steps")?.toInt()?.toString().orEmpty(), max = 6)), "Save", { walk = false },
+        validate = { if ((it["steps"]?.toIntOrNull() ?: 0) <= 0) "Enter your step count." else null },
+    ) { v -> t.store.setByHand(day, "steps", v["steps"]!!.toFloat()); walk = false; Toasts.show("Steps saved") }
     fun up() { inner = if (inner.startsWith("step:") || inner.startsWith("swap:")) "ladder:" + inner.split(":")[1] else "" }
     BackHandler(enabled = inner.isNotEmpty()) { up() }
     val session = t.session(day)
@@ -93,10 +99,7 @@ fun ExerciseScreen(t: Training, content: Content, autoStart: Boolean = false, on
     summaryFrom(t, saved)?.let { s -> SummaryScreen(t, s) { saved = ""; if (!quick) onFinished() }; return }
 
     when {
-        inner == "plans" -> ExPage {
-            ScreenHeader("Choose a plan", "It decides which exercises each session has.") { inner = "" }
-            RowGroup(t.plans.map { p -> { ListRow(p.name, p.desc, { t.choosePlan(p.id); inner = "" }, leading = { Tick(p.id == t.plan.id) }) } })
-        }
+        inner == "plans" -> ExPage { RoutinePicker(t) { inner = "" } }
         inner.startsWith("ladder:") -> t.ladder(inner.substringAfter(":"))?.let { l ->
             val cur = t.current(l)
             ExPage {
@@ -141,7 +144,10 @@ fun ExerciseScreen(t: Training, content: Content, autoStart: Boolean = false, on
                 if (session.isEmpty()) {
                     Text("Rest day", style = MaterialTheme.typography.headlineSmall, color = Garden.Text)
                     Text("A walk or some mobility work helps you recover.", color = Garden.Muted)
-                    OutlinedButton(onClick = { inner = "mobility" }, modifier = Modifier.padding(top = 8.dp).heightIn(min = 48.dp)) { Text("10-min mobility") }
+                    Row(Modifier.padding(top = 8.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        OutlinedButton(onClick = { walk = true }, modifier = Modifier.heightIn(min = 48.dp)) { Text("Log a walk") }
+                        OutlinedButton(onClick = { inner = "mobility" }, modifier = Modifier.heightIn(min = 48.dp)) { Text("10-min mobility") }
+                    }
                 } else {
                     session.forEach { l -> val s = l.steps[t.current(l)]; ListRow(s.name, targetText(t, s), { inner = "step:${l.id}:${t.current(l)}" }) { Chevron() } }
                     if (t.didWorkout(day)) Text("Done for today. Well done.", color = Garden.Leaf, fontWeight = FontWeight.Bold, modifier = Modifier.padding(top = 8.dp))
@@ -151,7 +157,7 @@ fun ExerciseScreen(t: Training, content: Content, autoStart: Boolean = false, on
             Panel {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Column(Modifier.weight(1f)) { Text(t.plan.name, style = MaterialTheme.typography.titleMedium, color = Garden.Text); Text(t.plan.desc, color = Garden.Muted, fontSize = 14.sp) }
-                    TextButton(onClick = { inner = "plans" }) { Text("Change") }
+                    TextButton(onClick = { inner = "plans" }, modifier = Modifier.heightIn(min = 48.dp)) { Text("Change") }
                 }
                 Text("Training days", color = Garden.Muted, fontSize = 13.sp, modifier = Modifier.padding(top = 10.dp, bottom = 6.dp))
                 Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
@@ -160,10 +166,11 @@ fun ExerciseScreen(t: Training, content: Content, autoStart: Boolean = false, on
                         Text(
                             name.take(1), textAlign = TextAlign.Center, color = if (on) Garden.Ink else Garden.Muted, fontWeight = FontWeight.Bold,
                             modifier = Modifier.weight(1f).clip(RoundedCornerShape(12.dp)).background(if (on) Garden.Apricot else Garden.Surface2)
-                                .clickable(role = Role.Checkbox) { t.toggleDay(d) }.semantics { selected = on; contentDescription = name }.heightIn(min = 48.dp).padding(vertical = 13.dp),
+                                .clickable(role = Role.Checkbox) { if (!t.toggleDay(d)) Toasts.show("Keep at least one training day") }.semantics { selected = on; contentDescription = name }.heightIn(min = 48.dp).padding(vertical = 13.dp),
                         )
                     }
                 }
+                Text("${t.days.size} ${if (t.days.size == 1) "day" else "days"} per week. Most people do well with 3–4.", color = Garden.Muted, fontSize = 13.sp, modifier = Modifier.padding(top = 8.dp))
             }
             Text("${t.totalSteps} stages in all, easiest first", color = Garden.Muted, fontSize = 14.sp)
             Chips(listOf("all" to "All", "progress" to "In progress", "new" to "Not started"), filter) { filter = it }
@@ -186,6 +193,46 @@ fun ExerciseScreen(t: Training, content: Content, autoStart: Boolean = false, on
             }
         }
     }
+}
+
+/** The web app's "Choose a routine": build one around body parts, or take a ready-made one. */
+@Composable
+private fun RoutinePicker(t: Training, back: () -> Unit) {
+    val focus = t.focus
+    var picked by rememberSaveable { mutableStateOf("") }        // the equipment tab before a body part is picked
+    val gear = picked.ifEmpty { focus?.gear ?: "db" }
+    val current = focus?.let { t.focusPlan(it.parts, gear) }
+    val chosenParts = current?.let { focusOf(it.id)?.parts }.orEmpty()
+    fun names(ses: List<String>) = ses.mapNotNull { t.ladder(it)?.name?.removePrefix("Dumbbell ") }.joinToString(", ")
+    ScreenHeader("Choose a routine", "", back)
+    Text("Which body parts do you want to focus on?", style = MaterialTheme.typography.titleMedium, color = Garden.Text)
+    Text("Pick one or several, or the whole body. Mizan builds the sessions around them and, with one or two areas, adds a little for the rest of the body so you stay balanced.", color = Garden.Muted, fontSize = 14.sp)
+    Chips(listOf("db" to "Dumbbells + bench", "bw" to "Bodyweight only"), gear) { picked = it; t.focusGear(it) }
+    RowGroup(t.focusParts.map { p ->
+        {
+            val on = p.id in chosenParts
+            Row(
+                Modifier.fillMaxWidth().toggleable(value = on, role = Role.Checkbox) { t.toggleFocus(p.id, gear) }.heightIn(min = 56.dp).padding(horizontal = 16.dp, vertical = 10.dp),
+                verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp),
+            ) {
+                Tick(on)
+                Column(Modifier.weight(1f)) { Text(p.label, color = Garden.Text, fontSize = 17.sp); Text(p.desc, color = Garden.Muted, fontSize = 14.sp) }
+            }
+        }
+    })
+    current?.let { c ->
+        Panel {
+            Text(c.name, style = MaterialTheme.typography.titleMedium, color = Garden.Text)
+            c.sessions.forEachIndexed { i, ses -> Text("Session ${i + 1}: ${names(ses)}.", color = Garden.Muted, fontSize = 14.sp, modifier = Modifier.padding(top = 4.dp)) }
+        }
+        BigButton("Use this routine", back)
+    }
+    Text("Or pick a ready-made routine", style = MaterialTheme.typography.titleMedium, color = Garden.Text, modifier = Modifier.padding(top = 8.dp))
+    RowGroup(t.plans.map { p ->
+        {
+            ListRow(p.name, p.desc + if (p.sessions.size > 1) " ${p.sessions.size} rotating sessions." else "", { t.choosePlan(p.id); Toasts.show("Routine: ${p.name}"); back() }, leading = { Tick(p.id == t.plan.id) })
+        }
+    })
 }
 
 /** A photo from the web app's exercise pictures: the first of [ids] that has one. Shows a plain panel while loading or when there is none. */

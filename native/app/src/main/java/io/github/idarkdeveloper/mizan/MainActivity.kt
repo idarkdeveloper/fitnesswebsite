@@ -11,6 +11,7 @@ import io.github.idarkdeveloper.mizan.data.Health
 import io.github.idarkdeveloper.mizan.data.Reminders
 import kotlinx.coroutines.launch
 import io.github.idarkdeveloper.mizan.data.Store
+import io.github.idarkdeveloper.mizan.data.todayKey
 import io.github.idarkdeveloper.mizan.ui.Garden
 import io.github.idarkdeveloper.mizan.ui.MizanApp
 import io.github.idarkdeveloper.mizan.ui.MizanTheme
@@ -24,6 +25,7 @@ class MainActivity : ComponentActivity() {
         store = Store(applicationContext)
         Reminders.schedule(this, store.waterReminder)
         val content = Content(applicationContext)
+        content.plan?.let { g -> store.seedPlan(g.goalKg, (g.phase(g.weekOf(todayKey()).coerceIn(1, g.weeks)) ?: g.phases.first()).steps) }
         setContent { Garden.use(store.theme); MizanTheme { MizanApp(store, content) } }
     }
 

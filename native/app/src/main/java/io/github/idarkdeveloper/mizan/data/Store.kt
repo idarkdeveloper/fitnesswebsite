@@ -34,6 +34,14 @@ class Store(context: Context) {
         prefs.edit().putFloat("waterGoal", water).putFloat("stepGoal", steps).putFloat("sleepGoal", sleep).apply()
     }
 
+    /** First run: start from the 14-week plan's goal weight and this phase's step goal (you can change both in Profile). */
+    fun seedPlan(goalKg: Float, steps: Int) {
+        if (prefs.getBoolean("planSeeded", false)) return
+        prefs.edit().putBoolean("planSeeded", true).apply()
+        if (goalWeight == null) changeGoalWeight(goalKg)
+        changeGoals(steps = steps.toFloat())
+    }
+
     fun changeTheme(id: String) { theme = id; prefs.edit().putString("theme", id).apply() }
 
     /** Everything this app has saved, as one JSON text (for a backup you can keep or share). */

@@ -43,7 +43,13 @@ for (const [id, r] of Object.entries(window.PF_CARE.R)) {
 require('../sync-config.js');
 const sync = { url: window.PF_SYNC_CONFIG.url, key: window.PF_SYNC_CONFIG.anonKey };
 
-const out = { sync, care, sections: M.SECTIONS, ing, dishes, plans, pantryNote: M.PANTRY_NOTE, categories, routines };
+// The 14-week plan (weekly weight targets, phases with their step goals).
+require('../goalplan.js');
+const G = window.PF_GOALPLAN;
+const goalPlan = { start: G.START, weeks: G.WEEKS, startKg: G.START_KG, goalKg: G.GOAL_KG, recovery: G.RECOVERY, phases: G.PHASES,
+  targets: Array.from({ length: G.WEEKS }, (_, i) => G.targetKg(i + 1)), routineId: 'dumbbell-full', trainingDays: [2, 4, 6] };
+
+const out = { sync, goalPlan, care, sections: M.SECTIONS, ing, dishes, plans, pantryNote: M.PANTRY_NOTE, categories, routines };
 const file = path.join(__dirname, '..', 'native', 'app', 'src', 'main', 'assets', 'content.json');
 fs.mkdirSync(path.dirname(file), { recursive: true });
 fs.writeFileSync(file, JSON.stringify(out));

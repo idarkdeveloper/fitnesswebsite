@@ -152,6 +152,47 @@ fun TodayScreen(store: Store, content: Content, onRoutine: () -> Unit, onWorkout
             TextButton(onClick = { onWorkout(false) }) { Text(if (session.isEmpty()) "See all exercises" else "See the exercises") }
         }
 
+        // This week: training days marked, today filled, a tick on days you trained
+        Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+            val monday = LocalDate.parse(content.mondayOf(day))
+            (0..6).forEach { i ->
+                val d = monday.plusDays(i.toLong()); val k = d.toString(); val isToday = k == day
+                val trains = d.dayOfWeek.value in training.days; val did = training.didWorkout(k)
+                Column(
+                    Modifier.weight(1f).clip(RoundedCornerShape(14.dp)).background(if (isToday) Garden.Apricot else Garden.Surface)
+                        .border(1.5.dp, if (trains && !isToday) Garden.Apricot else Color.Transparent, RoundedCornerShape(14.dp))
+                        .semantics(mergeDescendants = true) { contentDescription = "${d.dayOfWeek.getDisplayName(java.time.format.TextStyle.FULL, Locale.UK)} ${d.dayOfMonth}${if (isToday) ", today" else ""}${if (did) ", workout done" else if (trains) ", training day" else ", rest day"}" }
+                        .padding(vertical = 8.dp),
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                ) {
+                    Text(d.dayOfWeek.getDisplayName(java.time.format.TextStyle.SHORT, Locale.UK), color = if (isToday) Garden.Ink else Garden.Muted, fontSize = 12.sp, maxLines = 1)
+                    Text(d.dayOfMonth.toString(), color = if (isToday) Garden.Ink else Garden.Text, fontFamily = FontFamily.Serif, fontSize = 17.sp)
+                    Text(if (did) "✓" else if (trains) "•" else " ", color = if (isToday) Garden.Ink else if (did) Garden.Leaf else Garden.Apricot, fontSize = 12.sp)
+                }
+            }
+        }
+
+        // The 14-week plan: this week's weight target and what the phase asks for
+        content.plan?.let { g ->
+            val wk = g.weekOf(day)
+            if (wk <= g.weeks) {
+                val w = wk.coerceAtLeast(1); val ph = g.phase(w) ?: g.phases.first(); val target = g.target(w)
+                val now = weight ?: store.lastWeight(day)
+                Panel(label = "14-week plan, week $w of ${g.weeks}, ${ph.name}. This week's target ${kg(target)} kilograms") {
+                    Text(if (wk == 0) "${g.weeks}-week plan" else "Week $w of ${g.weeks} · ${ph.name}${if (w == g.recovery) " · recovery" else ""}", color = Garden.Apricot, fontWeight = FontWeight.Bold, fontSize = 13.sp)
+                    Row(verticalAlignment = Alignment.Bottom) {
+                        Text(kg(target), style = MaterialTheme.typography.displaySmall, color = Garden.Apricot)
+                        Text("  kg target by Sunday", color = Garden.Text, fontWeight = FontWeight.Bold, modifier = Modifier.padding(bottom = 6.dp))
+                    }
+                    if (now != null) Text(if (now <= target + 0.3f) "On track" else "${kg(now - target)} kg above", color = if (now <= target + 0.3f) Garden.Leaf else Garden.Muted)
+                    Spacer(Modifier.height(8.dp))
+                    Bar((wk - 1).coerceAtLeast(0) / g.weeks.toFloat(), Garden.Apricot)
+                    Text("${whole(ph.steps.toFloat())} steps a day · ${ph.cardio.firstOrNull().orEmpty().removeSuffix(".")}", color = Garden.Muted, fontSize = 14.sp, modifier = Modifier.padding(top = 8.dp))
+                    Text(ph.focus, color = Garden.Muted, fontSize = 14.sp)
+                }
+            }
+        }
+
         // Food: the planned meals, ticked as you eat them
         if (meals.isNotEmpty()) Panel {
             val eaten = meals.filter { isDone(store, day, "meal:${it.slot}") }

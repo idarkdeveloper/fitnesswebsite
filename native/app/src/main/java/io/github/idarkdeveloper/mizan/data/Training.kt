@@ -25,6 +25,9 @@ data class TrainingPlan(val id: String, val name: String, val desc: String, val 
  * "cfg" { routineId, trainingDays [1 = Monday .. 7 = Sunday] }, and "w:<day>" for a finished workout.
  */
 class Training(private val store: Store, json: JSONObject) {
+    // Until you choose otherwise, the plan and training days are the 14-week plan's (dumbbell full body, Tue/Thu/Sat), as in the web app.
+    private val defaultPlan = json.optJSONObject("goalPlan")?.optString("routineId").orEmpty()
+    private val defaultDays = json.optJSONObject("goalPlan")?.optJSONArray("trainingDays")?.let { a -> (0 until a.length()).map { a.getInt(it) } } ?: listOf(1, 3, 5)
     private fun strings(a: JSONArray?) = a?.let { (0 until it.length()).map { i -> it.getString(i) } } ?: emptyList()
 
     val ladders: List<Ladder> = json.getJSONArray("categories").objects().map { c ->
@@ -42,8 +45,8 @@ class Training(private val store: Store, json: JSONObject) {
 
     fun ladder(id: String) = byId[id]
     private val cfg get() = store.life("cfg") ?: JSONObject()
-    val plan: TrainingPlan get() = plans.firstOrNull { it.id == cfg.optString("routineId") } ?: plans.first()
-    val days: List<Int> get() = cfg.optJSONArray("trainingDays")?.let { a -> (0 until a.length()).map { a.getInt(it) } } ?: listOf(1, 3, 5)
+    val plan: TrainingPlan get() = plans.firstOrNull { it.id == cfg.optString("routineId") } ?: plans.firstOrNull { it.id == defaultPlan } ?: plans.first()
+    val days: List<Int> get() = cfg.optJSONArray("trainingDays")?.let { a -> (0 until a.length()).map { a.getInt(it) } } ?: defaultDays
 
     fun choosePlan(id: String) = store.lifePut("cfg", cfg.with("routineId" to id))
     fun toggleDay(d: Int) = store.lifePut("cfg", cfg.with("trainingDays" to JSONArray((if (d in days) days - d else days + d).sorted())))

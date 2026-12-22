@@ -40,6 +40,7 @@ fun Store.removeFood(id: String): Pair<Int, JSONObject>? {
     if (i < 0) return null
     val m = mealLog[i]
     changeMealLog(mealLog.filterIndexed { j, _ -> j != i })
+    gone("meals:$id")
     slotOf(m.str("name"))?.let { if (!planLogged(m.str("day"), it)) set(m.str("day"), "rt:meal:$it", null) }
     return i to m
 }
@@ -71,6 +72,7 @@ fun Store.repeatDay(day: String): List<String> = foodOn(LocalDate.parse(day).min
 /** The starter foods, once. [quick] comes from the content file (the web app's QUICK lists). */
 fun Store.seedFoods(quick: List<Pair<String, JSONObject>>) {
     if (foodsSeeded) return
+    if (lastImport > 0) { markFoodsSeeded(); return }     // "My foods" came from the account: don't add back what was removed there
     for ((id, f) in quick) if (id !in savedFoods) foodPut(id, f)
     markFoodsSeeded()
 }

@@ -164,7 +164,7 @@ class Store(context: Context) {
      * For every item the account has, the account's copy replaces the one on this phone; items only this phone has are kept.
      * Returns how many log entries and planner entries were brought in.
      */
-    fun importCloud(data: JSONObject): Pair<Int, Int> = quietly {
+    fun importCloud(data: JSONObject, fromAccount: Boolean = true): Pair<Int, Int> = quietly {
         data.optJSONObject("profile")?.let { p -> p.optString("name").takeIf { it.isNotBlank() }?.let { rename(it) }; p.optString("theme").takeIf { it.isNotBlank() }?.let { changeTheme(it) } }
         data.optJSONObject("hprofile")?.let { h ->
             changeGoals(h.optDouble("waterGoal", waterGoal.toDouble()).toFloat(), h.optDouble("stepGoal", stepGoal.toDouble()).toFloat(), h.optDouble("sleepGoal", sleepGoal.toDouble()).toFloat())
@@ -191,7 +191,7 @@ class Store(context: Context) {
             ?.let { d -> tr = tr.with("trainingDays" to JSONArray(d.map { if (it == 0) 7 else it }.sorted())) }   // the web counts Sunday as 0
         if (tr.length() > 0) life["tr"] = tr
         importTraining(data)
-        lastImport = System.currentTimeMillis()
+        if (fromAccount) lastImport = System.currentTimeMillis()
         persist()
         prefs.edit().putLong("lastImport", lastImport).apply()
         logs to entries
@@ -275,6 +275,12 @@ class Store(context: Context) {
                 if (id.isNotEmpty() && w.optString("at").isNotEmpty() && deleted?.has(id) != true) life["wo:$id"] = w
             }
         }
+    }
+
+    /** Empty the log, planner, food and goal weight, keeping the sign-in and the backups: a backup file is about to replace them. Nothing is recorded as removed. */
+    fun clearData() {
+        log.clear(); life.clear(); changeMealLog(emptyList()); myFoods.clear(); prefs.edit().remove("foods").apply()
+        goalWeight = null; prefs.edit().putFloat("goalWeight", 0f).apply(); persist()
     }
 
     /** Delete everything and start again. */

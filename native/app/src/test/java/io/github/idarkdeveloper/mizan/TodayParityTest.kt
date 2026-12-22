@@ -14,6 +14,11 @@ import com.github.takahirom.roborazzi.captureRoboImage
 import io.github.idarkdeveloper.mizan.data.Content
 import io.github.idarkdeveloper.mizan.data.Store
 import io.github.idarkdeveloper.mizan.data.obj
+import io.github.idarkdeveloper.mizan.data.mergeBackup
+import io.github.idarkdeveloper.mizan.data.readBackup
+import io.github.idarkdeveloper.mizan.data.replaceWithBackup
+import io.github.idarkdeveloper.mizan.data.webBackup
+import io.github.idarkdeveloper.mizan.ui.syncLine
 import io.github.idarkdeveloper.mizan.data.todayKey
 import io.github.idarkdeveloper.mizan.data.weightTrend
 import io.github.idarkdeveloper.mizan.ui.MizanApp
@@ -190,5 +195,103 @@ class TodayParityTest {
         store.seedPlan(85f, 7000); assertEquals(7000f, store.stepGoal)
         store.changeGoals(steps = 8000f); store.seedPlan(85f, 7000); assertEquals(8000f, store.stepGoal)
         store.seedPlan(85f, 9000); assertEquals(9000f, store.stepGoal)
+    }
+
+    @Test fun profileAndHelp() {
+        val store = seeded()
+        val content = start(store)
+        rule.onNodeWithText("More").performClick()
+        tap("Profile & settings")
+        shot("profile-top")
+        rule.onNodeWithText("Reset all progress").performScrollTo(); shot("profile-data")
+
+        tap("sam rivers"); shot("profile-you")
+        type("Name", "Sam"); type("Email", "me@example.com")
+        assertEquals("Sam", Store(rule.activity).name); assertEquals("me@example.com", Store(rule.activity).profileEmail)
+        back()
+
+        // training days: the last one stays
+        val training = content.training(store)
+        rule.runOnUiThread { training.days.drop(1).forEach { training.toggleDay(it) } }
+        tap("Training days"); shot("profile-days")
+        val only = java.time.DayOfWeek.of(training.days.single()).getDisplayName(java.time.format.TextStyle.FULL, java.util.Locale.UK)
+        tap(only)
+        assertEquals(1, training.days.size)
+        rule.onNodeWithText("Keep at least one training day").assertExists()
+        toastGone(); back()
+        rule.onAllNodesWithText("Routine")[0].performScrollTo().performClick(); shot("profile-routine"); back()
+        tap("Home screen widget"); shot("profile-widget"); back()
+        tap("Export or import data"); shot("profile-export"); back()
+
+        tap("Help & privacy"); tap("Help & FAQ")
+        tap(content.faq.first().first); shot("faq")
+        rule.onNodeWithText(content.faq.first().second).assertExists()
+        back(); tap("Privacy & terms"); shot("privacy"); back(); back()
+
+        tap("Reset all progress"); shot("reset")
+        tap("Reset everything")
+        assertEquals("", store.name); assertEquals("garden", store.theme)
+        assertEquals(true, store.savedFoods.isNotEmpty())           // the starter foods are back, as after a first run
+        assertEquals(85f, store.goalWeight)                          // and so is the plan's goal
+    }
+
+    @Test fun backupGoesBothWays() {
+        val store = seeded()
+        val today = todayKey()
+        store.lifePut("j:$today", obj("mood" to 3, "text" to "Fine"))
+        store.lifePut("wo:w1", obj("id" to "w1", "at" to "2026-12-01T10:00:00.000Z", "routineName" to "Full body", "entries" to org.json.JSONArray()))
+        store.lifePut("lv", obj("wall-pushups" to 2)); store.lifePut("cur", obj("pushups" to 1))
+        store.lifePut("gro:2026-12-21", obj("onion" to true))
+        store.lifePut("tr", obj("routineId" to "full-body", "trainingDays" to org.json.JSONArray(listOf(2, 7))))
+        store.changeProfileEmail("me@example.com")
+        val file = store.webBackup()
+        java.io.File("build/outputs/parity-backup.json").writeText(file.toString())
+        assertEquals("[0,2]", file.getJSONArray("trainingDays").toString())       // the web counts Sunday as 0
+        assertEquals(1, file.getJSONObject("grocery").getInt("2026-12-21|onion"))
+        assertNull(readBackup("{\"hello\":1}")); assertNull(readBackup("not json"))
+
+        // signed out: the file replaces what is on the phone
+        val read = readBackup(file.toString())!!
+        store.set(day(0), "neck", 99f); store.set("2020-01-01", "steps", 5f)
+        store.replaceWithBackup(read)
+        val again = Store(rule.activity)
+        assertNull(again.get("2020-01-01", "steps")); assertEquals(43f, again.get(day(2), "neck")); assertEquals(36f, again.get(day(20), "bodyfat"))
+        assertEquals("sam rivers", again.name); assertEquals("me@example.com", again.profileEmail); assertEquals(85f, again.goalWeight)
+        assertEquals("Fine", again.life("j:$today")!!.getString("text")); assertNotNull(again.life("wo:w1")); assertEquals(true, again.life("gro:2026-12-21")!!.getBoolean("onion"))
+        assertEquals(0L, again.lastImport); assertEquals(emptySet<String>(), again.removedPaths)
+        assertEquals("[2,7]", again.life("tr")!!.getJSONArray("trainingDays").toString())
+
+        // signed in: merged, and what is on the phone wins
+        store.set(day(2), "neck", 41f); store.set(day(2), "hips", null); store.lifePut("wo:w1", null); store.lifePut("lv", obj("wall-pushups" to 3))
+        store.mergeBackup(read)
+        assertEquals(41f, store.get(day(2), "neck")); assertEquals(118f, store.get(day(2), "hips")); assertNotNull(store.life("wo:w1")); assertEquals(3, store.life("lv")!!.getInt("wall-pushups"))
+
+        // a backup of this app's earlier shape still loads
+        val old = readBackup(org.json.JSONObject().put("app", "mizan-native").put("name", "Old").put("log", obj("2026-12-01|weight" to 101.5))
+            .put("life", obj("n:a" to obj("title" to "Note"), "lv" to obj("squats" to 1))).toString())!!
+        store.replaceWithBackup(old)
+        assertEquals("Old", store.name); assertEquals(101.5f, store.get("2026-12-01", "weight")); assertEquals(1, store.life("lv")!!.getInt("squats"))
+    }
+
+    @Test fun accountStatusAndBackups() {
+        assertEquals("Syncing…", syncLine("", 0, true)); assertEquals("Not synced yet", syncLine("", 0, false))
+        assertEquals("Synced 2 min ago", syncLine("Up to date", 1_000_000, false, 1_120_000))
+        assertEquals("Offline: changes are saved on this device", syncLine("No connection. Check the internet and try again.", 0, false))
+        assertEquals("Sign in again to sync", syncLine("Invalid Refresh Token: Already Used", 0, false))
+        val store = Store(rule.activity)
+        store.signedIn("me@example.com", "r"); store.changeSyncOn(true); store.noteSync("Uploaded 2 changes", System.currentTimeMillis())
+        io.github.idarkdeveloper.mizan.data.SyncState(store.syncDir).backup("backup", "{\"a\":1}", "2026-12-20T10:00:00.000Z")
+        io.github.idarkdeveloper.mizan.data.SyncState(store.syncDir).backup("phone", "x".repeat(4096), "2026-12-21T10:00:00.000Z")
+        rule.setContent { MizanTheme { io.github.idarkdeveloper.mizan.ui.AccountScreen(store, io.github.idarkdeveloper.mizan.data.Cloud("https://example.invalid", "anon", { io.github.idarkdeveloper.mizan.data.HttpReply(500, "") })) {} } }
+        rule.onNodeWithText("Synced just now").assertExists()
+        tap("Sign out"); shot("account-signout")
+        tap("Stay signed in")
+        assertEquals("me@example.com", store.email)
+        tap("Sync backups"); shot("sync-backups")
+        rule.onNodeWithText("This phone").assertExists(); rule.onNodeWithText("Your account").assertExists()
+        rule.onNodeWithText("· 4 KB", substring = true).assertExists()
+        tap("This phone")                                              // the share sheet, through the FileProvider
+        val chooser = org.robolectric.Shadows.shadowOf(rule.activity).nextStartedActivity
+        assertEquals(android.content.Intent.ACTION_CHOOSER, chooser.action)
     }
 }

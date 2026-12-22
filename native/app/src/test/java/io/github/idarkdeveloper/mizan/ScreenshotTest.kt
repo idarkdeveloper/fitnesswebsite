@@ -155,6 +155,7 @@ class ScreenshotTest {
         rule.onNodeWithContentDescription("Back").performClick()
         rule.onNodeWithText("Profile & settings").performScrollTo().performClick()
         shot("profile")
+        rule.onNodeWithText("Affaf N").performScrollTo().performClick()           // the account card
         rule.onNodeWithText("Sign in").performScrollTo().performClick()
         shot("account")
         rule.onNodeWithContentDescription("Back").performClick()

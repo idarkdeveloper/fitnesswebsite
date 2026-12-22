@@ -260,7 +260,7 @@ class MealTest {
         rule.onNodeWithContentDescription("Back").performClick()
         rule.onNodeWithText("More").performClick()
         rule.onNodeWithText("Profile & settings").performScrollTo().performClick()
-        rule.onNodeWithText("Targets & body profile").performScrollTo().performClick()
+        rule.onNodeWithText("Calorie target").performScrollTo().performClick()
         shot("food-targets")
     }
 }

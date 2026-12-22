@@ -59,6 +59,7 @@ fun MizanApp(store: Store, content: Content, openTab: Int? = null, onOpened: () 
     remember { store.seedFoods(content.quickFoods) }
     remember { Toasts.clear() }   // a message left from an earlier launch must not cover the new screen
     LaunchedEffect(openTab) { openTab?.let { tab = it; onOpened() } }   // a tapped reminder
+    LaunchedEffect(profileLink) { if (profileLink != null) { tab = 5; more = "profile" } }   // "why does it read my health data?"
     BackHandler(enabled = tab != 0) { if (tab == 5 && more == "account") more = "profile" else if (tab == 5 && more != "more") more = "more" else tab = 0 }
     Scaffold(
         containerColor = Garden.Bg,

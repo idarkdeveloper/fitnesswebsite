@@ -184,7 +184,7 @@ The "New app" column is what the audit found; **Status** is where it stands now.
 | ML11 | app.js:4246-4250, 3135 | Each meal row: slot label + **time and "lunchbox"/note on shift days** ("09:30 · break · last night's dinner · lunchbox"); **every dish is its own link** ("2 × Roti + Dal saag + Salad") opening that dish's recipe; "kcal · g protein"; on today a **"+ Log"** button, or "✓ Logged ✕" which removes the logged meal again | Meal row opens one page with all dishes of the meal (Meals.kt:84,92-111); tick box toggles eaten; protein not shown in the list | S–M | none | Done |
 | ML12 | app.js:3014-3019 | Portions read "2 × Roti", "½ Dürüm flatbread", "1½ …" | Content.kt:13: "2 × Roti", "0.5 × Dürüm flatbread" | S | none | Done |
 | ML13 | app.js:4251-4258 | Below the day card: the **next two days** as mini cards (day, kcal · g, shift, each meal's text) — tap selects that day | nothing | S | none | Done |
-| ML14 | app.js:3950-3970 | "Meal plan · Tuesday" card on the Daily log Food tab with Log buttons, "Plan: X kcal · Y g protein (your target …)", top-up sentence, "Your target is below this plan. Skip a roti at lunch or dinner." | nothing | S (after food log) | none | Partly: the food card on Today lists the plan with ticks and the Meal tab has the day card; the "Your target is below this plan" sentence and a separate day-log card are not there |
+| ML14 | app.js:3950-3970 | "Meal plan · Tuesday" card on the Daily log Food tab with Log buttons, "Plan: X kcal · Y g protein (your target …)", top-up sentence, "Your target is below this plan. Skip a roti at lunch or dinner." | nothing | S (after food log) | none | **Done**: plan card on the Daily log Food tab with Log buttons, totals, top-up and "Your target is below this plan" |
 
 ### 4.4 Recipe view
 | # | Where (old) | Old app | New app | Size | Data | Status |
@@ -319,7 +319,7 @@ Body fields are written under the web's `hlog` names and sync both ways (also re
 | # | Where (old) | Old app | New | Size | Data | Status |
 |---|---|---|---|---|---|---|
 | T8 | app.js:1851-1876 | Food card: ring with % of target, "1,240 kcal", "of 2,150 · 910 left" / "N over" (warn colour) / "No target yet · Set your target"; four macro tiles Protein, Fat, Sugar, Salt each "v/max g" with bar, over-limit state (app.js:1814-1823); "All nutrients" link; buttons **"+ Add food"** and **"Scan"**; "Same as yesterday · N items, X kcal" button when today is empty and yesterday has food (app.js:1845-1850); list of logged items (name, kcal · protein · fat/carbs/sugar/salt line) each with delete; empty text "No food logged today yet." | nothing | L (with the add-food sheet) | see 4 | **Done** |
-| T9 | app.js:3950-3972 (planCard) | Under the food card: the day's plan card (read in section 4) | – | – | – | **Partly**: the day's planned meals as ticks under the food card; the full plan card stays on the Meal tab |
+| T9 | app.js:3950-3972 (planCard) | Under the food card: the day's plan card (read in section 4) | – | – | – | **Done** on the Daily log Food tab (full plan card); Today keeps the meal ticks under the food card |
 
 ### 7.4 Body tab
 | # | Where (old) | Old app | New | Size | Data | Status |

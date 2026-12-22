@@ -19,6 +19,7 @@ import androidx.compose.ui.unit.sp
 import io.github.idarkdeveloper.mizan.data.Content
 import io.github.idarkdeveloper.mizan.data.MEAL_TIMES
 import io.github.idarkdeveloper.mizan.data.Store
+import io.github.idarkdeveloper.mizan.data.workedOut
 import io.github.idarkdeveloper.mizan.data.str
 import io.github.idarkdeveloper.mizan.data.planLogged
 import io.github.idarkdeveloper.mizan.data.todayKey
@@ -45,7 +46,7 @@ internal fun routine(store: Store, content: Content, day: String): List<RoutineI
     return items.sortedBy { clock(it.time).let { t -> if (t < "02:00") "24$t" else t } }
 }
 
-internal fun isDone(store: Store, day: String, key: String) = store.get(day, tickKey(key)) == 1f || (key == "workout" && store.life("w:$day") != null) ||
+internal fun isDone(store: Store, day: String, key: String) = store.get(day, tickKey(key)) == 1f || (key == "workout" && store.workedOut(day)) ||
     (key.startsWith("meal:") && store.planLogged(day, key.removePrefix("meal:")))
 
 /** How much of the day is ticked: (done, total). */

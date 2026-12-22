@@ -35,7 +35,7 @@ for (const [id, [name, section, unit]] of Object.entries(M.ING)) ing[id] = { nam
 // Exercises: every ladder with its steps, and the routines (taken from app.js, where they are defined).
 const pick = (o, keys) => Object.fromEntries(keys.filter((k) => o[k] != null).map((k) => [k, o[k]]));
 const categories = window.PF_DATA.categories.map((c) => ({ ...pick(c, ['id', 'name', 'blurb']),
-  progressions: c.progressions.map((p) => pick(p, ['id', 'name', 'type', 'perSide', 'weight', 'overview', 'primary', 'secondary', 'levels', 'steps', 'harder', 'easier'])) }));
+  progressions: c.progressions.map((p) => pick(p, ['id', 'name', 'type', 'perSide', 'weight', 'overview', 'primary', 'secondary', 'levels', 'steps', 'cues', 'harder', 'easier'])) }));
 const routines = fromApp(/const ROUTINES = (\[[\s\S]*?\n\]);/)
   .map((r) => ({ ...r, sessions: r.sessions.map((s) => s.filter((id) => categories.some((c) => c.id === id))) }));
 
@@ -69,7 +69,15 @@ const activity = fromApp(/const ACTIVITY = (\[[\s\S]*?\n\]);/), rates = fromApp(
 const halal = { haram: fromApp(/const HARAM = (\[[\s\S]*?\n\]);/).map(([re, w]) => [re.source, w]),
   doubt: fromApp(/const HALAL_DOUBT = (\[[\s\S]*?\n\]);/).map(([re, w, veg]) => [re.source, w, veg]) };
 
-const out = { shifts, cut, recipeNames, quickFoods, activity, rates, halal, sync, goalPlan, cook, care, sections: M.SECTIONS, ing, dishes, plans, pantryNote: M.PANTRY_NOTE, categories, routines };
+// The workout: warm-up moves, the Progress challenges and streak badges (all defined in app.js), and the tutorial videos.
+const appJs = fs.readFileSync(path.join(__dirname, '..', 'app.js'), 'utf8');
+const literal = (name, close) => eval('(' + appJs.match(new RegExp(`const ${name} = ([\\[{][\\s\\S]*?\\n[\\]}]);`))[1] + ')');
+const warmups = Object.fromEntries(Object.entries(literal('WARMUPS')).map(([id, [name, how, seconds, reps, perSide]]) => [id, { name, how, seconds, reps, perSide }]));
+const warmupFor = literal('WARMUP_FOR'), challenges = literal('LADDERS'), streakBadges = literal('STREAK_BADGES');
+require('../videos.js');
+const videos = window.PF_VIDEOS || {};
+
+const out = { shifts, cut, recipeNames, quickFoods, activity, rates, halal, warmups, warmupFor, challenges, streakBadges, videos, sync, goalPlan, cook, care, sections: M.SECTIONS, ing, dishes, plans, pantryNote: M.PANTRY_NOTE, categories, routines };
 const file = path.join(__dirname, '..', 'native', 'app', 'src', 'main', 'assets', 'content.json');
 fs.mkdirSync(path.dirname(file), { recursive: true });
 fs.writeFileSync(file, JSON.stringify(out));

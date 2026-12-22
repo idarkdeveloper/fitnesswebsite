@@ -22,6 +22,7 @@ import androidx.compose.material3.NavigationBarItemDefaults
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -51,16 +52,18 @@ private val tabs = listOf(
 
 /** The app frame: six tabs at the bottom, the chosen screen above. */
 @Composable
-fun MizanApp(store: Store, content: Content) {
+fun MizanApp(store: Store, content: Content, openTab: Int? = null, onOpened: () -> Unit = {}) {
     var tab by rememberSaveable { mutableIntStateOf(0) }
     var more by rememberSaveable { mutableStateOf("more") }
     var startWorkout by rememberSaveable { mutableStateOf(false) }   // which screen of the More tab is open
     remember { store.seedFoods(content.quickFoods) }
+    remember { Toasts.clear() }   // a message left from an earlier launch must not cover the new screen
+    LaunchedEffect(openTab) { openTab?.let { tab = it; onOpened() } }   // a tapped reminder
     BackHandler(enabled = tab != 0) { if (tab == 5 && more == "account") more = "profile" else if (tab == 5 && more != "more") more = "more" else tab = 0 }
     Scaffold(
         containerColor = Garden.Bg,
         bottomBar = {
-            NavigationBar(containerColor = Garden.Surface) {
+            if (tab != 1 || store.draft == null) NavigationBar(containerColor = Garden.Surface) {
                 tabs.forEachIndexed { i, t ->
                     NavigationBarItem(
                         selected = tab == i,
@@ -85,7 +88,7 @@ fun MizanApp(store: Store, content: Content) {
         ) {
             when (tab) {
                 0 -> TodayScreen(store, content, onRoutine = { tab = 4 }, onWorkout = { start -> startWorkout = start; tab = 1 }, onJournal = { more = "journal"; tab = 5 })
-                1 -> ExerciseScreen(content.training(store), content, startWorkout) { startWorkout = false }
+                1 -> ExerciseScreen(content.training(store), content, startWorkout, onFinished = { tab = 0 }) { startWorkout = false }
                 2 -> MealsScreen(store, content)
                 3 -> CareScreen(store, content.care(store))
                 4 -> RoutineScreen(store, content)

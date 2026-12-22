@@ -52,6 +52,21 @@ class Store(context: Context) {
         put("life", JSONObject().also { o -> for ((k, v) in life) o.put(k, v) })
     }.toString(2)
 
+    /* ---------- Workout settings (the web app's restSeconds, warmup and voice) ---------- */
+    var restSeconds by mutableStateOf(prefs.getInt("restSeconds", 90)); private set
+    var warmup by mutableStateOf(prefs.getBoolean("warmup", true)); private set
+    var voice by mutableStateOf(prefs.getBoolean("voice", true)); private set
+    fun changeRest(seconds: Int) { restSeconds = seconds.coerceIn(5, 600); prefs.edit().putInt("restSeconds", restSeconds).apply() }
+    fun changeWarmup(on: Boolean) { warmup = on; prefs.edit().putBoolean("warmup", on).apply() }
+    fun changeVoice(on: Boolean) { voice = on; prefs.edit().putBoolean("voice", on).apply() }
+
+    /**
+     * The workout in progress as JSON (see [Draft]), or null. The web app keeps this in sessionStorage; here it is kept in the
+     * preferences so it survives the activity being recreated, a tab change and the app being closed. Never synced or exported.
+     */
+    var draft by mutableStateOf(prefs.getString("draft", null)); private set
+    fun changeDraft(json: String?) { draft = json; prefs.edit().apply { if (json == null) remove("draft") else putString("draft", json) }.apply() }
+
     /* ---------- Phone features ---------- */
     var waterReminder by mutableStateOf(prefs.getBoolean("waterReminder", false)); private set
     var healthConnected by mutableStateOf(prefs.getBoolean("health", false)); private set
@@ -95,6 +110,7 @@ class Store(context: Context) {
         data.optString("routineId").takeIf { it.isNotBlank() && !it.startsWith("focus:") }?.let { cfg = cfg.with("routineId" to it) }
         data.optJSONArray("trainingDays")?.takeIf { it.length() > 0 }?.let { a -> cfg = cfg.with("trainingDays" to JSONArray((0 until a.length()).map { a.getInt(it).let { d -> if (d == 0) 7 else d } }.sorted())) }   // the web counts Sunday as 0
         if (cfg.length() > 0) life["cfg"] = cfg
+        importTraining(data)
         val lo = JSONObject(); for ((k, v) in log) lo.put(k, v.toDouble())
         val li = JSONObject(); for ((k, v) in life) li.put(k, v)
         lastImport = System.currentTimeMillis()
@@ -102,9 +118,26 @@ class Store(context: Context) {
         return logs to entries
     }
 
+    /** The account's workout history, challenges, own videos and workout settings. Workouts are combined by id, as in the web app. */
+    private fun importTraining(data: JSONObject) {
+        if (data.has("restSeconds")) changeRest(data.optInt("restSeconds", restSeconds))
+        if (data.has("warmup")) changeWarmup(data.optBoolean("warmup", true))
+        data.optJSONObject("joined")?.takeIf { it.length() > 0 }?.let { life["joined"] = it }
+        data.optJSONObject("videos")?.takeIf { it.length() > 0 }?.let { life["videos"] = it }
+        val deleted = life["wo-del"]
+        data.optJSONArray("workouts")?.let { a ->
+            for (i in 0 until a.length()) {
+                val w = a.optJSONObject(i) ?: continue
+                val id = w.optString("id")
+                if (id.isNotEmpty() && w.optString("at").isNotEmpty() && deleted?.has(id) != true) life["wo:$id"] = w
+            }
+        }
+    }
+
     /** Delete everything and start again. */
     fun reset() {
         log.clear(); life.clear(); prefs.edit().clear().apply()
+        restSeconds = 90; warmup = true; voice = true; draft = null
         name = ""; email = ""; lastImport = 0L; waterReminder = false; healthConnected = false; goalWeight = null; waterGoal = 2500f; stepGoal = 9000f; sleepGoal = 450f; theme = "garden"
     }
 
@@ -135,7 +168,9 @@ class Store(context: Context) {
 
     /* ---------- The planner map: the same keys as the web app's state.life ----------
        "j:<day>" journal · "ev:<id>" event · "hab:<id>" habit · "g:<id>" goal · "b:<id>" book · "m:<id>" money entry
-       "v:<id>" vision card · "n:<id>" note · "r:<monday>" Sunday reset · "areas" ratings · "cfg" { budget }            */
+       "v:<id>" vision card · "n:<id>" note · "r:<monday>" Sunday reset · "areas" ratings · "cfg" { budget }
+       Training (not in the web's state.life): "cur", "lv", "joined", "videos" mirror the web's state.current / levels / joined / videos,
+       "wo:<id>" is one entry of the web's state.workouts, "wo-del" remembers workouts deleted on this phone            */
     private val life = mutableStateMapOf<String, JSONObject>()
 
     init {

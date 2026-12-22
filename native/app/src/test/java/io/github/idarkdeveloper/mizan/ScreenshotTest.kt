@@ -2,6 +2,7 @@ package io.github.idarkdeveloper.mizan
 
 import androidx.activity.ComponentActivity
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
+import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
@@ -70,13 +71,19 @@ class ScreenshotTest {
         rule.onNodeWithText("Start workout").performScrollTo().performClick()
         shot("workout")
         var guard = 0
-        while (!Store(rule.activity).let { it.life("w:$day") != null } && guard++ < 40) {
-            rule.onNodeWithText("Set done").performScrollTo().performClick()
-            runCatching { rule.onNodeWithText("Skip rest").performClick() }
+        fun there(text: String) = rule.onAllNodesWithText(text, substring = true).fetchSemanticsNodes().isNotEmpty()
+        rule.onNodeWithText("Skip").performClick()                                   // the warm-up
+        while (Store(rule.activity).lifeList("wo:").isEmpty() && guard++ < 80) {
+            when {
+                there("· Skip") -> rule.onNodeWithText("· Skip", substring = true).performScrollTo().performClick()
+                there("Set done") -> rule.onNodeWithText("Set done").performScrollTo().performClick()
+                else -> rule.onNodeWithText("✓ Finish workout").performScrollTo().performClick()
+            }
         }
         shot("workout-done")
         assertEquals(1f, Store(rule.activity).get(day, "rt:workout"))
-        rule.onNodeWithText("Back to Exercise").performClick()
+        rule.onNodeWithText("Done").performScrollTo().performClick()                 // back to Today, as in the web app
+        rule.onNodeWithText("Exercise").performClick()
         rule.onNodeWithTag("ladder-pushups").performScrollTo()
         Thread.sleep(1500); shot("exercise-grid")                                   // photos load off the main thread
         assertEquals(true, content.hasPicture("pushups"))

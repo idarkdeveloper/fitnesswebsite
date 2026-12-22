@@ -4,6 +4,8 @@ import org.json.JSONArray
 import org.json.JSONObject
 import java.time.DayOfWeek
 import java.time.LocalDate
+import java.time.LocalTime
+import java.time.ZoneId
 import java.time.temporal.ChronoUnit
 import java.time.temporal.TemporalAdjusters
 
@@ -11,7 +13,7 @@ import java.time.temporal.TemporalAdjusters
 data class Step(
     val id: String, val name: String, val hold: Boolean, val perSide: Boolean, val overview: String,
     val primary: List<String>, val secondary: List<String>, val levels: List<Pair<Int, Int>>,   // sets to target (reps or seconds)
-    val steps: List<String>, val harder: String, val easier: String,
+    val steps: List<String>, val harder: String, val easier: String, val cues: List<String> = emptyList(),
 )
 
 /** An exercise ladder: a list of steps from easiest to hardest, e.g. "Pushups". */
@@ -19,12 +21,26 @@ data class Ladder(val id: String, val name: String, val blurb: String, val steps
 
 data class TrainingPlan(val id: String, val name: String, val desc: String, val sessions: List<List<String>>)
 
+/** A challenge of the Progress tab: the first five steps of one exercise. */
+data class Challenge(val id: String, val ladder: String, val name: String)
+
+/** A badge of the Progress tab. [num] is shown on the medal, when the badge is about a number. */
+data class Badge(val id: String, val name: String, val hint: String, val num: Int?, val earned: Boolean)
+
+/** The result of saving a workout, one line per exercise. */
+data class Result(val progId: String, val outcome: Outcome, val unlocked: String?)
+
+data class Summary(val results: List<Result>, val newBadges: List<Badge>)
+
+/** A step together with its exercise and its position in it. */
+data class Found(val ladder: Ladder, val index: Int, val step: Step)
+
 /**
  * The training side of the app: which ladders exist, where you are on each, and what today's session is.
  * Progress is kept in the planner map: "cur" { ladder -> step index }, "lv" { step -> levels finished (0..3) },
- * "cfg" { routineId, trainingDays [1 = Monday .. 7 = Sunday] }, and "w:<day>" for a finished workout.
+ * "cfg" { routineId, trainingDays [1 = Monday .. 7 = Sunday] }, and "wo:<id>" for each saved workout (see [Workout]).
  */
-class Training(private val store: Store, json: JSONObject) {
+class Training(val store: Store, private val json: JSONObject) {
     // Until you choose otherwise, the plan and training days are the 14-week plan's (dumbbell full body, Tue/Thu/Sat), as in the web app.
     private val defaultPlan = json.optJSONObject("goalPlan")?.optString("routineId").orEmpty()
     private val defaultDays = json.optJSONObject("goalPlan")?.optJSONArray("trainingDays")?.let { a -> (0 until a.length()).map { a.getInt(it) } } ?: listOf(1, 3, 5)
@@ -35,7 +51,7 @@ class Training(private val store: Store, json: JSONObject) {
             Step(p.getString("id"), p.getString("name"), p.optString("type") == "hold", p.optBoolean("perSide"), p.optString("overview"),
                 strings(p.optJSONArray("primary")), strings(p.optJSONArray("secondary")),
                 p.getJSONArray("levels").objects().map { it.getInt("sets") to it.getInt("target") },
-                strings(p.optJSONArray("steps")), p.optString("harder"), p.optString("easier"))
+                strings(p.optJSONArray("steps")), p.optString("harder"), p.optString("easier"), strings(p.optJSONArray("cues")))
         })
     }
     private val byId = ladders.associateBy { it.id }
@@ -68,30 +84,120 @@ class Training(private val store: Store, json: JSONObject) {
     /** Have you done anything on this ladder yet? */
     fun started(ladder: Ladder) = store.life("cur")?.has(ladder.id) == true || ladder.steps.any { levelsDone(it) > 0 }
 
-    /** Done in the app, or ticked by hand in Routine: either way today's workout counts as done everywhere. */
-    fun didWorkout(day: String) = store.life("w:$day") != null || store.get(day, "rt:workout") == 1f
+    private val found: Map<String, Found> = ladders.flatMap { l -> l.steps.mapIndexed { i, s -> s.id to Found(l, i, s) } }.toMap()
+    fun find(progId: String): Found? = found[progId]
+    val totalSteps get() = found.size
+    fun masteredCount() = found.values.count { levelsDone(it.step) >= 3 }
+
+    /** Make [step] the one you are on ("Make this my current progression"). */
+    fun setCurrent(ladder: Ladder, step: Int) = store.lifePut("cur", (store.life("cur") ?: JSONObject()).with(ladder.id to step))
+
+    /* ---------- Warm-up ---------- */
+    val moves: Map<String, Move> = json.optJSONObject("warmups")?.let { w ->
+        w.keys().asSequence().associateWith { id ->
+            val m = w.getJSONObject(id)
+            Move(id, m.getString("name"), m.getString("how"), if (m.isNull("seconds")) null else m.getInt("seconds"), if (m.isNull("reps")) null else m.getInt("reps"), m.optBoolean("perSide"))
+        }
+    } ?: emptyMap()
+    private val moveFor: Map<String, List<String>> = json.optJSONObject("warmupFor")?.let { w -> w.keys().asSequence().associateWith { strings(w.getJSONArray(it)) } } ?: emptyMap()
+    fun warmupList(exercises: List<String>): List<String> = warmupIds(exercises, moveFor).filter { it in moves }
+    fun warmupMinutes(list: List<String>): Int = warmupMinutes(list.mapNotNull { moves[it] })
+
+    /** "About N min" for a session, as the web app estimates it. */
+    fun minutes(session: List<Ladder>): Int {
+        val sets = session.sumOf { target(it.steps[current(it)]).first }
+        return maxOf(5, Math.round(sets * (store.restSeconds + 45) / 60.0).toInt()) + if (store.warmup && session.isNotEmpty()) warmupMinutes(warmupList(session.map { it.id })) else 0
+    }
+
+    /* ---------- Videos (videos.js); your own link from the account wins ---------- */
+    private val videos = json.optJSONObject("videos")
+    fun videoId(progId: String): String? {
+        store.life("videos")?.optString(progId)?.takeIf { it.isNotEmpty() }?.let { return it }
+        val stock = videos?.optJSONArray(progId) ?: Regex("^db-[a-z]+").find(progId)?.let { videos?.optJSONArray(it.value) }
+        return stock?.optString(0)?.takeIf { it.isNotEmpty() }
+    }
+
+    /* ---------- Starting and saving a workout ---------- */
+    private fun entry(step: Step): DraftEntry = target(step).let { (sets, n) -> DraftEntry(step.id, List(sets) { n }, List(sets) { false }) }
+
+    /** Start today's session: exercises not started yet begin at stage 1, with the warm-up if it is on. */
+    fun start(day: String, now: Long = System.currentTimeMillis()) {
+        val list = session(day); if (list.isEmpty()) return
+        list.forEach { l -> if (store.life("cur")?.has(l.id) != true) setCurrent(l, 0) }
+        val warm = if (store.warmup) Warm(warmupList(list.map { it.id })).takeIf { it.list.isNotEmpty() } else null
+        store.changeDraft(Draft(day, list.map { entry(it.steps[current(it)]) }, now, warm).json())
+    }
+
+    /** "Log sets": one exercise, no warm-up, saved as "Quick log". */
+    fun startQuick(day: String, progId: String, now: Long = System.currentTimeMillis()) {
+        val step = find(progId)?.step ?: return
+        store.changeDraft(Draft(day, listOf(entry(step)), now, quick = true).json())
+    }
 
     /**
-     * Save a finished workout. [results]: for each ladder, what you did in each set.
-     * Hitting the target in every set finishes a level; the third level moves you to the next step of the ladder.
-     * Returns the names of the steps you levelled up on.
+     * Save a workout (the web app's commitWorkout). [entries]: for each step, the values of the sets you marked done.
+     * Returns null when nothing was done.
      */
-    fun finish(day: String, results: Map<Ladder, List<Int>>): List<String> {
-        val up = mutableListOf<String>()
-        var lv = store.life("lv") ?: JSONObject(); var cur = store.life("cur") ?: JSONObject()
-        val log = JSONArray()
-        results.forEach { (ladder, sets) ->
-            val step = ladder.steps[current(ladder)]; val (n, target) = target(step)
-            log.put(obj("ladder" to ladder.id, "step" to step.id, "sets" to JSONArray(sets)))
-            if (sets.size >= n && sets.all { it >= target } && levelsDone(step) < 3) {
-                val done = levelsDone(step) + 1
-                lv = lv.with(step.id to done); up += step.name
-                if (done >= 3 && current(ladder) < ladder.steps.size - 1) cur = cur.with(ladder.id to current(ladder) + 1)
-            }
+    fun commit(day: String, entries: List<Pair<String, List<Int>>>, routineName: String, now: LocalTime = LocalTime.now()): Summary? {
+        val done = entries.filter { it.second.isNotEmpty() && find(it.first) != null }
+        if (done.isEmpty()) return null
+        val before = badges(LocalDate.parse(day)).filter { it.earned }.map { it.id }.toSet()
+        val results = done.map { (progId, values) ->
+            val (ladder, index, step) = find(progId)!!
+            val started = store.life("cur")?.has(ladder.id) == true
+            val o = evaluate(step.levels, levelsDone(step), index, if (started) current(ladder) else index, ladder.steps.size, values)
+            if (!started) setCurrent(ladder, index)
+            if (o.leveledUp) store.lifePut("lv", (store.life("lv") ?: JSONObject()).with(step.id to o.level))
+            if (o.unlocksNext) setCurrent(ladder, index + 1)
+            Result(progId, o, if (o.unlocksNext) ladder.steps[index + 1].id else null)
         }
-        store.lifePut("lv", lv); store.lifePut("cur", cur)
-        store.lifePut("w:$day", obj("at" to System.currentTimeMillis(), "sets" to log))
+        val at = LocalDate.parse(day).atTime(now).atZone(ZoneId.systemDefault()).toInstant()
+        store.addWorkout(Workout(newId(), at, routineName, results.map { WorkoutEntry(it.progId, it.outcome.level, it.outcome.values, it.outcome.passed) }))
         store.set(day, "rt:workout", 1f)
-        return up
+        return Summary(results, badges(LocalDate.parse(day)).filter { it.earned && it.id !in before })
     }
+
+    /* ---------- Streak, challenges and badges ---------- */
+    fun streak(today: LocalDate = LocalDate.now()): Streak = streakOf(store.workouts().map { it.day }.toSet(), days, today)
+
+    val challenges: List<Challenge> = json.optJSONArray("challenges")?.objects()?.map { Challenge(it.getString("id"), it.getString("cat"), it.getString("name")) }?.filter { it.ladder in byId } ?: emptyList()
+    fun challengeSteps(c: Challenge): List<Step> = byId.getValue(c.ladder).steps.take(5)
+    fun joined(c: Challenge) = store.life("joined")?.has(c.id) == true
+    fun join(c: Challenge) = store.lifePut("joined", (store.life("joined") ?: JSONObject()).with(c.id to java.time.Instant.now().toString()))
+
+    fun badges(today: LocalDate = LocalDate.now()): List<Badge> {
+        val best = streak(maxOf(today, LocalDate.now())).best
+        val trained = store.workouts().map { it.day }.toSet().size
+        val mastered = masteredCount()
+        val started = ladders.count { store.life("cur")?.has(it.id) == true }
+        val streaks = json.optJSONArray("streakBadges")?.objects()?.map { it.getInt("n").let { n -> Badge(it.getString("id"), it.getString("name"), "Train $n scheduled days in a row", n, best >= n) } } ?: emptyList()
+        return streaks + listOf(
+            Badge("w1", "First Rep", "Log your first workout", null, trained >= 1),
+            Badge("w10", "Ten Down", "Train on 10 different days", 10, trained >= 10),
+            Badge("w50", "Half Century", "Train on 50 different days", 50, trained >= 50),
+            Badge("m1", "First Mastery", "Complete level 3 of any progression", null, mastered >= 1),
+            Badge("m5", "Five Mastered", "Master 5 stages", 5, mastered >= 5),
+            Badge("m20", "Twenty Mastered", "Master 20 stages", 20, mastered >= 20),
+            Badge("x6", "Explorer", "Start 6 exercises", 6, started >= 6),
+        ) + challenges.map { c -> val steps = challengeSteps(c); Badge(c.id, c.name, "Finish all ${steps.size * 3} steps of the ${c.name}", null, steps.sumOf { levelsDone(it) } >= steps.size * 3) }
+    }
+
+    /** Workouts saved by an earlier version of this app ("w:<day>") become ordinary history entries. */
+    private fun migrate() {
+        store.lifeList("w:").forEach { (day, o) ->
+            runCatching {
+                val entries = o.getJSONArray("sets").objects().map { e ->
+                    val level = (store.life("lv")?.optInt(e.getString("step")) ?: 0).coerceIn(1, 3)
+                    WorkoutEntry(e.getString("step"), level, e.getJSONArray("sets").ints(), false)
+                }
+                store.addWorkout(Workout("native-$day", java.time.Instant.ofEpochMilli(o.getLong("at")), plan.name, entries))
+            }
+            store.lifePut("w:$day", null)
+        }
+    }
+
+    /** Done in the app, or ticked by hand in Routine: either way that day's workout counts as done. */
+    fun didWorkout(day: String) = store.workedOut(day) || store.get(day, "rt:workout") == 1f
+
+    init { migrate() }
 }

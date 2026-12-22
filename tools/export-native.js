@@ -27,7 +27,7 @@ for (const [id, [name, section, unit]] of Object.entries(M.ING)) ing[id] = { nam
 // Exercises: every ladder with its steps, and the routines (taken from app.js, where they are defined).
 const pick = (o, keys) => Object.fromEntries(keys.filter((k) => o[k] != null).map((k) => [k, o[k]]));
 const categories = window.PF_DATA.categories.map((c) => ({ ...pick(c, ['id', 'name', 'blurb']),
-  progressions: c.progressions.map((p) => pick(p, ['id', 'name', 'type', 'perSide', 'weight', 'overview', 'primary', 'secondary', 'levels', 'steps', 'harder', 'easier'])) }));
+  progressions: c.progressions.map((p) => pick(p, ['id', 'name', 'type', 'perSide', 'weight', 'overview', 'primary', 'secondary', 'levels', 'steps', 'cues', 'harder', 'easier'])) }));
 const routines = eval(fs.readFileSync(path.join(__dirname, '..', 'app.js'), 'utf8').match(/const ROUTINES = (\[[\s\S]*?\n\]);/)[1])
   .map((r) => ({ ...r, sessions: r.sessions.map((s) => s.filter((id) => categories.some((c) => c.id === id))) }));
 
@@ -51,7 +51,15 @@ const goalPlan = { start: G.START, weeks: G.WEEKS, startKg: G.START_KG, goalKg: 
 
 const cook = window.PF_COOK || {};   // "until cooked through, 8-10 minutes" per ingredient, for {cook:x} in recipe steps
 
-const out = { sync, goalPlan, cook, care, sections: M.SECTIONS, ing, dishes, plans, pantryNote: M.PANTRY_NOTE, categories, routines };
+// The workout: warm-up moves, the Progress challenges and streak badges (all defined in app.js), and the tutorial videos.
+const appJs = fs.readFileSync(path.join(__dirname, '..', 'app.js'), 'utf8');
+const literal = (name, close) => eval('(' + appJs.match(new RegExp(`const ${name} = ([\\[{][\\s\\S]*?\\n[\\]}]);`))[1] + ')');
+const warmups = Object.fromEntries(Object.entries(literal('WARMUPS')).map(([id, [name, how, seconds, reps, perSide]]) => [id, { name, how, seconds, reps, perSide }]));
+const warmupFor = literal('WARMUP_FOR'), challenges = literal('LADDERS'), streakBadges = literal('STREAK_BADGES');
+require('../videos.js');
+const videos = window.PF_VIDEOS || {};
+
+const out = { warmups, warmupFor, challenges, streakBadges, videos, sync, goalPlan, cook, care, sections: M.SECTIONS, ing, dishes, plans, pantryNote: M.PANTRY_NOTE, categories, routines };
 const file = path.join(__dirname, '..', 'native', 'app', 'src', 'main', 'assets', 'content.json');
 fs.mkdirSync(path.dirname(file), { recursive: true });
 fs.writeFileSync(file, JSON.stringify(out));

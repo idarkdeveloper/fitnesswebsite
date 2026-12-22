@@ -20,27 +20,17 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.outlined.Add
-import androidx.compose.material.icons.outlined.Remove
-import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Surface
-import androidx.compose.material3.OutlinedIconButton
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableIntStateOf
-import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.saveable.listSaver
 import androidx.compose.runtime.saveable.rememberSaveable
-import androidx.compose.runtime.toMutableStateList
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -58,12 +48,12 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import io.github.idarkdeveloper.mizan.data.Content
+import io.github.idarkdeveloper.mizan.data.Draft
 import io.github.idarkdeveloper.mizan.data.Ladder
 import io.github.idarkdeveloper.mizan.data.Step
 import io.github.idarkdeveloper.mizan.data.Training
 import io.github.idarkdeveloper.mizan.data.todayKey
 import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.delay
 import kotlinx.coroutines.withContext
 import java.time.DayOfWeek
 import java.time.format.TextStyle
@@ -78,15 +68,19 @@ private fun targetText(t: Training, s: Step): String = t.target(s).let { (sets, 
 
 /** The Exercise tab: today's session, your plan, every exercise ladder, and the workout itself. */
 @Composable
-fun ExerciseScreen(t: Training, content: Content, autoStart: Boolean = false, onStarted: () -> Unit = {}) {
+fun ExerciseScreen(t: Training, content: Content, autoStart: Boolean = false, onFinished: () -> Unit = {}, onStarted: () -> Unit = {}) {
     val day = todayKey()
+    var saved by rememberSaveable { mutableStateOf("") }     // the summary of the workout just saved
     var inner by rememberSaveable { mutableStateOf("") }     // "", "plans", "workout", "ladder:<id>", "step:<ladder>:<index>"
     BackHandler(enabled = inner.isNotEmpty()) { inner = if (inner.startsWith("step:")) "ladder:" + inner.split(":")[1] else "" }
     val session = t.session(day)
-    LaunchedEffect(autoStart) { if (autoStart) { if (session.isNotEmpty() && !t.didWorkout(day)) inner = "workout"; onStarted() } }   // "Start workout" on Today
+    LaunchedEffect(autoStart) { if (autoStart) { saved = ""; if (t.store.draft == null) t.start(day); onStarted() } }   // "Start workout" on Today
+
+    // A workout in progress, and then its summary, take over the tab.
+    if (Draft.parse(t.store.draft) != null) { WorkoutScreen(t, content, { s -> saved = s?.let(::summaryJson).orEmpty(); inner = ""; if (s == null) onFinished() }) { onFinished() }; return }
+    summaryFrom(t, saved)?.let { s -> SummaryScreen(t, s) { saved = ""; onFinished() }; return }
 
     when {
-        inner == "workout" && session.isNotEmpty() -> WorkoutScreen(t, session, day) { inner = "" }
         inner == "plans" -> ExPage {
             ScreenHeader("Choose a plan", "It decides which exercises each session has.") { inner = "" }
             RowGroup(t.plans.map { p -> { ListRow(p.name, p.desc, { t.choosePlan(p.id); inner = "" }, leading = { Tick(p.id == t.plan.id) }) } })
@@ -143,7 +137,7 @@ fun ExerciseScreen(t: Training, content: Content, autoStart: Boolean = false, on
                 else {
                     session.forEach { l -> val s = l.steps[t.current(l)]; ListRow(s.name, targetText(t, s), { inner = "step:${l.id}:${t.current(l)}" }) { Chevron() } }
                     if (t.didWorkout(day)) Text("Done for today. Well done.", color = Garden.Leaf, fontWeight = FontWeight.Bold, modifier = Modifier.padding(top = 8.dp))
-                    else Column(Modifier.padding(top = 8.dp)) { BigButton("Start workout") { inner = "workout" } }
+                    Column(Modifier.padding(top = 8.dp)) { BigButton(if (t.didWorkout(day)) "Train again" else "Start workout") { t.start(day) } }
                 }
             }
             Panel {
@@ -209,62 +203,5 @@ private fun LadderCard(t: Training, content: Content, l: Ladder, modifier: Modif
                 }
             }
         }
-    }
-}
-
-/** The workout: one set at a time, a rest between sets, and a summary at the end. */
-@Composable
-private fun WorkoutScreen(t: Training, session: List<Ladder>, day: String, close: () -> Unit) {
-    var ex by rememberSaveable { mutableIntStateOf(0) }
-    // What you have done so far is saved with the screen, so it survives Android recreating or restoring the app mid-workout.
-    val results = rememberSaveable(saver = listSaver(save = { it.map { sets -> sets.joinToString(",") } }, restore = { saved -> saved.map { text -> text.split(",").filter(String::isNotEmpty).map(String::toInt).toMutableStateList() } })) { session.map { mutableStateListOf<Int>() } }
-    var rest by remember { mutableIntStateOf(0) }
-    var summary by remember { mutableStateOf<List<String>?>(null) }
-    LaunchedEffect(rest > 0) { while (rest > 0) { delay(1000); rest-- } }
-
-    summary?.let { ups ->
-        ExPage {
-            ScreenHeader("Workout done", "Saved for ${longDate(day)}.")
-            Panel {
-                if (ups.isEmpty()) Text("Every set counts. Hit the target in each set to finish a level.", color = Garden.Text)
-                else { Text("Level finished", color = Garden.Leaf, fontWeight = FontWeight.Bold); ups.forEach { Text(it, color = Garden.Text) } }
-            }
-            BigButton("Back to Exercise", close)
-        }
-        return
-    }
-
-    val ladder = session[ex]; val step = ladder.steps[t.current(ladder)]; val (sets, target) = t.target(step)
-    var amount by remember(ex, results[ex].size) { mutableIntStateOf(target) }
-    val unit = if (step.hold) "seconds" else "reps"
-    ExPage {
-        ScreenHeader(step.name, "Exercise ${ex + 1} of ${session.size} · set ${results[ex].size + 1} of $sets · target $target $unit${if (step.perSide) " each side" else ""}", close)
-        if (rest > 0) Panel {
-            Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally) {
-                Text("Rest", color = Garden.Muted)
-                Text("$rest s", style = MaterialTheme.typography.displaySmall, color = Garden.Apricot)
-                TextButton(onClick = { rest = 0 }) { Text("Skip rest") }
-            }
-        } else Panel {
-            Text("How many $unit did you do?", color = Garden.Muted)
-            Row(Modifier.fillMaxWidth().padding(vertical = 12.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.Center) {
-                OutlinedIconButton(onClick = { amount = (amount - 1).coerceAtLeast(0) }, modifier = Modifier.size(56.dp), shape = CircleShape) { Icon(Icons.Outlined.Remove, "One less") }
-                Text("$amount", style = MaterialTheme.typography.displaySmall, color = Garden.Text, textAlign = TextAlign.Center, modifier = Modifier.padding(horizontal = 28.dp))
-                OutlinedIconButton(onClick = { amount++ }, modifier = Modifier.size(56.dp), shape = CircleShape) { Icon(Icons.Outlined.Add, "One more") }
-            }
-            BigButton("Set done") {
-                results[ex].add(amount)
-                if (results[ex].size >= sets) {
-                    if (ex < session.size - 1) { ex++; rest = 60 }
-                    else summary = t.finish(day, session.mapIndexed { i, l -> l to results[i].toList() }.toMap())
-                } else rest = 60
-            }
-        }
-        if (results[ex].isNotEmpty()) Text("Sets so far: ${results[ex].joinToString(", ")}", color = Garden.Muted)
-        if (step.steps.isNotEmpty()) Panel {
-            Text("How to do it", style = MaterialTheme.typography.titleMedium, color = Garden.Text)
-            step.steps.forEachIndexed { i, x -> Text("${i + 1}. $x", color = Garden.Text, modifier = Modifier.padding(top = 6.dp)) }
-        }
-        OutlinedButton(onClick = close, modifier = Modifier.heightIn(min = 48.dp)) { Text("Stop without saving") }
     }
 }

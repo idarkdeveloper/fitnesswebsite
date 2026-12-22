@@ -57,7 +57,7 @@ fun MizanApp(store: Store, content: Content) {
     Scaffold(
         containerColor = Garden.Bg,
         bottomBar = {
-            NavigationBar(containerColor = Garden.Surface) {
+            if (tab != 1 || store.draft == null) NavigationBar(containerColor = Garden.Surface) {
                 tabs.forEachIndexed { i, t ->
                     NavigationBarItem(
                         selected = tab == i,
@@ -82,7 +82,7 @@ fun MizanApp(store: Store, content: Content) {
         ) {
             when (tab) {
                 0 -> TodayScreen(store, content, onRoutine = { tab = 4 }, onWorkout = { start -> startWorkout = start; tab = 1 }, onJournal = { more = "journal"; tab = 5 }, onMeals = { tab = 2 })
-                1 -> ExerciseScreen(content.training(store), content, startWorkout) { startWorkout = false }
+                1 -> ExerciseScreen(content.training(store), content, startWorkout, onFinished = { tab = 0 }) { startWorkout = false }
                 2 -> MealsScreen(store, content)
                 3 -> CareScreen(store, content.care(store))
                 4 -> RoutineScreen(store, content)

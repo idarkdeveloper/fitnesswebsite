@@ -53,6 +53,7 @@ internal fun ProfileScreen(store: Store, back: () -> Unit, onAccount: () -> Unit
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     var healthNote by remember { mutableStateOf("") }
+    var restOpen by remember { mutableStateOf(false) }
     val askNotifications = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { }
     val askHealth = rememberLauncherForActivityResult(PermissionController.createRequestPermissionResultContract()) { granted ->
         if (granted.isNotEmpty()) { store.changeHealth(true); scope.launch { healthNote = Health.read(context, store)?.let { "Connected. Today: $it" } ?: "Connected. Nothing recorded for today yet." } }
@@ -69,6 +70,15 @@ internal fun ProfileScreen(store: Store, back: () -> Unit, onAccount: () -> Unit
             { ListRow("Steps", "%,d a day".format(Locale.UK, store.stepGoal.toInt()), { editing = "steps" }) { Chevron() } },
             { ListRow("Sleep", "${(store.sleepGoal / 60).toInt()} h ${(store.sleepGoal % 60).toInt()} min a night", { editing = "sleep" }) { Chevron() } },
             { ListRow("Goal weight", store.goalWeight?.let { "%.1f kg".format(Locale.UK, it) } ?: "Not set", { editing = "weight" }) { Chevron() } },
+        ))
+        GroupLabel("Training")
+        RowGroup(listOf(
+            { Column {
+                ListRow("Rest timer", "${store.restSeconds} seconds", { restOpen = !restOpen }) { Chevron() }
+                if (restOpen) Box(Modifier.padding(start = 16.dp, end = 16.dp, bottom = 12.dp)) { RestChips(store.restSeconds) { store.changeRest(it); restOpen = false } }
+            } },
+            { ListRow("Warm-up", if (store.warmup) "A few minutes of moves for that day, before each workout" else "Off", { store.changeWarmup(!store.warmup) }, leading = { Tick(store.warmup) }) },
+            { ListRow("Voice coach", if (store.voice) "Reads out each set and counts down your rest" else "Off", { store.changeVoice(!store.voice) }, leading = { Tick(store.voice) }) },
         ))
         GroupLabel("Phone")
         RowGroup(listOf(

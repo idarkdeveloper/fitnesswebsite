@@ -49,6 +49,7 @@ internal fun AccountScreen(store: Store, cloud: Cloud, back: () -> Unit) {
     val scope = rememberCoroutineScope()
     var email by rememberSaveable { mutableStateOf("") }
     var code by rememberSaveable { mutableStateOf("") }
+    var link by rememberSaveable { mutableStateOf("") }
     var sent by rememberSaveable { mutableStateOf(false) }
     var busy by remember { mutableStateOf(false) }
     var note by rememberSaveable { mutableStateOf("") }
@@ -110,16 +111,24 @@ internal fun AccountScreen(store: Store, cloud: Cloud, back: () -> Unit) {
             else -> Panel {
                 OutlinedTextField(value = email, onValueChange = { email = it.trim() }, label = { Text("Email of your Mizan account") }, singleLine = true,
                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Email), modifier = Modifier.fillMaxWidth())
-                if (sent) OutlinedTextField(value = code, onValueChange = { code = it.filter(Char::isDigit).take(8) }, label = { Text("Code from the email") }, singleLine = true,
-                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number), modifier = Modifier.fillMaxWidth().padding(top = 10.dp))
+                if (sent) {
+                    Text("The email has a button. Tap it and choose Mizan Native if your phone asks which app. If that opens a website instead: press and hold the button, choose \"Copy link\", and paste it below.", color = Garden.Muted, modifier = Modifier.padding(top = 10.dp))
+                    OutlinedTextField(value = link, onValueChange = { link = it.trim() }, label = { Text("Paste the link from the email") }, singleLine = true,
+                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Uri), modifier = Modifier.fillMaxWidth().padding(top = 10.dp))
+                    OutlinedTextField(value = code, onValueChange = { code = it.filter(Char::isDigit).take(8) }, label = { Text("Or the code, if the email has one") }, singleLine = true,
+                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number), modifier = Modifier.fillMaxWidth().padding(top = 10.dp))
+                }
                 Column(Modifier.padding(top = 12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    if (!sent) BigButton(if (busy) "Sending…" else "Email me a code") {
-                        if (!email.contains('@')) note = "Enter the email address of your account." else run { cloud.requestCode(email); sent = true; note = "Check your email for a code and enter it here." }
+                    if (!sent) BigButton(if (busy) "Sending…" else "Email me a sign-in link") {
+                        if (!email.contains('@')) note = "Enter the email address of your account." else run { cloud.requestCode(email); store.pendingEmail = email; sent = true; note = "Check your email." }
                     } else {
                         BigButton(if (busy) "Signing in…" else "Sign in") {
-                            if (code.length < 6) note = "Enter the code from the email." else run { val s = cloud.verify(email, code); store.signedIn(email, s.refresh); code = ""; sent = false; bring() }
+                            if (link.isEmpty() && code.length < 6) note = "Paste the link from the email, or enter the code." else run {
+                                val s = if (link.isNotEmpty()) cloud.verifyLink(link) else cloud.verify(email, code)
+                                store.signedIn(email, s.refresh); code = ""; link = ""; sent = false; bring()
+                            }
                         }
-                        OutlinedButton(onClick = { sent = false; code = ""; note = "" }, modifier = Modifier.heightIn(min = 48.dp)) { Text("Use a different email") }
+                        OutlinedButton(onClick = { sent = false; code = ""; link = ""; note = "" }, modifier = Modifier.heightIn(min = 48.dp)) { Text("Use a different email") }
                     }
                 }
             }

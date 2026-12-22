@@ -54,7 +54,16 @@ class Cloud(private val url: String, private val key: String, private val http: 
     private fun session(text: String) = JSONObject(text).let { Session(it.getString("access_token"), it.getString("refresh_token")) }
 
     /** Email a sign-in code to an address that already has an account. */
-    suspend fun requestCode(email: String) { io { call("POST", "/auth/v1/otp", obj("email" to email, "create_user" to false)) } }
+    suspend fun requestCode(email: String) { io { call("POST", "/auth/v1/otp?redirect_to=" + java.net.URLEncoder.encode(LOGIN_LINK, "UTF-8"), obj("email" to email, "create_user" to false)) } }
+
+    /**
+     * Sign in with the link from the email, pasted here unopened (the account's email carries a link, not a code).
+     * The link's "token" is what the server calls a token hash; it works once.
+     */
+    suspend fun verifyLink(link: String): Session = io {
+        val (token, type) = linkToken(link) ?: throw Failed("That is not the sign-in link. Press and hold the button in the email, choose \"Copy link\", and paste it here.")
+        session(call("POST", "/auth/v1/verify", obj("type" to type, "token_hash" to token)))
+    }
 
     suspend fun verify(email: String, code: String): Session = io { session(call("POST", "/auth/v1/verify", obj("type" to "email", "email" to email, "token" to code))) }
 
@@ -88,6 +97,24 @@ class Cloud(private val url: String, private val key: String, private val http: 
         val rows = JSONArray(reply.text)
         if (rows.length() == 0) PutResult.Conflict else PutResult.Ok(rows.getJSONObject(0).getLong("version"))
     }
+}
+
+/** Where the sign-in email's link comes back to (the address the account already allows for the phone app). */
+const val LOGIN_LINK = "pulsefit://login"
+
+/** The one-time token and its kind from a sign-in link, or null when the text is not one. */
+fun linkToken(link: String): Pair<String, String>? {
+    val query = link.trim().substringAfter('?', "").substringBefore('#')
+    val q = query.split('&').mapNotNull { p -> p.split('=', limit = 2).takeIf { it.size == 2 }?.let { it[0] to java.net.URLDecoder.decode(it[1], "UTF-8") } }.toMap()
+    val token = q["token"] ?: q["token_hash"] ?: return null
+    if (!link.contains("/auth/v1/verify") || token.isBlank()) return null
+    return token to (q["type"]?.takeIf { it.isNotBlank() } ?: "magiclink")
+}
+
+/** The refresh token from an opened sign-in link ("pulsefit://login#access_token=…&refresh_token=…"), or null. */
+fun linkRefresh(uri: String): String? {
+    if (!uri.startsWith(LOGIN_LINK)) return null
+    return uri.substringAfter('#', "").split('&').firstOrNull { it.startsWith("refresh_token=") }?.substringAfter('=')?.let { java.net.URLDecoder.decode(it, "UTF-8") }?.takeIf { it.isNotBlank() }
 }
 
 /** The real transport of the sync engine. */

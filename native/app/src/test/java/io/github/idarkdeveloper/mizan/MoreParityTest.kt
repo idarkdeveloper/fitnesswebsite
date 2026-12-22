@@ -105,7 +105,7 @@ class MoreParityTest {
         fun account(id: String) = store.importCloud(JSONObject().put("routineId", id))
         account("focus:core:bw")
         assertEquals("focus:core:bw", t.plan.id); assertEquals("Focus: Stomach & core", t.plan.name)
-        assertNull(store.exportRegs()["routineId"])                      // focus routines are not written to the account
+        assertEquals("focus:core:bw", store.exportRegs()["routineId"])   // written back as the account had it
         // a choice made here stays while the account's has not changed...
         t.choosePlan("foundation"); account("focus:core:bw"); assertEquals("foundation", t.plan.id)
         // ...and a change made in the account wins
@@ -209,6 +209,12 @@ class MoreParityTest {
         assertEquals(90f, store.get(day, "weight"))
         Health.put(store, day, "steps", 100f); Health.put(store, day, "steps", 250f)
         assertEquals(250f, store.get(day, "steps"))
+        // A number that came from the account (no mark): steps and sleep follow Health Connect when it has more
+        store.set("2026-12-20", "steps", 2000f); store.set("2026-12-20", "sleep", 300f); store.set("2026-12-20", "weight", 88f)
+        Health.put(store, "2026-12-20", "steps", 6400f); Health.put(store, "2026-12-20", "sleep", 280f); Health.put(store, "2026-12-20", "weight", 89f)
+        assertEquals(6400f, store.get("2026-12-20", "steps")); assertEquals(300f, store.get("2026-12-20", "sleep")); assertEquals(88f, store.get("2026-12-20", "weight"))
+        store.setByHand("2026-12-19", "steps", 5000f); Health.put(store, "2026-12-19", "steps", 9000f)
+        assertEquals(5000f, store.get("2026-12-19", "steps"))
         val night = LocalDateTime.of(2026, 12, 22, 6, 0)
         val slept = sleepByDay(listOf(
             SleepSpan(night, 480, listOf(200L to true, 30L to false, 220L to true)),     // stages: the awake ones are left out

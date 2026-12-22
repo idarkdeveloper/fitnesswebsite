@@ -206,7 +206,10 @@ class Training(val store: Store, private val json: JSONObject) {
     fun videoCredit(progId: String): String = if (ownVideo(progId) != null) "Your video" else stock(progId)?.let { "${it.optString(1)} · ${it.optString(2)}" }.orEmpty()
     /** Mizan's own demo clip (asset path), shared by every weight step. */
     fun clip(progId: String): String? = (clips?.optString(progId)?.takeIf { it.isNotEmpty() } ?: shared(progId)?.let { clips?.optString(it) })?.takeIf { it.isNotEmpty() }
-    fun setVideo(progId: String, id: String?) = store.lifePut("videos", (store.life("videos") ?: JSONObject()).with(progId to id))
+    fun setVideo(progId: String, id: String?) {
+        if (id == null && store.life("videos")?.has(progId) == true) store.gone("videos.$progId")
+        store.lifePut("videos", (store.life("videos") ?: JSONObject()).with(progId to id))
+    }
 
     /* ---------- Starting and saving a workout ---------- */
     private fun entry(step: Step): DraftEntry = target(step).let { (sets, n) -> DraftEntry(step.id, List(sets) { n }, List(sets) { false }) }
@@ -254,7 +257,7 @@ class Training(val store: Store, private val json: JSONObject) {
     val challenges: List<Challenge> = json.optJSONArray("challenges")?.objects()?.map { Challenge(it.getString("id"), it.getString("cat"), it.getString("name")) }?.filter { it.ladder in byId } ?: emptyList()
     fun challengeSteps(c: Challenge): List<Step> = byId.getValue(c.ladder).steps.take(5)
     fun joined(c: Challenge) = store.life("joined")?.has(c.id) == true
-    fun join(c: Challenge) = store.lifePut("joined", (store.life("joined") ?: JSONObject()).with(c.id to java.time.Instant.now().toString()))
+    fun join(c: Challenge) = store.lifePut("joined", (store.life("joined") ?: JSONObject()).with(c.id to todayKey()))
 
     fun badges(today: LocalDate = LocalDate.now()): List<Badge> {
         val best = streak(maxOf(today, LocalDate.now())).best

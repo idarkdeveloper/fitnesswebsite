@@ -79,9 +79,11 @@ class Store(context: Context) {
             // Each new phase raises the step goal once, so a goal you change yourself stays until the next phase
             // (hprofile.planStepsSet, as on the web). Phones seeded before this was recorded only note the phase.
             if (h.optInt("planStepsSet") != steps) {
-                if (h.has("planStepsSet")) changeGoals(steps = steps.toFloat())
+                // planStepsSet is not uploaded, so a sync can bring an older one back: raise only once per phase here.
+                if (h.has("planStepsSet") && prefs.getInt("planStepsHere", 0) != steps) changeGoals(steps = steps.toFloat())
                 lifePut("hp", h.with("planStepsSet" to steps))
             }
+            prefs.edit().putInt("planStepsHere", steps).apply()
             return
         }
         prefs.edit().putBoolean("planSeeded", true).apply()
@@ -89,6 +91,7 @@ class Store(context: Context) {
         if (goalWeight == null) changeGoalWeight(goalKg)
         changeGoals(steps = steps.toFloat())
         lifePut("hp", h.with("planStepsSet" to steps))
+        prefs.edit().putInt("planStepsHere", steps).apply()
     }
 
     fun changeTheme(id: String) { theme = id; prefs.edit().putString("theme", id).apply() }
@@ -208,6 +211,8 @@ class Store(context: Context) {
             for (k in h.keys()) {
                 val v = h.optDouble(k)
                 if (v.isNaN() || !k.contains('|')) continue
+                // A different number from the account is not Health Connect's to replace (the web app's rule for typed numbers).
+                if (log[k] != v.toFloat()) log.remove(k.substringBefore('|') + "|hc:" + k.substringAfter('|'))
                 log[k] = v.toFloat(); logs++
             }
         }
@@ -303,8 +308,9 @@ class Store(context: Context) {
     }
 
     /**
-     * The account's grocery notes. They are not uploaded yet, so this is a three-way merge against what the account
-     * held last time ("grocerySeen"): only what changed there since then replaces or removes what is on this phone.
+     * The account's grocery notes, as a three-way merge against what the account held last time ("grocerySeen"): only
+     * what changed there since then replaces or removes what is on this phone. After a sync, [applyMerged] also sets
+     * what this phone sent in to the merged value.
      */
     private fun importGrocery(data: JSONObject) {
         val theirs = data.optJSONObject("grocery") ?: return
@@ -383,7 +389,10 @@ class Store(context: Context) {
     fun active(day: String): Boolean = log.keys.any { it.startsWith("$day|") && !it.startsWith("$day|hc:") }
 
     /** You typed this number yourself: save it and stop Health Connect from replacing it. */
-    fun setByHand(day: String, field: String, value: Float?) { log.remove("$day|hc:$field"); set(day, field, value) }
+    fun setByHand(day: String, field: String, value: Float?) {
+        if (value == null) log.remove("$day|hc:$field") else log["$day|hc:$field"] = 2f      // 2 = typed on this phone
+        set(day, field, value)
+    }
 
     fun set(day: String, field: String, value: Float?) {
         if (value == null) { if (log.remove("$day|$field") != null) gone("hlog.$day|$field") } else log["$day|$field"] = value
@@ -409,6 +418,17 @@ class Store(context: Context) {
         life["cfg"]?.let { if (it.has("routineId") || it.has("trainingDays")) quietly { lifePut("cfg", it) } }
         migrateGroceryTicks()
         seed()
+    }
+
+    /** Once: earlier versions saved the time a challenge was joined; the web app saves the day. */
+    private fun migrateJoined() {
+        if (prefs.getBoolean("joinedDays", false)) return
+        var next = life["joined"] ?: return prefs.edit().putBoolean("joinedDays", true).apply()
+        for (k in next.keys().asSequence().toList()) runCatching {
+            next = next.with(k to java.time.Instant.parse(next.getString(k)).atZone(java.time.ZoneId.systemDefault()).toLocalDate().toString())
+        }
+        lifePut("joined", next)
+        prefs.edit().putBoolean("joinedDays", true).apply()
     }
 
     private fun seed() { seedSettings(life["hp"] ?: JSONObject())?.let { lifePut("hp", it) } }
@@ -451,6 +471,12 @@ class Store(context: Context) {
         if (value == null && goalWeight != null) gone("hprofile.goalWeight")
         goalWeight = value
         prefs.edit().putFloat("goalWeight", value ?: 0f).apply()
+    }
+
+    // Last, so that everything is loaded: run the migration, then note what a longer sync allow-list now covers.
+    init {
+        migrateJoined()
+        runCatching { upgradeSnapshot(this, SyncState(syncDir)) }
     }
 
     /** The most recent weight on or before [day], if any. */

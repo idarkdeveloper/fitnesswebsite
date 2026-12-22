@@ -224,7 +224,8 @@ fun Store.tickGrocery(monday: String, ing: String, on: Boolean) = groceryPut("$m
 fun Store.saveGrocery(monday: String, ing: String, amount: Double?, sub: String?, subAmount: Double?, name: String? = null, kcal: Double? = null, protein: Double? = null) {
     // A few past weeks stay, for leftovers; older records are dropped.
     val keep = LocalDate.parse(mondayOfDay(todayKey())).minusDays(7L * PRUNE_WEEKS).toString()
-    grocery.keys().asSequence().filter { it.substringBefore('|') < keep }.toList().forEach { groceryPut(it, null) }
+    // Quietly: tidying up is not a removal of yours, so the account keeps them.
+    quietly { grocery.keys().asSequence().filter { it.substringBefore('|') < keep }.toList().forEach { groceryPut(it, null) } }
     val key = "$monday|$ing"
     if (amount == null && sub == null) { groceryPut(key, null); return }
     fun num(d: Double) = jsonNumber(d.toFloat())

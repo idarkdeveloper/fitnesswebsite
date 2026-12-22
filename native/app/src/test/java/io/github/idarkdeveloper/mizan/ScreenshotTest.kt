@@ -58,6 +58,25 @@ class ScreenshotTest {
         shot("today-after")
         assertEquals(250f, Store(rule.activity).get(day, "water"))
 
+        // Exercise: train every day (so today has a session), do the whole workout, and it is saved
+        rule.onNodeWithText("Exercise").performClick()
+        val training = content.training(store)
+        (1..7).filter { it !in training.days }.forEach { training.toggleDay(it) }
+        shot("exercise")
+        rule.onNodeWithText("Start workout").performScrollTo().performClick()
+        shot("workout")
+        var guard = 0
+        while (!Store(rule.activity).let { it.life("w:$day") != null } && guard++ < 40) {
+            rule.onNodeWithText("Set done").performScrollTo().performClick()
+            runCatching { rule.onNodeWithText("Skip rest").performClick() }
+        }
+        shot("workout-done")
+        assertEquals(1f, Store(rule.activity).get(day, "rt:workout"))
+        rule.onNodeWithText("Back to Exercise").performClick()
+        rule.onNodeWithText("Pushups").performScrollTo().performClick()
+        shot("ladder")
+        rule.onNodeWithContentDescription("Back").performClick()
+
         // Meals: tick breakfast, open its recipe, then the grocery list
         rule.onNodeWithText("Meal").performClick()
         shot("meals")

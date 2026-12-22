@@ -27,6 +27,10 @@ data class Ingredient(val id: String, val name: String, val section: String, val
 class Content(context: Context) {
     private val json by lazy { JSONObject(context.assets.open("content.json").bufferedReader().use { it.readText() }) }
 
+    /** Exercise ladders and routines; needs the [store] for your progress. */
+    fun training(store: Store): Training = cached ?: Training(store, json).also { cached = it }
+    private var cached: Training? = null
+
     val sections: List<String> by lazy { json.getJSONArray("sections").let { a -> (0 until a.length()).map { a.getString(it) } } }
     val pantryNote: String by lazy { json.optString("pantryNote") }
 

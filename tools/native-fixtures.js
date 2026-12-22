@@ -23,9 +23,9 @@ vm.createContext(ctx);
 for (const f of ['mealplan.js']) vm.runInContext(fs.readFileSync(path.join(root, f), 'utf8'), ctx, { filename: f });
 const names = ['clamp', 'pad', 'DAY_MS', 'dayKey', 'fromKey', 'addDays', 'keyAdd', 'hp', 'dislikes', 'series', 'latestOn', 'avg7', 'KCAL_PER_KG', 'adaptiveTdee', 'targets',
   'planIdx', 'weekStart', 'qtyName', 'dishOf', 'r1', 'r2', 'NUT_KEYS', 'nutOf', 'mealInfo', 'SHIFTS', 'shiftWorkDays', 'shiftForWeek', 'shiftOn', 'autoStandIn', 'subsFor',
-  'blockedFor', 'swapBlocked', 'dinnerItems', 'dayInfo', 'topUps', 'weekNeeds', 'nutReference', 'dayNutrients'];
+  'blockedFor', 'swapBlocked', 'dinnerItems', 'dayInfo', 'topUps', 'weekNeeds', 'nutReference', 'dayNutrients', 'HARAM', 'HALAL_DOUBT', 'halalCheck'];
 const src = `const state = { hprofile: {}, hlog: {}, meals: [], grocery: {} };\nconst todayKey = () => '2026-12-22';\nconst hk = (d, f) => d + '|' + f;\n`
-  + names.map(grab).join('\n') + `\nthis.web = { state, dayInfo, shiftOn, shiftForWeek, targets, dayNutrients, nutReference, topUps, weekNeeds, mealInfo, keyAdd };`;
+  + names.map(grab).join('\n') + `\nthis.web = { state, dayInfo, shiftOn, shiftForWeek, targets, dayNutrients, nutReference, topUps, weekNeeds, mealInfo, keyAdd, halalCheck };`;
 vm.runInContext(src, ctx, { filename: 'app.js (extracted)' });
 const W = ctx.web, M = ctx.window.PF_MEALS;
 
@@ -74,6 +74,22 @@ const targets = [
   { hp: { ...me, adaptive: false }, hlog: weighed, meals: logged(16, 2100) },
 ].map(targetsFor);
 
+// The halal check on scanned products.
+const halal = [
+  { labels_tags: ['en:halal'], ingredients_text: 'Chicken, salt' },
+  {},
+  { ingredients_text_de: 'Zucker, Glukosesirup, Gelatine, Aroma' },
+  { ingredients_text: 'water, pork, salt' },
+  { ingredients_text: 'sugar, flour', additives_tags: ['en:e120'] },
+  { ingredients_text_de: 'Kuhmilch, Lab, Salz' },
+  { ingredients_text_de: 'Kuhmilch, mikrobielles Lab, Salz', labels_tags: ['en:vegetarian'] },
+  { ingredients_text_de: 'Hähnchenbrustfilet, Salz, Aroma' },
+  { ingredients_text_en: 'wheat flour, water, salt', ingredients_analysis_tags: ['en:vegan'] },
+  { ingredients_text_de: 'Weizenmehl, Wasser, Salz' },
+  { ingredients_text: 'sugar, emulsifier (E471), cocoa', additives_tags: ['en:e471'] },
+  { ingredients_text_de: 'Essig, Weinessig, Senfsaat' },
+].map((product) => ({ product, out: W.halalCheck(product) }));
+
 const out = path.join(root, 'native', 'app', 'src', 'test', 'resources', 'web-meals.json');
-fs.writeFileSync(out, JSON.stringify({ days, shiftCase, targets }));
+fs.writeFileSync(out, JSON.stringify({ days, shiftCase, targets, halal }));
 console.log(`web-meals.json: ${days.length} days, ${targets.length} target cases, ${(fs.statSync(out).size / 1024).toFixed(0)} KB`);

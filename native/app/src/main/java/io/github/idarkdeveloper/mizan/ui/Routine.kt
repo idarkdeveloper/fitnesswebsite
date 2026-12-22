@@ -20,6 +20,7 @@ import io.github.idarkdeveloper.mizan.data.Content
 import io.github.idarkdeveloper.mizan.data.MEAL_TIMES
 import io.github.idarkdeveloper.mizan.data.Store
 import io.github.idarkdeveloper.mizan.data.str
+import io.github.idarkdeveloper.mizan.data.planLogged
 import io.github.idarkdeveloper.mizan.data.todayKey
 
 /** One line of the day. [key] is what it is ticked under; null means it cannot be ticked (a calendar event). */
@@ -44,7 +45,8 @@ internal fun routine(store: Store, content: Content, day: String): List<RoutineI
     return items.sortedBy { clock(it.time).let { t -> if (t < "02:00") "24$t" else t } }
 }
 
-internal fun isDone(store: Store, day: String, key: String) = store.get(day, tickKey(key)) == 1f || (key == "workout" && store.life("w:$day") != null)
+internal fun isDone(store: Store, day: String, key: String) = store.get(day, tickKey(key)) == 1f || (key == "workout" && store.life("w:$day") != null) ||
+    (key.startsWith("meal:") && store.planLogged(day, key.removePrefix("meal:")))
 
 /** How much of the day is ticked: (done, total). */
 internal fun myDay(store: Store, content: Content, day: String): Pair<Int, Int> =
@@ -69,7 +71,7 @@ fun RoutineScreen(store: Store, content: Content) {
             {
                 ListRow(
                     item.title, item.sub, done = on,
-                    onClick = item.key?.let { k -> { store.set(day, tickKey(k), if (on) null else 1f) } },
+                    onClick = item.key?.let { k -> { if (k.startsWith("meal:")) toggleMeal(store, content, day, k.removePrefix("meal:")) else store.set(day, tickKey(k), if (on) null else 1f) } },
                     leading = {
                         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                             Text(item.time, color = Garden.Lilac, fontFamily = FontFamily.Serif, fontSize = 16.sp, modifier = Modifier.width(48.dp))

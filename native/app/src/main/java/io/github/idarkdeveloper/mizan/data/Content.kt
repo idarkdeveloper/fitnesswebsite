@@ -102,6 +102,13 @@ class Content(private val context: Context) {
     val syncUrl: String by lazy { json.optJSONObject("sync")?.optString("url").orEmpty() }
     val syncKey: String by lazy { json.optJSONObject("sync")?.optString("key").orEmpty() }
 
+    /** The starter "My foods", with their nutrients. */
+    val quickFoods: List<Pair<String, JSONObject>> by lazy { json.getJSONArray("quickFoods").let { a -> (0 until a.length()).map { a.getJSONArray(it).let { f -> f.getString(0) to f.getJSONObject(1) } } } }
+    val activity: List<Pair<Double, String>> by lazy { choices("activity") }
+    val rates: List<Pair<Double, String>> by lazy { choices("rates") }
+    private fun choices(key: String) = json.getJSONArray(key).let { a -> (0 until a.length()).map { a.getJSONArray(it).let { c -> c.getDouble(0) to c.getString(1) } } }
+    val halal: JSONObject by lazy { json.getJSONObject("halal") }
+
     val sections: List<String> by lazy { json.getJSONArray("sections").let { a -> (0 until a.length()).map { a.getString(it) } } }
     val pantryNote: String by lazy { json.optString("pantryNote") }
 

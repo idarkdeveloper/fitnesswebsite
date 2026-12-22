@@ -2,6 +2,7 @@ package io.github.idarkdeveloper.mizan.ui
 
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.ScrollState
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -19,13 +20,20 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.outlined.KeyboardArrowLeft
+import androidx.compose.material.icons.automirrored.outlined.KeyboardArrowRight
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.TextButton
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -48,7 +56,9 @@ import io.github.idarkdeveloper.mizan.data.qtyName
 import io.github.idarkdeveloper.mizan.data.shiftDays
 import io.github.idarkdeveloper.mizan.data.shiftForWeek
 import io.github.idarkdeveloper.mizan.data.shiftOn
+import io.github.idarkdeveloper.mizan.data.targets
 import io.github.idarkdeveloper.mizan.data.todayKey
+import io.github.idarkdeveloper.mizan.data.topUps
 import java.time.LocalDate
 import java.time.format.DateTimeFormatter
 import java.time.format.TextStyle
@@ -57,8 +67,8 @@ import java.util.Locale
 internal fun thousands(v: Number): String = "%,d".format(Locale.UK, Math.round(v.toDouble()))
 
 @Composable
-internal fun MealPage(content: @Composable () -> Unit) {
-    Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) { content() }
+internal fun MealPage(scroll: ScrollState = rememberScrollState(), content: @Composable () -> Unit) {
+    Column(Modifier.fillMaxSize().verticalScroll(scroll).padding(16.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) { content() }
 }
 
 /** A row of choices where one is picked: tabs ("Meals" / "Grocery") or "This week" / "Next week". */
@@ -84,7 +94,19 @@ fun MealsScreen(store: Store, content: Content) {
     var weekPick by rememberSaveable { mutableIntStateOf(-1) }      // -1 = automatic: the Grocery tab shows next week from Friday
     var picked by rememberSaveable { mutableIntStateOf(-1) }        // the day of the week on screen, -1 = the usual one
     var inner by rememberSaveable { mutableStateOf<String?>(null) } // null, "shift" or "recipe|<dish>|<portions>"
+    var logPick by rememberSaveable { mutableStateOf<String?>(null) }   // the day of the food log on screen, null = today
+    var food by rememberSaveable { mutableStateOf<String?>(null) }      // a food screen, or "history"
+    var pours by remember { mutableIntStateOf(0) }
+    val logDay = logPick?.takeIf { it < today } ?: today
+    val scroll = rememberScrollState()          // kept here, so coming back from an inner screen lands where you were
     BackHandler(enabled = inner != null) { inner = null }
+    food?.let { route ->
+        if (route == "history") {
+            BackHandler { food = null }
+            MealPage { FoodHistory(store, logDay, { food = null }) { logPick = it.takeIf { d -> d < today }; food = null } }
+        } else FoodPages(store, content, logDay, route) { food = it }
+        return
+    }
 
     val week = if (weekPick >= 0) weekPick else if (tab == 1 && ti >= 4) 1 else 0
     val start = LocalDate.parse(mondayOfDay(today)).plusWeeks(week.toLong()).toString()
@@ -101,9 +123,12 @@ fun MealsScreen(store: Store, content: Content) {
         return
     }
 
+    var editWater by remember { mutableStateOf(false) }
+    if (editWater) NumberDialog(if (logDay == today) "Water today" else "Water on ${shortDate(logDay)}", "ml", store.get(logDay, "water"), 0f, 10000f, false, { editWater = false }) { store.set(logDay, "water", it); editWater = false }
     val sel = if (picked >= 0) picked else if (week == 1) 0 else ti
-    val grocery = content.grocery(start, store)
-    MealPage {
+    val target = store.targets(today)          // today's target applies to the whole week
+    val grocery = content.grocery(start, store) { topUps(it, target, content.dishes) }
+    MealPage(scroll) {
         val short = DateTimeFormatter.ofPattern("d MMM", Locale.UK)
         ScreenHeader("Meal", "Indian, from German shops · ${LocalDate.parse(start).format(short)} – ${LocalDate.parse(start).plusDays(6).format(short)}")
         Segmented(listOf("Meals", "Grocery · ${grocery.sumOf { it.second.size }}"), tab) { i ->
@@ -113,7 +138,16 @@ fun MealsScreen(store: Store, content: Content) {
         }
         Segmented(listOf("This week", if (ti >= 4) "Next week · ready" else "Next week"), week, Role.RadioButton) { weekPick = it; picked = -1 }
         if (tab == 1) GroceryList(store, content, start, week == 1, grocery)
-        else WeekPlan(store, content, today, start, sel, onPick = { picked = it }, onShift = { inner = "shift" }, onRecipe = { id, n -> inner = "recipe|$id|$n" })
+        else {
+            if (week == 0) {
+                DayNavigator(logDay, today) { logPick = it.takeIf { d -> d < today } }
+                val water = store.get(logDay, "water") ?: 0f
+                WaterTile(water, store.waterGoal, pours, Modifier.fillMaxWidth(), onEdit = { editWater = true }) { store.set(logDay, "water", water + 250f); pours++ }
+                FoodCard(store, content, logDay, planTicks = false) { food = it }
+                RowGroup(listOf({ ListRow("History", "Calories and protein, last 14 days", onClick = { food = "history" }) { Chevron() } }))
+            }
+            WeekPlan(store, content, today, start, sel, onPick = { picked = it }, onShift = { inner = "shift" }, onRecipe = { id, n -> inner = "recipe|$id|$n" })
+        }
         Text("General healthy-eating guidance, not medical advice. If you have diabetes, kidney problems or take regular medication, check the plan with your doctor or a dietitian first.", color = Garden.Muted, fontSize = 13.sp)
     }
 }
@@ -154,6 +188,8 @@ private fun WeekPlan(store: Store, content: Content, today: String, start: Strin
         val name = days[sel].dayOfWeek.getDisplayName(TextStyle.FULL, Locale.UK)
         Text(if (isToday) "Today · $name" else shortDate(day), color = Garden.Lilac, fontWeight = FontWeight.Bold, fontSize = 13.sp)
         Text("${thousands(meals.sumOf { it.kcal })} kcal · ${thousands(meals.sumOf { it.protein })} g protein", style = MaterialTheme.typography.headlineSmall, color = Garden.Text)
+        val t = store.targets(today)
+        if (t != null) Text("Target ${thousands(t.kcal)} kcal · ${t.protein} g protein", color = Garden.Muted, fontSize = 14.sp)
         if (shift != null) Text("${shift.name}, ${shift.hours} with travel · break ${shift.pause}", color = Garden.Text, fontSize = 14.sp)
         meals.forEach { m ->
             Spacer(Modifier.height(14.dp))
@@ -166,11 +202,16 @@ private fun WeekPlan(store: Store, content: Content, today: String, start: Strin
             }
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Text("${thousands(m.kcal)} kcal · ${thousands(m.protein)} g protein", color = Garden.Muted, fontSize = 14.sp, modifier = Modifier.weight(1f))
-                if (isToday) LogButton(store, day, m)
+                if (isToday) LogButton(store, content, day, m)
             }
         }
     }
     if (shift != null) Panel { Text(shift.tip, color = Garden.Text, fontSize = 15.sp) }
+    val ups = topUps(meals, store.targets(today), content.dishes)
+    if (ups.isNotEmpty()) Panel {
+        val text = ups.joinToString(", ") { (d, n) -> if (n == 1.0) "${d.name} (${d.serving})" else qtyName(n, d.name) }
+        Text("To reach your target, add: $text. About +${thousands(ups.sumOf { it.first.kcal * it.second })} kcal, +${thousands(ups.sumOf { it.first.protein * it.second })} g protein.", color = Garden.Text, fontSize = 15.sp)
+    }
     listOf(sel + 1, sel + 2).filter { it < 7 }.forEach { i ->
         Panel(onClick = { onPick(i) }) {
             Row {
@@ -186,12 +227,28 @@ private fun WeekPlan(store: Store, content: Content, today: String, start: Strin
     }
 }
 
+/** "‹ Today ›": which day the water card and the food log show. */
+@Composable
+private fun DayNavigator(day: String, today: String, onDay: (String) -> Unit) {
+    Panel {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            IconButton(onClick = { onDay(LocalDate.parse(day).minusDays(1).toString()) }) { Icon(Icons.AutoMirrored.Outlined.KeyboardArrowLeft, contentDescription = "Previous day", tint = Garden.Text) }
+            Column(Modifier.weight(1f), horizontalAlignment = Alignment.CenterHorizontally) {
+                Text(if (day == today) "Today" else shortDate(day), color = Garden.Text, fontWeight = FontWeight.Bold)
+                if (day == today) Text(shortDate(day), color = Garden.Muted, fontSize = 14.sp)
+                else TextButton(onClick = { onDay(today) }) { Text("Back to today") }
+            }
+            IconButton(enabled = day < today, onClick = { onDay(LocalDate.parse(day).plusDays(1).toString()) }) { Icon(Icons.AutoMirrored.Outlined.KeyboardArrowRight, contentDescription = "Next day", tint = if (day < today) Garden.Text else Garden.Border) }
+        }
+    }
+}
+
 /** "Log" on today's meals, or "Logged" to take it back. */
 @Composable
-private fun LogButton(store: Store, day: String, m: PlannedMeal) {
+private fun LogButton(store: Store, content: Content, day: String, m: PlannedMeal) {
     val on = isDone(store, day, "meal:${m.slot}")
     val label = if (on) "${m.slot} logged. Remove it" else "Log ${m.slot.lowercase()} today"
-    OutlinedButton(onClick = { store.set(day, "rt:meal:${m.slot}", if (on) null else 1f) }, modifier = Modifier.heightIn(min = 48.dp).semantics { contentDescription = label }) {
+    OutlinedButton(onClick = { toggleMeal(store, content, day, m.slot) }, modifier = Modifier.heightIn(min = 48.dp).semantics { contentDescription = label }) {
         Text(if (on) "✓ Logged ✕" else "+ Log", color = if (on) Garden.Leaf else Garden.Apricot, fontWeight = FontWeight.Bold)
     }
 }

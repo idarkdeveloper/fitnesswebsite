@@ -31,6 +31,10 @@ class Content(context: Context) {
     fun training(store: Store): Training = cached ?: Training(store, json).also { cached = it }
     private var cached: Training? = null
 
+    /** Care routines; needs the [store] for your shift. */
+    fun care(store: Store): Care = cachedCare ?: Care(store, json).also { cachedCare = it }
+    private var cachedCare: Care? = null
+
     val sections: List<String> by lazy { json.getJSONArray("sections").let { a -> (0 until a.length()).map { a.getString(it) } } }
     val pantryNote: String by lazy { json.optString("pantryNote") }
 

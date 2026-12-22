@@ -31,7 +31,15 @@ const categories = window.PF_DATA.categories.map((c) => ({ ...pick(c, ['id', 'na
 const routines = eval(fs.readFileSync(path.join(__dirname, '..', 'app.js'), 'utf8').match(/const ROUTINES = (\[[\s\S]*?\n\]);/)[1])
   .map((r) => ({ ...r, sessions: r.sessions.map((s) => s.filter((id) => categories.some((c) => c.id === id))) }));
 
-const out = { sections: M.SECTIONS, ing, dishes, plans, pantryNote: M.PANTRY_NOTE, categories, routines };
+// Care routines (skin, teeth, hair, home), with the products each one uses.
+require('../care.js'); require('../care-products.js');
+const care = {};
+for (const [id, r] of Object.entries(window.PF_CARE.R)) {
+  care[id] = { at: r.at, title: r.title, sub: r.sub || '', kind: window.PF_CARE.kindOf(id), steps: r.steps,
+    products: (window.PF_PRODUCT_USES[id] || []).map((k) => (window.PF_PRODUCTS[k] || {}).name).filter(Boolean) };
+}
+
+const out = { care, sections: M.SECTIONS, ing, dishes, plans, pantryNote: M.PANTRY_NOTE, categories, routines };
 const file = path.join(__dirname, '..', 'native', 'app', 'src', 'main', 'assets', 'content.json');
 fs.mkdirSync(path.dirname(file), { recursive: true });
 fs.writeFileSync(file, JSON.stringify(out));

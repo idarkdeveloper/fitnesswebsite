@@ -31,6 +31,7 @@ internal fun routine(store: Store, content: Content, day: String): List<RoutineI
     content.meals(day).forEach { m -> items += RoutineItem(MEAL_TIMES[m.slot] ?: "12:00", m.slot, "${m.title} · ${m.kcal} kcal", "meal:${m.slot}") }
     val training = content.training(store)
     if (training.session(day).isNotEmpty()) items += RoutineItem("18:00", "Workout", training.session(day).joinToString(", ") { it.name }, "workout")
+    content.care(store).forDay(day).forEach { c -> items += RoutineItem(c.at, c.title, c.sub, "care:${c.id}") }
     store.lifeList("ev:").filter { it.second.str("day") == day }.forEach { (_, e) -> items += RoutineItem(e.str("start"), e.str("title"), "Until ${e.str("end")} · from your calendar", null) }
     store.lifeList("hab:").forEachIndexed { i, (id, h) -> items += RoutineItem(h.str("at").ifEmpty { "%02d:%02d".format(10 + i / 3, (i % 3) * 20) }, h.str("name"), "Your habit", "hab:$id") }
     items += RoutineItem("22:30", "Wind down", "Screens off, lights low", "wind")

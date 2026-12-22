@@ -92,13 +92,28 @@ fun ExerciseScreen(t: Training, content: Content, autoStart: Boolean = false, on
         inner.startsWith("ladder:") -> t.ladder(inner.substringAfter(":"))?.let { l ->
             val cur = t.current(l)
             ExPage {
-                ScreenHeader(l.name, l.blurb) { inner = "" }
-                Photo(content, listOf(l.steps[cur].id, l.id, l.steps[0].id), Modifier.fillMaxWidth().height(200.dp))
-                RowGroup(l.steps.mapIndexed { i, s ->
-                    val done = t.levelsDone(s);
-                    { ListRow(s.name, when { i < cur || done >= 3 -> "Mastered"; i == cur -> "You are here · level ${t.workingLevel(s)} of 3 · ${targetText(t, s)}"; else -> "Later" },
-                        { inner = "step:${l.id}:$i" }, leading = { Tick(i < cur || done >= 3) }) { Chevron() } }
-                })
+                ScreenHeader(l.name, "") { inner = "" }
+                Photo(content, listOf(l.steps[cur].id, l.id, l.steps[0].id), Modifier.fillMaxWidth().height(230.dp))
+                Text("${l.name} stages", style = MaterialTheme.typography.headlineMedium, color = Garden.Text)
+                Text("${l.blurb} Browse the ${l.steps.size} stages below and pick one you can do comfortably and safely. When in doubt, start with stage 1 and work your way up.", color = Garden.Muted)
+                l.steps.forEachIndexed { i, s ->
+                    val mastered = i < cur || t.levelsDone(s) >= 3
+                    Row(
+                        Modifier.fillMaxWidth().clip(RoundedCornerShape(18.dp)).clickable(role = Role.Button) { inner = "step:${l.id}:$i" }
+                            .semantics(mergeDescendants = true) { contentDescription = "Progression ${i + 1}: ${s.name}. ${if (mastered) "Mastered" else if (i == cur) "You are here, level ${t.workingLevel(s)} of 3" else "Level 1"}" },
+                        verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(14.dp),
+                    ) {
+                        Photo(content, listOf(s.id, l.id, l.steps[0].id), Modifier.weight(0.46f).aspectRatio(16f / 9f))
+                        Column(Modifier.weight(0.54f)) {
+                            Text("Progression ${i + 1}${if (i == cur && !mastered) " · you are here" else ""}", color = if (i == cur && !mastered) Garden.Apricot else Garden.Muted, fontSize = 14.sp)
+                            Text(s.name, style = MaterialTheme.typography.titleMedium, color = Garden.Text)
+                            Row(Modifier.padding(top = 4.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                Tick(mastered)
+                                Text(if (mastered) "Mastered" else "Level ${t.workingLevel(s)}", color = Garden.Text)
+                            }
+                        }
+                    }
+                }
             }
         } ?: run { inner = "" }
         inner.startsWith("step:") -> inner.split(":").let { p -> t.ladder(p[1])?.steps?.getOrNull(p[2].toInt()) }?.let { s ->

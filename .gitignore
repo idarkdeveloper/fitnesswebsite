@@ -57,3 +57,6 @@ img/review/
 
 # Design QA output (tools/design-qa.js)
 design-qa/
+
+# ---------- Worker scratch copies ----------
+.claude/worktrees/

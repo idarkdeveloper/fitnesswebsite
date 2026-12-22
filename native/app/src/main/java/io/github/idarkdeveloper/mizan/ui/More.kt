@@ -68,6 +68,8 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import io.github.idarkdeveloper.mizan.data.Cloud
+import io.github.idarkdeveloper.mizan.data.Content
 import io.github.idarkdeveloper.mizan.data.Store
 import io.github.idarkdeveloper.mizan.data.newId
 import io.github.idarkdeveloper.mizan.data.obj
@@ -99,7 +101,7 @@ private fun Page(content: @Composable () -> Unit) {
 
 /** The More tab and everything behind it. [route] is "more" or one of the inner screens. */
 @Composable
-fun MoreSection(store: Store, route: String, go: (String) -> Unit) {
+fun MoreSection(store: Store, content: Content, route: String, go: (String) -> Unit) {
     val back = { go("more") }
     when (route) {
         "journal" -> JournalScreen(store, back)
@@ -113,7 +115,8 @@ fun MoreSection(store: Store, route: String, go: (String) -> Unit) {
         "reset" -> ResetScreen(store, back)
         "areas" -> AreasScreen(store, back)
         "breathe" -> BreatheScreen(back)
-        "profile" -> ProfileScreen(store, back)
+        "profile" -> ProfileScreen(store, back) { go("account") }
+        "account" -> AccountScreen(store, remember(content) { Cloud(content.syncUrl, content.syncKey) }) { go("profile") }
         else -> MoreMenu(store, go)
     }
 }

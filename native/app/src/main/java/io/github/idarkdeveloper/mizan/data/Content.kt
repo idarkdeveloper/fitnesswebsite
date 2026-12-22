@@ -35,6 +35,10 @@ class Content(context: Context) {
     fun care(store: Store): Care = cachedCare ?: Care(store, json).also { cachedCare = it }
     private var cachedCare: Care? = null
 
+    /** Where the account lives: the Supabase project URL and its public key. */
+    val syncUrl: String by lazy { json.optJSONObject("sync")?.optString("url").orEmpty() }
+    val syncKey: String by lazy { json.optJSONObject("sync")?.optString("key").orEmpty() }
+
     val sections: List<String> by lazy { json.getJSONArray("sections").let { a -> (0 until a.length()).map { a.getString(it) } } }
     val pantryNote: String by lazy { json.optString("pantryNote") }
 

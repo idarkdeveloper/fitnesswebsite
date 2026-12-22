@@ -39,13 +39,15 @@ import java.util.Locale
 
 /** Profile and settings: your name, your daily goals, how the app looks, and your data. */
 @Composable
-internal fun ProfileScreen(store: Store, back: () -> Unit) {
+internal fun ProfileScreen(store: Store, back: () -> Unit, onAccount: () -> Unit) {
     var editing by remember { mutableStateOf("") }
     val context = LocalContext.current
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
         ScreenHeader("Profile", "Your name, goals, appearance and data.", back)
         GroupLabel("You")
         RowGroup(listOf({ ListRow("Name", store.name.ifEmpty { "Not set" }, { editing = "name" }) { Chevron() } }))
+        GroupLabel("Account")
+        RowGroup(listOf({ ListRow(if (store.email.isEmpty()) "Sign in" else store.email, "Bring your data from the Mizan app into this one", onAccount) { Chevron() } }))
         GroupLabel("Daily goals")
         RowGroup(listOf(
             { ListRow("Water", "%.1f L a day".format(Locale.UK, store.waterGoal / 1000f), { editing = "water" }) { Chevron() } },
@@ -76,7 +78,7 @@ internal fun ProfileScreen(store: Store, back: () -> Unit) {
             }) { Chevron() } },
             { ListRow("Reset all progress", "Deletes everything saved in this app", { editing = "reset" }) { Chevron() } },
         ))
-        Text("Mizan Native, the Kotlin version. Data stays on this phone until sync is added.", color = Garden.Muted)
+        Text("Mizan Native, the Kotlin version. What you enter here stays on this phone.", color = Garden.Muted)
     }
     val close = { editing = "" }
     when (editing) {

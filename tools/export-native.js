@@ -39,7 +39,11 @@ for (const [id, r] of Object.entries(window.PF_CARE.R)) {
     products: (window.PF_PRODUCT_USES[id] || []).map((k) => (window.PF_PRODUCTS[k] || {}).name).filter(Boolean) };
 }
 
-const out = { care, sections: M.SECTIONS, ing, dishes, plans, pantryNote: M.PANTRY_NOTE, categories, routines };
+// Where the account lives (both values are public by design, see sync-config.js).
+require('../sync-config.js');
+const sync = { url: window.PF_SYNC_CONFIG.url, key: window.PF_SYNC_CONFIG.anonKey };
+
+const out = { sync, care, sections: M.SECTIONS, ing, dishes, plans, pantryNote: M.PANTRY_NOTE, categories, routines };
 const file = path.join(__dirname, '..', 'native', 'app', 'src', 'main', 'assets', 'content.json');
 fs.mkdirSync(path.dirname(file), { recursive: true });
 fs.writeFileSync(file, JSON.stringify(out));

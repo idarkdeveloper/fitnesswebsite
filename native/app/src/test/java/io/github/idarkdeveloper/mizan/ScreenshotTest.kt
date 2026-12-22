@@ -124,9 +124,25 @@ class ScreenshotTest {
             shot(screen.lowercase().replace(' ', '-'))
         }
 
+        // Account data: a document shaped like the web app's sync document is brought in, and nothing local is lost
+        val (logs, entries) = store.importCloud(org.json.JSONObject("""{"profile":{"name":"Affaf N","theme":"garden"},"hprofile":{"waterGoal":3000,"stepGoal":7000,"goalWeight":85},
+            "hlog":{"2026-12-01|weight":113.4,"2026-12-01|water":1500},"life":{"n:x1":{"title":"From the web","body":"hello","at":5}},
+            "current":{"pushups":2},"levels":{"wall-pushups":3},"routineId":"full-body","trainingDays":[0,2,4]}"""))
+        assertEquals(2 to 1, logs to entries)
+        assertEquals(3000f, store.waterGoal); assertEquals("Affaf N", store.name)
+        assertEquals(113.4f, Store(rule.activity).get("2026-12-01", "weight"))
+        assertEquals("From the web", Store(rule.activity).life("n:x1")!!.optString("title"))
+        assertEquals(listOf(2, 4, 7), content.training(store).days)                  // the web's Sunday (0) becomes 7
+        assertEquals("full-body", content.training(store).plan.id)
+        assertEquals(4, Store(rule.activity).life("g:g1")!!.optInt("value"))          // what was only on this phone is kept
+
         // Profile: switch to the Light theme, which is remembered
         rule.onNodeWithContentDescription("Back").performClick()
         rule.onNodeWithText("Profile & settings").performScrollTo().performClick()
+        shot("profile")
+        rule.onNodeWithText("Sign in").performScrollTo().performClick()
+        shot("account")
+        rule.onNodeWithContentDescription("Back").performClick()
         rule.onNodeWithText("Light").performScrollTo().performClick()
         shot("profile-light")
         assertEquals("light", Store(rule.activity).theme)

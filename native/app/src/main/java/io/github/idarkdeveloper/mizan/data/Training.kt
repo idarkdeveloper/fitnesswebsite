@@ -62,6 +62,9 @@ class Training(private val store: Store, json: JSONObject) {
         return plan.sessions[(week * days.size + k).mod(plan.sessions.size)].mapNotNull { byId[it] }
     }
 
+    /** Have you done anything on this ladder yet? */
+    fun started(ladder: Ladder) = store.life("cur")?.has(ladder.id) == true || ladder.steps.any { levelsDone(it) > 0 }
+
     fun didWorkout(day: String) = store.life("w:$day") != null
 
     /**

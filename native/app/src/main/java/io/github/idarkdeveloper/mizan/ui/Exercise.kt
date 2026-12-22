@@ -1,9 +1,14 @@
 package io.github.idarkdeveloper.mizan.ui
 
 import androidx.activity.compose.BackHandler
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.aspectRatio
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
@@ -21,6 +26,7 @@ import androidx.compose.material.icons.outlined.Remove
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.Surface
 import androidx.compose.material3.OutlinedIconButton
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -30,12 +36,17 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.ImageBitmap
+import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.selected
@@ -44,11 +55,14 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import io.github.idarkdeveloper.mizan.data.Content
 import io.github.idarkdeveloper.mizan.data.Ladder
 import io.github.idarkdeveloper.mizan.data.Step
 import io.github.idarkdeveloper.mizan.data.Training
 import io.github.idarkdeveloper.mizan.data.todayKey
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.withContext
 import java.time.DayOfWeek
 import java.time.format.TextStyle
 import java.util.Locale
@@ -62,7 +76,7 @@ private fun targetText(t: Training, s: Step): String = t.target(s).let { (sets, 
 
 /** The Exercise tab: today's session, your plan, every exercise ladder, and the workout itself. */
 @Composable
-fun ExerciseScreen(t: Training) {
+fun ExerciseScreen(t: Training, content: Content) {
     val day = todayKey()
     var inner by rememberSaveable { mutableStateOf("") }     // "", "plans", "workout", "ladder:<id>", "step:<ladder>:<index>"
     BackHandler(enabled = inner.isNotEmpty()) { inner = if (inner.startsWith("step:")) "ladder:" + inner.split(":")[1] else "" }
@@ -78,6 +92,7 @@ fun ExerciseScreen(t: Training) {
             val cur = t.current(l)
             ExPage {
                 ScreenHeader(l.name, l.blurb) { inner = "" }
+                Photo(content, listOf(l.steps[cur].id, l.id, l.steps[0].id), Modifier.fillMaxWidth().height(200.dp))
                 RowGroup(l.steps.mapIndexed { i, s ->
                     val done = t.levelsDone(s);
                     { ListRow(s.name, when { i < cur || done >= 3 -> "Mastered"; i == cur -> "You are here · level ${t.workingLevel(s)} of 3 · ${targetText(t, s)}"; else -> "Later" },
@@ -88,6 +103,7 @@ fun ExerciseScreen(t: Training) {
         inner.startsWith("step:") -> inner.split(":").let { p -> t.ladder(p[1])?.steps?.getOrNull(p[2].toInt()) }?.let { s ->
             ExPage {
                 ScreenHeader(s.name, listOf(s.primary.joinToString(", "), s.secondary.joinToString(", ").let { if (it.isEmpty()) "" else "also $it" }).filter { it.isNotEmpty() }.joinToString(" · ")) { inner = "ladder:" + inner.split(":")[1] }
+                Photo(content, listOf(s.id, inner.split(":")[1]), Modifier.fillMaxWidth().height(220.dp))
                 Panel { Text(s.overview, color = Garden.Text) }
                 Panel {
                     Text("Three levels", style = MaterialTheme.typography.titleMedium, color = Garden.Text)
@@ -129,8 +145,51 @@ fun ExerciseScreen(t: Training) {
                     }
                 }
             }
-            GroupLabel("All exercises")
-            RowGroup(t.ladders.map { l -> { ListRow(l.name, "Step ${t.current(l) + 1} of ${l.steps.size}: ${l.steps[t.current(l)].name}", { inner = "ladder:${l.id}" }) { Chevron() } } })
+            listOf("With dumbbells" to t.ladders.filter { it.id.startsWith("db-") }, "Bodyweight" to t.ladders.filter { !it.id.startsWith("db-") }).forEach { (title, list) ->
+                if (list.isNotEmpty()) {
+                    Row(verticalAlignment = Alignment.Bottom, modifier = Modifier.padding(top = 8.dp)) {
+                        Text(title, style = MaterialTheme.typography.headlineMedium, color = Garden.Text)
+                        Text("  ${list.size}", color = Garden.Muted, fontSize = 14.sp, modifier = Modifier.padding(bottom = 4.dp))
+                    }
+                    list.chunked(2).forEach { pair ->
+                        Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                            pair.forEach { l -> LadderCard(t, content, l, Modifier.weight(1f)) { inner = "ladder:${l.id}" } }
+                            if (pair.size == 1) Box(Modifier.weight(1f))
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+/** A photo from the web app's exercise pictures: the first of [ids] that has one. Shows a plain panel while loading or when there is none. */
+@Composable
+private fun Photo(content: Content, ids: List<String>, modifier: Modifier) {
+    val id = ids.firstOrNull { content.hasPicture(it) }
+    val bitmap by produceState<ImageBitmap?>(null, id) { value = id?.let { withContext(Dispatchers.IO) { content.picture(it)?.asImageBitmap() } } }
+    Box(modifier.clip(RoundedCornerShape(18.dp)).background(Garden.Surface2)) {
+        bitmap?.let { Image(it, contentDescription = null, contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize()) }
+    }
+}
+
+/** One exercise in the grid: its photo, name, where you are, and a dot per stage. */
+@Composable
+private fun LadderCard(t: Training, content: Content, l: Ladder, modifier: Modifier, onClick: () -> Unit) {
+    val cur = t.current(l); val started = t.started(l); val step = l.steps[cur]
+    val sub = if (started) "${if (t.levelsDone(step) >= 3) "Mastered" else "Level ${t.workingLevel(step)}"} · ${cur + 1} of ${l.steps.size}" else "Not started · ${l.steps.size} stages"
+    Surface(onClick = onClick, modifier = modifier.testTag("ladder-${l.id}").semantics { contentDescription = "${l.name}: $sub" }, shape = RoundedCornerShape(22.dp), color = Garden.Surface, border = BorderStroke(1.dp, Garden.Border)) {
+        Column {
+            Photo(content, if (started) listOf(step.id, l.id, l.steps[0].id) else listOf(l.id, l.steps[0].id), Modifier.fillMaxWidth().aspectRatio(4f / 3f))
+            Column(Modifier.padding(14.dp)) {
+                Text(l.name, style = MaterialTheme.typography.titleMedium, color = Garden.Text)
+                Text(sub, color = Garden.Muted, fontSize = 14.sp, modifier = Modifier.padding(top = 2.dp))
+                Row(Modifier.padding(top = 10.dp), horizontalArrangement = Arrangement.spacedBy(3.dp)) {
+                    l.steps.forEachIndexed { i, s ->
+                        Box(Modifier.weight(1f).height(4.dp).clip(CircleShape).background(when { i < cur || t.levelsDone(s) >= 3 -> Garden.Leaf; started && i == cur -> Garden.Apricot; else -> Garden.Surface2 }))
+                    }
+                }
+            }
         }
     }
 }

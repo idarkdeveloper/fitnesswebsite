@@ -67,3 +67,11 @@ dependencies {
     testImplementation("io.github.takahirom.roborazzi:roborazzi:1.50.0")
     testImplementation("io.github.takahirom.roborazzi:roborazzi-compose:1.50.0")
 }
+
+// The exercise photos are the web app's own files (../img). They are copied in at build time, not duplicated in git.
+val webImages = tasks.register<Copy>("webImages") {
+    from("../../img") { include("*.webp") }
+    into(layout.buildDirectory.dir("webAssets/img"))
+}
+android.sourceSets["main"].assets.srcDir(layout.buildDirectory.dir("webAssets"))
+tasks.named("preBuild") { dependsOn(webImages) }

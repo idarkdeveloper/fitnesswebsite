@@ -44,6 +44,14 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.foundation.layout.calculateEndPadding
+import androidx.compose.foundation.layout.calculateStartPadding
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalLayoutDirection
+import kotlinx.coroutines.delay
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.text.style.TextAlign
@@ -113,7 +121,16 @@ fun MizanApp(store: Store, content: Content, openTab: Int? = null, onOpened: () 
             }
         },
     ) { pad ->
-        Row(Modifier.fillMaxSize().background(Brush.verticalGradient(listOf(Garden.BgTop, Garden.Bg))).padding(pad)) {
+        val bar = Garden.palette.bar; val glow = Garden.palette.id == "garden"
+        val bleed = Chrome.bleed > 0                               // a photo that runs up under the status bar
+        val side = LocalLayoutDirection.current
+        Row(
+            Modifier.fillMaxSize().background(Brush.verticalGradient(listOf(Garden.BgTop, Garden.Bg))).drawBehind {
+                // Garden's purple glow from the top right corner, and the theme colour behind the status bar
+                if (glow) drawRect(Brush.radialGradient(listOf(Color(0xFF3B2550), Color.Transparent), Offset(size.width * 0.85f, -size.height * 0.1f), size.height * 0.4f))
+                if (!bleed) drawRect(bar, size = Size(size.width, pad.calculateTopPadding().toPx()))
+            }.padding(start = pad.calculateStartPadding(side), end = pad.calculateEndPadding(side), top = if (bleed) 0.dp else pad.calculateTopPadding(), bottom = pad.calculateBottomPadding()),
+        ) {
             if (bars && wide) NavigationRail(containerColor = Garden.Surface) {
                 tabs.forEachIndexed { i, t ->
                     NavigationRailItem(
@@ -135,7 +152,12 @@ fun MizanApp(store: Store, content: Content, openTab: Int? = null, onOpened: () 
                     val rise = remember { Animatable(0f) }
                     LaunchedEffect(Unit) { rise.animateTo(1f, tween(240, easing = FastOutSlowInEasing)) }
                     Box(Modifier.fillMaxSize().graphicsLayer { alpha = rise.value; translationY = (1f - rise.value) * 12.dp.toPx() }) {
-                        when (tab) {
+                        // A device that just signed in shows the page's shape until the account's data arrives, 8 s at most.
+                        var waited by remember { mutableStateOf(false) }
+                        if (tab in listOf(0, 2, 4) && !waited && firstPull(store)) {
+                            LaunchedEffect(Unit) { delay(8000); waited = true }
+                            SkeletonPage()
+                        } else when (tab) {
                             0 -> TodayScreen(store, content, onRoutine = { tab = 4 }, onWorkout = { start -> startWorkout = start; tab = 1 }, onJournal = { path = "journal"; tab = 5 }, loadWeather = { store.weatherLoad() })
                             1 -> ExerciseScreen(content.training(store), content, startWorkout, onFinished = { tab = 0 }) { startWorkout = false }
                             2 -> MealsScreen(store, content)

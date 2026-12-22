@@ -38,6 +38,7 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.asImageBitmap
@@ -238,10 +239,10 @@ internal fun RoutinePicker(t: Training, back: () -> Unit) {
 
 /** A photo from the web app's exercise pictures: the first of [ids] that has one. Shows a plain panel while loading or when there is none. */
 @Composable
-internal fun Photo(content: Content, ids: List<String>, modifier: Modifier) {
+internal fun Photo(content: Content, ids: List<String>, modifier: Modifier, shape: Shape = RoundedCornerShape(18.dp)) {
     val id = ids.firstOrNull { content.hasPicture(it) }
     val bitmap by produceState<ImageBitmap?>(null, id) { value = id?.let { withContext(Dispatchers.IO) { content.picture(it)?.asImageBitmap() } } }
-    Box(modifier.clip(RoundedCornerShape(18.dp)).background(Garden.Surface2)) {
+    Box(modifier.clip(shape).background(Garden.Surface2)) {
         bitmap?.let { Image(it, contentDescription = null, contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize()) }
     }
 }

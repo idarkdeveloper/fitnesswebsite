@@ -49,6 +49,22 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.asPaddingValues
+import androidx.compose.foundation.layout.statusBars
+import androidx.compose.material.icons.automirrored.outlined.ArrowBack
+import androidx.compose.material3.IconButton
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.SideEffect
+import androidx.compose.runtime.derivedStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.RectangleShape
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.em
 import io.github.idarkdeveloper.mizan.data.Content
 import io.github.idarkdeveloper.mizan.data.Ladder
 import io.github.idarkdeveloper.mizan.data.Step
@@ -77,10 +93,22 @@ internal fun ProgressionScreen(t: Training, content: Content, l: Ladder, index: 
     var tab by rememberSaveable { mutableStateOf("how") }
     val done = t.levelsDone(s); val lvl = t.workingLevel(s); val mastered = done >= 3
     val isCurrent = t.isStarted(l) && t.current(l) == index
-    Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
-        ScreenHeader(s.name, "${if (isCurrent) "Current progression" else "Progression ${index + 1}"} · ${l.name} · ${index + 1} of ${l.steps.size}", back)
-        Photo(content, listOf(s.id, l.id, l.steps[0].id), Modifier.fillMaxWidth().height(230.dp))
-        VideoSection(t, s)
+    var clipOpen by rememberSaveable { mutableStateOf(false) }
+    val videoId = t.videoId(s.id); val clip = t.clip(s.id)
+    val watch: (() -> Unit)? = if (videoId == null && clip == null) null else ({ if (clip != null) clipOpen = !clipOpen else videoId?.let { openVideo(context, it) } })
+    val scroll = rememberScrollState()
+    val statusTop = WindowInsets.statusBars.asPaddingValues().calculateTopPadding()
+    val height = HERO + statusTop
+    val gone = with(LocalDensity.current) { (height - statusTop).toPx() }
+    val past by remember(gone) { derivedStateOf { scroll.value > gone } }
+    // The photo runs up under the status bar; once it has scrolled away the bar gets its colour back.
+    DisposableEffect(Unit) { Chrome.bleed++; onDispose { Chrome.bleed--; Chrome.overPhoto = false } }
+    SideEffect { Chrome.overPhoto = !past }
+    Box(Modifier.fillMaxSize()) {
+    Column(Modifier.fillMaxSize().verticalScroll(scroll)) {
+    Hero(content, l, index, if (isCurrent) "Current progression" else "Progression ${index + 1}", height, statusTop, clipOpen, watch, back)
+    Column(Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
+        VideoSection(t, s, clipOpen)
 
         Panel {
             Text(if (mastered) "Mastered" else "Level $lvl of 3", style = MaterialTheme.typography.titleMedium, color = Garden.Text)
@@ -108,7 +136,7 @@ internal fun ProgressionScreen(t: Training, content: Content, l: Ladder, index: 
         Text(s.overview, color = Garden.Text)
         Muscles(s.primary, s.secondary)
 
-        Chips(listOf("how" to "How to", "cues" to "Form cues", "vary" to "Easier / harder"), tab) { tab = it }
+        SlidingSegmented(listOf("How to", "Form cues", "Easier / harder"), TABS.indexOf(tab)) { tab = TABS[it] }
         Panel {
             when (tab) {
                 "how" -> s.steps.forEachIndexed { i, x -> Text("${i + 1}. $x", color = Garden.Text, modifier = Modifier.padding(top = 6.dp)) }
@@ -129,6 +157,47 @@ internal fun ProgressionScreen(t: Training, content: Content, l: Ladder, index: 
         BigButton("Log sets") { t.startQuick(todayKey(), s.id) }
         OutlinedButton(onClick = swap, modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp).semantics { contentDescription = "Swap to another ${l.name} progression" }) { Text("Swap") }
     }
+    }
+    if (past) Box(Modifier.fillMaxWidth().height(statusTop).background(Garden.palette.bar))
+    }
+}
+
+private val HERO = 300.dp
+private val TABS = listOf("how", "cues", "vary")
+private val GLASS = Color(0x8C0A0C12)
+
+/** The web app's .ex-hero2: the photo edge to edge, glass controls on it, the eyebrow and the big name at the foot. */
+@Composable
+private fun Hero(
+    content: Content, l: Ladder, index: Int, eyebrow: String, height: Dp, statusTop: Dp,
+    clipOpen: Boolean, watch: (() -> Unit)?, back: () -> Unit,
+) {
+    val s = l.steps[index]
+    Box(Modifier.fillMaxWidth().height(height).testTag("hero")) {
+        Photo(content, listOf(s.id, l.id, l.steps[0].id), Modifier.fillMaxSize(), RectangleShape)
+        Box(Modifier.fillMaxSize().background(Brush.verticalGradient(0f to Color(0x40000000), 0.3f to Color.Transparent, 0.45f to Color.Transparent, 1f to Garden.BgTop)))
+        Row(Modifier.fillMaxWidth().padding(start = 16.dp, end = 16.dp, top = statusTop + 16.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween) {
+            IconButton(onClick = back, modifier = Modifier.size(48.dp).clip(CircleShape).background(GLASS)) {
+                Icon(Icons.AutoMirrored.Outlined.ArrowBack, contentDescription = "Back", tint = Color.White)
+            }
+            Text(
+                "${l.name} · ${index + 1} of ${l.steps.size}", color = Color.White, fontSize = 13.sp, fontWeight = FontWeight.Bold,
+                modifier = Modifier.clip(CircleShape).background(GLASS).padding(horizontal = 12.dp, vertical = 8.dp),
+            )
+        }
+        if (watch != null) Row(
+            Modifier.align(Alignment.TopEnd).padding(end = 16.dp, top = statusTop + 76.dp).clip(CircleShape).background(GLASS)
+                .clickable(role = Role.Button, onClick = watch).heightIn(min = 48.dp).padding(horizontal = 14.dp),
+            verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp),
+        ) {
+            Icon(Icons.Outlined.PlayArrow, contentDescription = null, tint = Color.White, modifier = Modifier.size(18.dp))
+            Text(if (clipOpen) "Close the clip" else "Watch how", color = Color.White, fontSize = 13.sp, fontWeight = FontWeight.Bold)
+        }
+        Column(Modifier.align(Alignment.BottomStart).padding(start = 16.dp, end = 16.dp, bottom = 12.dp)) {
+            Text(eyebrow.uppercase(), color = Garden.Lilac, fontSize = 12.sp, fontWeight = FontWeight.Bold, letterSpacing = 0.07.em)
+            Text(s.name, color = Garden.Text, fontSize = 34.sp, lineHeight = 38.sp, fontWeight = FontWeight.ExtraBold, letterSpacing = (-0.02).em)
+        }
+    }
 }
 
 /**
@@ -136,18 +205,14 @@ internal fun ProgressionScreen(t: Training, content: Content, l: Ladder, index: 
  * "Use a different video" takes a pasted link and keeps it for this progression (the web app's state.videos).
  */
 @Composable
-private fun VideoSection(t: Training, s: Step) {
+private fun VideoSection(t: Training, s: Step, clipOpen: Boolean) {
     val context = LocalContext.current
-    var clipOpen by rememberSaveable { mutableStateOf(false) }
     var editing by rememberSaveable { mutableStateOf(false) }
     var link by rememberSaveable { mutableStateOf("") }
     val id = t.videoId(s.id)
     val clip = t.clip(s.id)
     if (id == null && clip == null) return
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        OutlinedButton(onClick = { if (clip != null) clipOpen = !clipOpen else id?.let { openVideo(context, it) } }, modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)) {
-            Icon(Icons.Outlined.PlayArrow, null); Text(if (clipOpen) " Close the clip" else " Watch how")
-        }
         if (clipOpen && clip != null) {
             DemoClip(clip, "${s.name}: short demonstration, no sound")
             Text("Mizan demo clip (AI-generated). Copy the slow, controlled tempo; the written cues are the reference for exact form.", color = Garden.Muted, fontSize = 13.sp)

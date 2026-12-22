@@ -89,6 +89,14 @@ class ScreenshotTest {
         shot("grocery")
         rule.onNodeWithContentDescription("Back").performClick()
 
+        // Care: pick a shift and tick the first routine of the day
+        rule.onNodeWithText("Care").performClick()
+        rule.onNodeWithText("Morning shift").performClick()
+        val first = content.care(store).forDay(day).first()
+        rule.onNodeWithContentDescription("${first.title}, not done").performScrollTo().performClick()
+        shot("care")
+        assertEquals(1f, Store(rule.activity).get(day, "rt:care:${first.id}"))
+
         // Routine: the day in order, with the meal already ticked
         rule.onNodeWithText("Routine").performClick()
         rule.onNodeWithText("Wake up").performClick()

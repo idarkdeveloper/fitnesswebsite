@@ -6,7 +6,7 @@ The web app stays live until this app has caught up. Data keys match the web app
 2. Done: More: Journal, Calendar, My habits, Goals, Library, Money, Vision board, Notes, Sunday reset, Life areas, Breathe.
 3. Done: Routine (the day's timeline, My day) and Meals (plan, recipes, food log, grocery list).
 4. Done: Exercise: library, today's workout, the workout session, progress.
-5. Care: skin, teeth, cleaning, products.
+5. Done: Care: skin, teeth, cleaning, products.
 6. Profile and settings, themes, sign-in and sync with the existing account.
 7. Health Connect (steps, sleep, weight), notifications, home-screen widget.
 8. Retire the web shell: this app takes over the main download.

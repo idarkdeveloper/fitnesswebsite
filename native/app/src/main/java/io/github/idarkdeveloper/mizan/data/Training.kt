@@ -81,6 +81,17 @@ class Training(val store: Store, private val json: JSONObject) {
         return plan.sessions[(week * days.size + k).mod(plan.sessions.size)].mapNotNull { byId[it] }
     }
 
+    /** The web app's isStarted(): you have a current step on this exercise. */
+    fun isStarted(ladder: Ladder) = store.life("cur")?.has(ladder.id) == true
+    fun isMastered(step: Step) = levelsDone(step) >= 3
+
+    /** Sets that reached the target for this level in the latest workout that logged it (the "1 / 2" of the levels card). */
+    fun setsHit(step: Step, level: Int): Int {
+        val (sets, target) = step.levels[level - 1]
+        val e = store.workouts().asReversed().firstNotNullOfOrNull { w -> w.entries.firstOrNull { it.progId == step.id && it.level == level } }
+        return e?.let { minOf(sets, it.values.count { v -> v >= target }) } ?: 0
+    }
+
     /** Have you done anything on this ladder yet? */
     fun started(ladder: Ladder) = store.life("cur")?.has(ladder.id) == true || ladder.steps.any { levelsDone(it) > 0 }
 

@@ -56,6 +56,9 @@ class Store(context: Context) {
     var restSeconds by mutableStateOf(prefs.getInt("restSeconds", 90)); private set
     var warmup by mutableStateOf(prefs.getBoolean("warmup", true)); private set
     var voice by mutableStateOf(prefs.getBoolean("voice", true)); private set
+    /** Planned weekly loss in kg (the web app's hprofile.rate); the 14-week plan sets 1. */
+    var rate by mutableStateOf(prefs.getFloat("rate", 1f)); private set
+    fun changeRate(kg: Float) { rate = kg; prefs.edit().putFloat("rate", kg).apply() }
     fun changeRest(seconds: Int) { restSeconds = seconds.coerceIn(5, 600); prefs.edit().putInt("restSeconds", restSeconds).apply() }
     fun changeWarmup(on: Boolean) { warmup = on; prefs.edit().putBoolean("warmup", on).apply() }
     fun changeVoice(on: Boolean) { voice = on; prefs.edit().putBoolean("voice", on).apply() }
@@ -99,6 +102,7 @@ class Store(context: Context) {
         data.optJSONObject("profile")?.let { p -> p.optString("name").takeIf { it.isNotBlank() }?.let { rename(it) }; p.optString("theme").takeIf { it.isNotBlank() }?.let { changeTheme(it) } }
         data.optJSONObject("hprofile")?.let { h ->
             changeGoals(h.optDouble("waterGoal", waterGoal.toDouble()).toFloat(), h.optDouble("stepGoal", stepGoal.toDouble()).toFloat(), h.optDouble("sleepGoal", sleepGoal.toDouble()).toFloat())
+            if (h.optDouble("rate", 0.0) > 0) changeRate(h.optDouble("rate").toFloat())
             if (h.has("goalWeight") && !h.isNull("goalWeight")) changeGoalWeight(h.optDouble("goalWeight").toFloat().takeIf { it > 0f })
         }
         var logs = 0; var entries = 0
@@ -137,7 +141,7 @@ class Store(context: Context) {
     /** Delete everything and start again. */
     fun reset() {
         log.clear(); life.clear(); prefs.edit().clear().apply()
-        restSeconds = 90; warmup = true; voice = true; draft = null
+        restSeconds = 90; rate = 1f; warmup = true; voice = true; draft = null
         name = ""; email = ""; lastImport = 0L; waterReminder = false; healthConnected = false; goalWeight = null; waterGoal = 2500f; stepGoal = 9000f; sleepGoal = 450f; theme = "garden"
     }
 

@@ -16,6 +16,8 @@ import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
@@ -437,9 +439,10 @@ private fun RestRow(seconds: Int, onChange: (Int) -> Unit) {
 internal fun RestChips(seconds: Int, onPick: (Int) -> Unit) = Chips(REST_OPTIONS.map { it.toString() to restLabel(it) }, seconds.toString()) { onPick(it.toInt()) }
 
 /** A row of choices; the chosen one has a tick as well as the colour. */
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 internal fun Chips(options: List<Pair<String, String>>, chosen: String, onPick: (String) -> Unit) {
-    Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+    FlowRow(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
         options.forEach { (id, label) ->
             val on = id == chosen
             Box(

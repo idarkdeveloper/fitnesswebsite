@@ -2,6 +2,10 @@ package io.github.idarkdeveloper.mizan
 
 import androidx.activity.ComponentActivity
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
+import androidx.compose.ui.test.onAllNodesWithText
+import androidx.compose.ui.test.onLast
+import androidx.compose.ui.test.onNodeWithContentDescription
+import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performClick
@@ -13,6 +17,8 @@ import io.github.idarkdeveloper.mizan.data.Store
 import io.github.idarkdeveloper.mizan.data.Workout
 import io.github.idarkdeveloper.mizan.data.WorkoutEntry
 import io.github.idarkdeveloper.mizan.data.addWorkout
+import io.github.idarkdeveloper.mizan.data.average7
+import io.github.idarkdeveloper.mizan.data.weeklyRate
 import io.github.idarkdeveloper.mizan.data.deleteWorkout
 import io.github.idarkdeveloper.mizan.data.evaluate
 import io.github.idarkdeveloper.mizan.data.obj
@@ -136,7 +142,7 @@ class TrainingTest {
         assertEquals(1, Draft.parse(Store(rule.activity).draft)!!.doneCount)          // kept even if the app is closed
         rule.runOnUiThread { store.changeDraft(null); t.startQuick(todayKey(), t.ladder("planks")!!.steps[0].id) }
         shot("set-hold")
-        rule.onNodeWithText("Time this hold").performScrollTo().performClick()
+        rule.onNodeWithText("Time this hold", substring = true).performScrollTo().performClick()
         shot("set-hold-running")
         // a finished workout shows its summary
         rule.onNodeWithText("Stop hold", substring = true).performScrollTo().performClick()
@@ -144,5 +150,56 @@ class TrainingTest {
         shot("summary")
         assertEquals(1, store.workouts().size)
         assertEquals("Quick log", store.workouts()[0].routineName)
+    }
+
+    @Test fun weightTrend() {
+        val d = LocalDate.of(2026, 12, 22)
+        val w = (0L..14L step 2).associate { d.minusDays(it) to 100f + it / 7f }        // losing exactly 1 kg a week
+        assertEquals(-1f, weeklyRate(w, d)!!, 0.01f)
+        assertNull(weeklyRate(mapOf(d to 100f, d.minusDays(1) to 101f, d.minusDays(2) to 101f), d))   // under 7 days
+        assertEquals((100f + 100f + 2 / 7f + 100f + 4 / 7f + 100f + 6 / 7f) / 4, average7(w, d)!!, 0.01f)
+    }
+
+    @Test fun progressTab() {
+        val store = Store(rule.activity); val content = Content(rule.activity); val t = content.training(store)
+        val today = LocalDate.parse(todayKey())
+        for (i in 0..29) {
+            val day = today.minusDays(i.toLong()).toString()
+            if (i % 3 != 1) store.set(day, "weight", 110f + i * 0.13f)
+            if (i % 4 != 2) store.set(day, "steps", 6000f + (i * 731) % 5000)
+            store.set(day, "sleep", 390f + (i * 17) % 90)
+        }
+        store.set(todayKey(), "waist", 101f); store.set(today.minusDays(20).toString(), "waist", 104f)
+        store.changeGoalWeight(108f)
+        store.lifePut("lv", obj("wall-pushups" to 3, "incline-pushups" to 1)); store.lifePut("cur", obj("pushups" to 1))
+        for (i in listOf(2L, 4L, 6L, 40L)) store.addWorkout(Workout("h$i", Instant.now().minusSeconds(i * 86400), "Dumbbell Full Body", listOf(WorkoutEntry("incline-pushups", 2, listOf(15, 12), false))))
+        rule.setContent { MizanTheme { MizanApp(store, content) } }
+        rule.onNodeWithText("Exercise").performClick()
+        shot("exercise-tab")
+        rule.onNodeWithText("Progress").performClick()
+        shot("progress-strength")
+        rule.onNodeWithText("Badges").performScrollTo(); shot("progress-badges")
+        rule.onNodeWithText("Body").performScrollTo().performClick()
+        shot("progress-body")
+        rule.onNodeWithText("Last 7 days").performScrollTo(); shot("progress-body-more")
+        rule.onNodeWithText("Steps").performScrollTo().performClick()
+        shot("progress-steps")
+        rule.onAllNodesWithText("Workouts").onLast().performScrollTo().performClick()
+        shot("progress-workouts")
+    }
+
+    @Test fun progressionScreen() {
+        val store = Store(rule.activity); val content = Content(rule.activity)
+        store.lifePut("cur", obj("pushups" to 2)); store.lifePut("lv", obj("knee-pushups" to 1))
+        rule.setContent { MizanTheme { MizanApp(store, content) } }
+        rule.onNodeWithText("Exercise").performClick()
+        rule.onNodeWithTag("ladder-pushups").performScrollTo().performClick()
+        shot("ladder-stages")
+        rule.onNodeWithContentDescription("Progression 4", substring = true).performScrollTo().performClick()
+        shot("progression")
+        rule.onNodeWithText("Make this my current progression").performScrollTo().performClick()
+        assertEquals(3, store.life("cur")!!.optInt("pushups"))
+        rule.onNodeWithText("Form cues").performScrollTo().performClick()
+        shot("progression-cues")
     }
 }

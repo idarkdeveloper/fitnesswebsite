@@ -44,6 +44,21 @@ class Store(context: Context) {
         put("life", JSONObject().also { o -> for ((k, v) in life) o.put(k, v) })
     }.toString(2)
 
+    /* ---------- Phone features ---------- */
+    var waterReminder by mutableStateOf(prefs.getBoolean("waterReminder", false)); private set
+    var healthConnected by mutableStateOf(prefs.getBoolean("health", false)); private set
+    fun changeWaterReminder(on: Boolean) { waterReminder = on; prefs.edit().putBoolean("waterReminder", on).apply() }
+    fun changeHealth(on: Boolean) { healthConnected = on; prefs.edit().putBoolean("health", on).apply() }
+
+    /** Read the daily log again from the phone's storage (a notification button may have added a glass while the app was closed). */
+    fun reload() {
+        runCatching {
+            val o = JSONObject(prefs.getString("log", "{}") ?: "{}")
+            log.keys.filter { !o.has(it) }.forEach { log.remove(it) }
+            for (k in o.keys()) { val v = o.getDouble(k).toFloat(); if (log[k] != v) log[k] = v }
+        }
+    }
+
     /* ---------- Account: the sign-in kept on this phone ---------- */
     var email by mutableStateOf(prefs.getString("email", "") ?: ""); private set
     var lastImport by mutableStateOf(prefs.getLong("lastImport", 0L)); private set

@@ -1,6 +1,11 @@
 package io.github.idarkdeveloper.mizan.ui
 
+import android.Manifest
 import android.content.Intent
+import android.os.Build
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.health.connect.client.PermissionController
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -24,6 +29,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -34,7 +40,10 @@ import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import io.github.idarkdeveloper.mizan.data.Health
+import io.github.idarkdeveloper.mizan.data.Reminders
 import io.github.idarkdeveloper.mizan.data.Store
+import kotlinx.coroutines.launch
 import java.util.Locale
 
 /** Profile and settings: your name, your daily goals, how the app looks, and your data. */
@@ -42,6 +51,12 @@ import java.util.Locale
 internal fun ProfileScreen(store: Store, back: () -> Unit, onAccount: () -> Unit) {
     var editing by remember { mutableStateOf("") }
     val context = LocalContext.current
+    val scope = rememberCoroutineScope()
+    var healthNote by remember { mutableStateOf("") }
+    val askNotifications = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { }
+    val askHealth = rememberLauncherForActivityResult(PermissionController.createRequestPermissionResultContract()) { granted ->
+        if (granted.isNotEmpty()) { store.changeHealth(true); scope.launch { healthNote = Health.read(context, store)?.let { "Connected. Today: $it" } ?: "Connected. Nothing recorded for today yet." } }
+    }
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
         ScreenHeader("Profile", "Your name, goals, appearance and data.", back)
         GroupLabel("You")
@@ -54,6 +69,17 @@ internal fun ProfileScreen(store: Store, back: () -> Unit, onAccount: () -> Unit
             { ListRow("Steps", "%,d a day".format(Locale.UK, store.stepGoal.toInt()), { editing = "steps" }) { Chevron() } },
             { ListRow("Sleep", "${(store.sleepGoal / 60).toInt()} h ${(store.sleepGoal % 60).toInt()} min a night", { editing = "sleep" }) { Chevron() } },
             { ListRow("Goal weight", store.goalWeight?.let { "%.1f kg".format(Locale.UK, it) } ?: "Not set", { editing = "weight" }) { Chevron() } },
+        ))
+        GroupLabel("Phone")
+        RowGroup(listOf(
+            { ListRow("Water reminder", if (store.waterReminder) "On: every 2 hours, 09:00 to 21:00, until you reach your goal" else "Off", {
+                val on = !store.waterReminder
+                store.changeWaterReminder(on); Reminders.schedule(context, on)
+                if (on && Build.VERSION.SDK_INT >= 33) askNotifications.launch(Manifest.permission.POST_NOTIFICATIONS)
+            }, leading = { Tick(store.waterReminder) }) },
+            { ListRow("Health Connect", when { !Health.available(context) -> "Not available on this phone"; store.healthConnected -> healthNote.ifEmpty { "Connected: steps, sleep and weight are read when you open the app" }; else -> "Read steps, sleep and weight from Samsung Health or your watch" }, {
+                if (Health.available(context)) { if (store.healthConnected) { store.changeHealth(false); healthNote = "" } else askHealth.launch(Health.permissions) }
+            }, leading = { Tick(store.healthConnected) }) },
         ))
         GroupLabel("Appearance")
         PALETTES.chunked(2).forEach { pair ->

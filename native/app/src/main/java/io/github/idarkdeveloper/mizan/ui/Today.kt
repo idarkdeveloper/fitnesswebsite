@@ -104,7 +104,7 @@ fun TodayScreen(store: Store, content: Content, onRoutine: () -> Unit, onWorkout
     ) {
         val training = content.training(store)
         val session = training.session(day)
-        val meals = content.meals(day)
+        val meals = content.meals(day, store)
         val care = content.care(store).forDay(day)
         GardenHero(
             name = store.name,

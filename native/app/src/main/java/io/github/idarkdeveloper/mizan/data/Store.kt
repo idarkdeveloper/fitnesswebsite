@@ -389,7 +389,10 @@ class Store(context: Context) {
     fun active(day: String): Boolean = log.keys.any { it.startsWith("$day|") && !it.startsWith("$day|hc:") }
 
     /** You typed this number yourself: save it and stop Health Connect from replacing it. */
-    fun setByHand(day: String, field: String, value: Float?) { log.remove("$day|hc:$field"); set(day, field, value) }
+    fun setByHand(day: String, field: String, value: Float?) {
+        if (value == null) log.remove("$day|hc:$field") else log["$day|hc:$field"] = 2f      // 2 = typed on this phone
+        set(day, field, value)
+    }
 
     fun set(day: String, field: String, value: Float?) {
         if (value == null) { if (log.remove("$day|$field") != null) gone("hlog.$day|$field") } else log["$day|$field"] = value

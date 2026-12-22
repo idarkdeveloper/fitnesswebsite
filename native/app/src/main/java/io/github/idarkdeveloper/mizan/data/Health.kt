@@ -41,13 +41,17 @@ object Health {
 
     fun available(context: Context) = runCatching { HealthConnectClient.getSdkStatus(context) == HealthConnectClient.SDK_AVAILABLE }.getOrDefault(false)
 
-    /** A number you typed yourself is never replaced: only empty fields, or ones Health Connect filled earlier (marked "hc:<field>"). */
+    /**
+     * A number you typed on this phone is never replaced (mark 2). Empty fields and ones Health Connect filled earlier
+     * (mark 1) are. A number that came from your account has no mark: it is usually an earlier reading from the other
+     * app, so steps and sleep follow Health Connect when it has more; weight and body fat are left alone.
+     */
     fun put(store: Store, day: String, field: String, v: Float) {
-        val now = store.get(day, field)
-        if (now == null || store.get(day, "hc:$field") == 1f) {
-            if (now != v) store.set(day, field, v)
-            if (store.get(day, "hc:$field") != 1f) store.set(day, "hc:$field", 1f)
-        }
+        val now = store.get(day, field); val mark = store.get(day, "hc:$field")
+        val mine = now == null || mark == 1f || (mark == null && (field == "steps" || field == "sleep") && v > now)
+        if (!mine) return
+        if (now != v) store.set(day, field, v)
+        if (mark != 1f) store.set(day, "hc:$field", 1f)
     }
 
     /** Copy the numbers into the daily log. Returns what was found for today, e.g. "6,240 steps, 7 h 10 min sleep", or null. */

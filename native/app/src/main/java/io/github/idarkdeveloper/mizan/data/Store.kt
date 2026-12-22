@@ -5,6 +5,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
+import org.json.JSONArray
 import org.json.JSONObject
 import java.time.LocalDate
 
@@ -45,6 +46,32 @@ class Store(context: Context) {
         prefs.edit().putString("log", o.toString()).apply()
     }
 
+    /* ---------- The planner map: the same keys as the web app's state.life ----------
+       "j:<day>" journal · "ev:<id>" event · "hab:<id>" habit · "g:<id>" goal · "b:<id>" book · "m:<id>" money entry
+       "v:<id>" vision card · "n:<id>" note · "r:<monday>" Sunday reset · "areas" ratings · "cfg" { budget }            */
+    private val life = mutableStateMapOf<String, JSONObject>()
+
+    init {
+        runCatching {
+            val o = JSONObject(prefs.getString("life", "{}") ?: "{}")
+            for (k in o.keys()) life[k] = o.getJSONObject(k)
+        }
+    }
+
+    fun life(key: String): JSONObject? = life[key]
+
+    /** Every entry whose key starts with [prefix], as (id, entry), in a stable order. */
+    fun lifeList(prefix: String): List<Pair<String, JSONObject>> =
+        life.filterKeys { it.startsWith(prefix) }.toSortedMap().map { it.key.removePrefix(prefix) to it.value }
+
+    /** Save (or with null, delete) one entry. Always pass a new object so the screens redraw. */
+    fun lifePut(key: String, value: JSONObject?) {
+        if (value == null) life.remove(key) else life[key] = value
+        val o = JSONObject()
+        for ((k, v) in life) o.put(k, v)
+        prefs.edit().putString("life", o.toString()).apply()
+    }
+
     fun rename(value: String) {
         name = value.trim().take(24)
         prefs.edit().putString("name", name).apply()
@@ -59,3 +86,14 @@ class Store(context: Context) {
     fun lastWeight(day: String): Float? =
         log.filterKeys { it.endsWith("|weight") && it.substringBefore('|') <= day }.maxByOrNull { it.key }?.value
 }
+
+/** A short random id for new entries. */
+fun newId(): String = java.util.UUID.randomUUID().toString().replace("-", "").take(8)
+
+/** A copy of this object with some fields changed (entries are replaced, never edited in place). */
+fun JSONObject.with(vararg pairs: Pair<String, Any?>): JSONObject =
+    JSONObject(toString()).also { o -> pairs.forEach { (k, v) -> if (v == null) o.remove(k) else o.put(k, v) } }
+
+fun obj(vararg pairs: Pair<String, Any?>): JSONObject = JSONObject().with(*pairs)
+fun JSONObject.str(key: String): String = optString(key, "")
+fun JSONArray.objects(): List<JSONObject> = (0 until length()).map { getJSONObject(it) }

@@ -9,6 +9,7 @@ import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import com.github.takahirom.roborazzi.captureRoboImage
 import io.github.idarkdeveloper.mizan.data.Store
+import io.github.idarkdeveloper.mizan.data.obj
 import io.github.idarkdeveloper.mizan.data.todayKey
 import io.github.idarkdeveloper.mizan.ui.MizanApp
 import io.github.idarkdeveloper.mizan.ui.MizanTheme
@@ -20,32 +21,60 @@ import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
 
-/** Renders the app on the build machine and saves pictures to build/outputs/roborazzi, and checks the basics work. */
+/**
+ * Renders the app on the build machine, saves pictures to build/outputs/roborazzi, and checks the basics work.
+ * Dialogs are not opened here: in this test environment an open dialog never settles, so forms are filled by
+ * writing to the Store instead.
+ */
 @RunWith(RobolectricTestRunner::class)
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
 @Config(sdk = [35], qualifiers = "w411dp-h891dp-xxhdpi")
 class ScreenshotTest {
     @get:Rule val rule = createAndroidComposeRule<ComponentActivity>()
 
-    @Test fun today() {
+    private fun shot(name: String) { rule.mainClock.advanceTimeBy(600); rule.onRoot().captureRoboImage("build/outputs/roborazzi/$name.png") }
+
+    @Test fun app() {
+        val day = todayKey()
         val store = Store(rule.activity)
         store.rename("Affaf")
-        store.set(todayKey(), "weight", 112.7f); store.changeGoalWeight(85f)
-        store.set(todayKey(), "steps", 4200f); store.set(todayKey(), "mood", 3f)
+        store.set(day, "weight", 112.7f); store.changeGoalWeight(85f)
+        store.set(day, "steps", 4200f); store.set(day, "mood", 3f)
+        store.lifePut("g:g1", obj("title" to "Read 24 books", "why" to "Less scrolling", "target" to 24, "value" to 3, "unit" to "books", "at" to 1))
+        store.lifePut("ev:e1", obj("title" to "Dentist", "day" to day, "start" to "14:00", "end" to "15:00"))
+        store.lifePut("m:m1", obj("label" to "Groceries", "amount" to 20.0, "kind" to "out", "day" to day))
+        store.lifePut("cfg", obj("budget" to 300.0))
+        store.lifePut("j:$day", obj("mood" to 3, "text" to "A calm day."))
+        store.lifePut("hab:h1", obj("name" to "Read 20 pages"))
         rule.setContent { MizanTheme { MizanApp(store) } }
         rule.mainClock.advanceTimeBy(3000)
-        rule.onRoot().captureRoboImage("build/outputs/roborazzi/today-top.png")
+        shot("today-top")
 
         // adding a glass saves 250 ml and survives a fresh Store (i.e. an app restart)
         rule.onNodeWithContentDescription("Add a glass of water, 250 millilitres").performScrollTo().performClick()
-        rule.mainClock.advanceTimeBy(1200)
-        rule.onRoot().captureRoboImage("build/outputs/roborazzi/today-pouring.png")
         rule.mainClock.advanceTimeBy(4000)
-        rule.onRoot().captureRoboImage("build/outputs/roborazzi/today-after.png")
-        assertEquals(250f, Store(rule.activity).get(todayKey(), "water"))
+        shot("today-after")
+        assertEquals(250f, Store(rule.activity).get(day, "water"))
 
+        // More and the planner screens behind it
         rule.onNodeWithText("More").performClick()
-        rule.mainClock.advanceTimeBy(500)
-        rule.onRoot().captureRoboImage("build/outputs/roborazzi/more.png")
+        shot("more")
+        rule.onNodeWithText("Goals").performScrollTo().performClick()
+        rule.onNodeWithContentDescription("One more").performClick()
+        rule.onNodeWithText("4 of 24 books").assertExists()
+        shot("goals")
+        assertEquals(4, Store(rule.activity).life("g:g1")!!.optInt("value"))
+
+        rule.onNodeWithContentDescription("Back").performClick()
+        rule.onNodeWithText("My habits").performScrollTo().performClick()
+        rule.onNodeWithText("Read 20 pages").performClick()                 // tick it for today
+        shot("habits")
+        assertEquals(1f, Store(rule.activity).get(day, "rt:hab:h1"))
+
+        for (screen in listOf("Journal", "Calendar", "Library", "Money", "Vision board", "Notes", "Sunday reset", "Life areas", "Breathe")) {
+            rule.onNodeWithContentDescription("Back").performClick()
+            rule.onNodeWithText(screen).performScrollTo().performClick()
+            shot(screen.lowercase().replace(' ', '-'))
+        }
     }
 }

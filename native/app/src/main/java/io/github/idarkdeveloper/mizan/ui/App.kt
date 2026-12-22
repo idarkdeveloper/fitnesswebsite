@@ -1,5 +1,6 @@
 package io.github.idarkdeveloper.mizan.ui
 
+import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -23,6 +24,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -48,6 +50,8 @@ private val tabs = listOf(
 @Composable
 fun MizanApp(store: Store) {
     var tab by rememberSaveable { mutableIntStateOf(0) }
+    var more by rememberSaveable { mutableStateOf("more") }   // which screen of the More tab is open
+    BackHandler(enabled = tab != 0) { if (tab == 5 && more != "more") more = "more" else tab = 0 }
     Scaffold(
         containerColor = Garden.Bg,
         bottomBar = {
@@ -55,7 +59,7 @@ fun MizanApp(store: Store) {
                 tabs.forEachIndexed { i, t ->
                     NavigationBarItem(
                         selected = tab == i,
-                        onClick = { tab = i },
+                        onClick = { if (i == 5 && tab == 5) more = "more"; tab = i },
                         icon = { Icon(t.icon, contentDescription = null) },
                         label = { Text(t.label, maxLines = 1) },
                         colors = NavigationBarItemDefaults.colors(
@@ -74,7 +78,11 @@ fun MizanApp(store: Store) {
                 .background(Brush.verticalGradient(listOf(Garden.BgTop, Garden.Bg)))
                 .padding(pad),
         ) {
-            if (tab == 0) TodayScreen(store) else ComingSoon(tabs[tab].label)
+            when (tab) {
+                0 -> TodayScreen(store)
+                5 -> MoreSection(store, more) { more = it }
+                else -> ComingSoon(tabs[tab].label)
+            }
         }
     }
 }

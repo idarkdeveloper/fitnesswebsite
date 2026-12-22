@@ -1,3 +1,5 @@
 <resources>
     <string name="app_name">Mizan Native</string>
+    <string name="widget_title">Mizan · My day</string>
+    <string name="widget_description">Today\'s progress and water</string>
 </resources>

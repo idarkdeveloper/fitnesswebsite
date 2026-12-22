@@ -6,6 +6,7 @@ import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.lifecycle.lifecycleScope
 import io.github.idarkdeveloper.mizan.data.Content
+import io.github.idarkdeveloper.mizan.data.DayWidget
 import io.github.idarkdeveloper.mizan.data.Health
 import io.github.idarkdeveloper.mizan.data.Reminders
 import kotlinx.coroutines.launch
@@ -30,6 +31,10 @@ class MainActivity : ComponentActivity() {
     override fun onResume() {
         super.onResume()
         store.reload()
+        DayWidget.refresh(this)
         if (store.healthConnected) lifecycleScope.launch { Health.read(applicationContext, store) }
     }
+
+    /** Leaving the app: the widget shows what you just ticked. */
+    override fun onPause() { super.onPause(); DayWidget.refresh(this) }
 }

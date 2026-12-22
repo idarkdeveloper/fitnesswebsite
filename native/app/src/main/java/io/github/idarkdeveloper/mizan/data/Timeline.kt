@@ -258,10 +258,21 @@ fun Store.careMask(day: String, id: String, steps: Int): Int =
 
 fun Store.careStepCount(day: String, id: String, steps: Int): Int = Integer.bitCount(careMask(day, id, steps))
 
-/** Save which steps of a routine are ticked; returns true when that just completed it. */
-fun Store.careSet(day: String, id: String, mask: Int, steps: Int): Boolean {
-    val was = get(day, "care:$id") == 1f; val now = mask == careFull(steps)
+/** What [careSet] did: whether it just completed the routine, and the products that just ran low. */
+class CareResult(val completed: Boolean, val low: List<String>)
+
+/**
+ * Save which steps of a routine are ticked. When that completes or reopens the routine, its products are used
+ * or given back (the web app's careSet). Every care tick in the app goes through here.
+ */
+fun Store.careSet(day: String, routine: CareRoutine, mask: Int): CareResult {
+    val id = routine.id
+    val was = get(day, "care:$id") == 1f; val now = mask == routine.full
     set(day, "cs:$id", if (mask == 0) null else mask.toFloat())
-    if (now != was) set(day, "care:$id", if (now) 1f else null)
-    return now && !was
+    var low = emptyList<String>()
+    if (now != was) {
+        set(day, "care:$id", if (now) 1f else null)
+        low = useProducts(routine.uses, if (now) 1 else -1)
+    }
+    return CareResult(now && !was, low)
 }

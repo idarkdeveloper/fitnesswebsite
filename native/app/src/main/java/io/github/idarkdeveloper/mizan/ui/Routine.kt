@@ -1,5 +1,7 @@
 package io.github.idarkdeveloper.mizan.ui
 
+import android.os.Handler
+import android.os.Looper
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
@@ -91,13 +93,18 @@ internal fun nextItem(store: Store, content: Content, day: String, now: LocalTim
     return routine(store, content, day).firstOrNull { it.key != null && !isDone(store, day, it.key) && it.min + 30 >= at }
 }
 
-/** Tick or untick a care routine: all of its steps go with it. */
+/**
+ * Tick or untick a care routine or one of its steps: the one place the screens do it, so products are used up the same
+ * way everywhere (see Store.careSet). Says what the web app says, and after a moment what just ran low.
+ */
 internal fun tickCare(store: Store, content: Content, day: String, id: String, mask: Int) {
     val care = content.care(store); val r = care.routine(id) ?: return
-    if (store.careSet(day, id, mask, r.steps.size)) {
+    val result = store.careSet(day, r, mask)
+    if (result.completed) {
         val all = care.forDay(day).all { store.get(day, "care:${it.id}") == 1f }
         Toasts.show(if (all) "All done for today" else "${r.title}: done")
     }
+    if (result.low.isNotEmpty()) Handler(Looper.getMainLooper()).postDelayed({ Toasts.show("Running low: ${result.low.joinToString(", ")}") }, 1600)
 }
 
 private val PREVIEWS = listOf("" to "This day", "off" to "Off", "morning" to "Early", "evening" to "Late")
@@ -107,11 +114,11 @@ private val PREVIEWS = listOf("" to "This day", "off" to "Off", "morning" to "Ea
  * kind of day. [now] places the "Next" mark.
  */
 @Composable
-fun RoutineScreen(store: Store, content: Content, onWorkout: (start: Boolean) -> Unit = {}, onCare: () -> Unit = {}, now: LocalTime = LocalTime.now()) {
+fun RoutineScreen(store: Store, content: Content, onWorkout: (start: Boolean) -> Unit = {}, now: LocalTime = LocalTime.now()) {
     val today = todayKey()
     var picked by rememberSaveable { mutableStateOf<String?>(null) }     // an earlier day on screen, null = today
     var preview by rememberSaveable { mutableStateOf("") }               // "" = the real day, or "off" | "morning" | "evening"
-    var inner by rememberSaveable { mutableStateOf<String?>(null) }      // null, "prayer", "shift" or "recipe|<dish>|<portions>"
+    var inner by rememberSaveable { mutableStateOf<String?>(null) }      // null, "prayer", "shift", "care|<routine>" or "recipe|<dish>|<portions>"
     var open by rememberSaveable { mutableStateOf("") }                  // the keys of the unfolded rows, "|" between them
     var editTimes by rememberSaveable { mutableStateOf(false) }
     val scroll = rememberScrollState()          // kept here, so coming back from an inner screen lands where you were
@@ -123,6 +130,7 @@ fun RoutineScreen(store: Store, content: Content, onWorkout: (start: Boolean) ->
             when {
                 v == "prayer" -> PrayerView(store, content) { inner = null }
                 v == "shift" -> ShiftView(store, content, mondayOfDay(day)) { inner = null }
+                v.startsWith("care|") -> content.care(store).routine(v.removePrefix("care|"))?.let { CareRoutineView(store, content, it, day) { inner = null } } ?: run { inner = null }
                 else -> {
                     val (_, id, n) = v.split('|')
                     content.dishes[id]?.let { RecipeView(content, it, n.toDouble()) { inner = null } } ?: run { inner = null }
@@ -225,7 +233,7 @@ fun RoutineScreen(store: Store, content: Content, onWorkout: (start: Boolean) ->
                                 }
                             }
                         }
-                        TextButton(onClick = onCare) { Text("Notes & details") }
+                        TextButton(onClick = { inner = "care|${care.id}" }) { Text("Notes & details") }
                     }
                     // A cooking step also unfolds the recipe's method, so you can cook from here.
                     val slot = if (item.key.startsWith("cookm:")) item.key.removePrefix("cookm:") else if (item.key == "cook") "Lunch" else null

@@ -31,6 +31,8 @@ import java.util.Locale
 
 private fun field(store: Store, key: String): String = store.hp().optDouble(key).let { if (it.isNaN()) "" else Math.round(it).toString() }
 
+private fun trim(v: Float): String = "%.2f".format(Locale.UK, v).trimEnd('0').trimEnd('.')
+
 /** "Targets & body profile": what the calorie and protein target is worked out from. */
 @Composable
 internal fun TargetsView(store: Store, content: Content, back: () -> Unit) {
@@ -43,6 +45,9 @@ internal fun TargetsView(store: Store, content: Content, back: () -> Unit) {
     var rate by rememberSaveable { mutableStateOf(p.optDouble("rate", 0.5)) }
     var adaptive by rememberSaveable { mutableStateOf(!p.has("adaptive") || p.optBoolean("adaptive")) }
     var error by remember { mutableStateOf("") }
+    var steps by rememberSaveable { mutableStateOf(Math.round(store.stepGoal).toString()) }
+    var sleep by rememberSaveable { mutableStateOf(trim(store.sleepGoal / 60f)) }
+    var water by rememberSaveable { mutableStateOf(trim(store.waterGoal / 1000f)) }
 
     ScreenHeader("Targets & body profile", store.targets(todayKey())?.let { "Now: ${thousands(it.kcal)} kcal and ${it.protein} g protein a day" } ?: "Add sex, age and height to get your targets.", back)
     Text("Sex (for the formula)", color = Garden.Muted)
@@ -64,6 +69,10 @@ internal fun TargetsView(store: Store, content: Content, back: () -> Unit) {
         Text(if (ad != null) "Your logs: you eat about ${thousands(ad.eaten)} kcal and your weight trend is ${if (ad.slope * 7 > 0) "+" else "−"}${"%.2f".format(Locale.UK, kotlin.math.abs(ad.slope * 7))} kg a week, so you burn about ${thousands(ad.tdee)} kcal a day. From ${ad.days} logged days and ${ad.weighIns} weigh-ins."
             else "Not enough data yet: log all your food on 10+ days and weigh in 6+ times over 2–3 weeks. Until then the formula is used.", color = Garden.Muted, fontSize = 14.sp, modifier = Modifier.padding(top = 8.dp))
     }
+    GroupLabel("Daily goals")
+    Input(steps, "Steps", true) { steps = it }
+    Input(sleep, "Sleep (h)", true) { sleep = it }
+    Input(water, "Water (L)", true) { water = it }
     if (error.isNotEmpty()) Text(error, color = Garden.Apricot)
     BigButton("Save") {
         val a = parseNum(age); val h = parseNum(height); val g = parseNum(goal)
@@ -76,6 +85,12 @@ internal fun TargetsView(store: Store, content: Content, back: () -> Unit) {
         if (error.isEmpty()) {
             store.hpSet("sex" to sex, "age" to Math.round(a!!), "height" to Math.round(h!!), "activity" to activity, "rate" to rate, "adaptive" to adaptive)
             store.changeGoalWeight(g?.let { (Math.round(it * 10) / 10.0).toFloat() })
+            // the web app's limits; an empty box keeps the goal as it is
+            store.changeGoals(
+                steps = parseNum(steps)?.let { Math.round(it).toFloat().coerceIn(1000f, 50000f) } ?: store.stepGoal,
+                sleep = parseNum(sleep)?.let { Math.round(it * 60).toFloat().coerceIn(240f, 720f) } ?: store.sleepGoal,
+                water = parseNum(water)?.let { Math.round(it * 1000).toFloat().coerceIn(500f, 6000f) } ?: store.waterGoal,
+            )
             Toasts.show("Targets saved")
             back()
         }

@@ -23,6 +23,7 @@ import io.github.idarkdeveloper.mizan.data.todayKey
 import io.github.idarkdeveloper.mizan.ui.Garden
 import io.github.idarkdeveloper.mizan.ui.MizanApp
 import io.github.idarkdeveloper.mizan.ui.MizanTheme
+import io.github.idarkdeveloper.mizan.ui.profileLink
 
 class MainActivity : ComponentActivity() {
     private lateinit var store: Store
@@ -35,7 +36,7 @@ class MainActivity : ComponentActivity() {
         // One Store for the whole process, so a sync that is still running writes to the same data the screens show.
         store = shared ?: Store(applicationContext).also { shared = it }
         content = Content(applicationContext)
-        if (savedInstanceState == null) { openTab = tabOf(intent); signInFrom(intent) }
+        if (savedInstanceState == null) { openTab = tabOf(intent); signInFrom(intent); privacyFrom(intent) }
         content.plan?.let { g -> store.seedPlan(g.goalKg, (g.phase(g.weekOf(todayKey()).coerceIn(1, g.weeks)) ?: g.phases.first()).steps) }
         Reminders.schedule(this, store, content)
         // The meal plan reminder is on from the start, so ask once (Android 13 and newer need your permission)
@@ -80,6 +81,12 @@ class MainActivity : ComponentActivity() {
         super.onNewIntent(intent)
         tabOf(intent)?.let { openTab = it }
         signInFrom(intent)
+        privacyFrom(intent)
+    }
+
+    /** Health Connect asks why the app reads health data: show the privacy text. */
+    private fun privacyFrom(intent: Intent?) {
+        if (intent?.action == "androidx.health.ACTION_SHOW_PERMISSIONS_RATIONALE" || intent?.action == "android.intent.action.VIEW_PERMISSION_USAGE") profileLink = "privacy"
     }
 
     /** The sign-in email's button was tapped and this app was chosen to open it. */

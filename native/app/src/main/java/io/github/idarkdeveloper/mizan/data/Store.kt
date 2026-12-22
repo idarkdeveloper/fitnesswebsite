@@ -59,6 +59,14 @@ class Store(context: Context) {
         prefs.edit().putFloat("waterGoal", water).putFloat("stepGoal", steps).putFloat("sleepGoal", sleep).apply()
     }
 
+    /** "New here? How levels work" was closed (the web app's seenIntro; this phone only). */
+    var seenIntro by mutableStateOf(prefs.getBoolean("seenIntro", false)); private set
+    fun dismissIntro() { seenIntro = true; prefs.edit().putBoolean("seenIntro", true).apply() }
+
+    /** The web app's profile.email: only for you, never uploaded. */
+    var profileEmail by mutableStateOf(prefs.getString("profileEmail", "") ?: ""); private set
+    fun changeProfileEmail(value: String) { profileEmail = value.trim().take(80); prefs.edit().putString("profileEmail", profileEmail).apply() }
+
     /** First run: start from the 14-week plan's goal weight and this phase's step goal (you can change both in Profile). */
     fun seedPlan(goalKg: Float, steps: Int) {
         if (!prefs.getBoolean("rateSeeded", false)) {
@@ -66,11 +74,21 @@ class Store(context: Context) {
             val h = life("hp") ?: JSONObject()
             if (!h.has("rate")) lifePut("hp", h.with("rate" to 1.0))
         }
-        if (prefs.getBoolean("planSeeded", false)) return
+        val h = life("hp") ?: JSONObject()
+        if (prefs.getBoolean("planSeeded", false)) {
+            // Each new phase raises the step goal once, so a goal you change yourself stays until the next phase
+            // (hprofile.planStepsSet, as on the web). Phones seeded before this was recorded only note the phase.
+            if (h.optInt("planStepsSet") != steps) {
+                if (h.has("planStepsSet")) changeGoals(steps = steps.toFloat())
+                lifePut("hp", h.with("planStepsSet" to steps))
+            }
+            return
+        }
         prefs.edit().putBoolean("planSeeded", true).apply()
         if (lastImport > 0) return      // the account's goals are yours already: a plan's default must not replace (and sync over) them
         if (goalWeight == null) changeGoalWeight(goalKg)
         changeGoals(steps = steps.toFloat())
+        lifePut("hp", h.with("planStepsSet" to steps))
     }
 
     fun changeTheme(id: String) { theme = id; prefs.edit().putString("theme", id).apply() }
@@ -173,7 +191,7 @@ class Store(context: Context) {
      * For every item the account has, the account's copy replaces the one on this phone; items only this phone has are kept.
      * Returns how many log entries and planner entries were brought in.
      */
-    fun importCloud(data: JSONObject): Pair<Int, Int> = quietly {
+    fun importCloud(data: JSONObject, fromAccount: Boolean = true): Pair<Int, Int> = quietly {
         data.optJSONObject("profile")?.let { p -> p.optString("name").takeIf { it.isNotBlank() }?.let { rename(it) }; p.optString("theme").takeIf { it.isNotBlank() }?.let { changeTheme(it) } }
         data.optJSONObject("hprofile")?.let { h ->
             changeGoals(h.optDouble("waterGoal", waterGoal.toDouble()).toFloat(), h.optDouble("stepGoal", stepGoal.toDouble()).toFloat(), h.optDouble("sleepGoal", sleepGoal.toDouble()).toFloat())
@@ -208,7 +226,7 @@ class Store(context: Context) {
             ?.let { d -> tr = tr.with("trainingDays" to JSONArray(d.map { if (it == 0) 7 else it }.sorted())) }   // the web counts Sunday as 0
         if (tr.length() > 0) life["tr"] = tr
         importTraining(data)
-        lastImport = System.currentTimeMillis()
+        if (fromAccount) lastImport = System.currentTimeMillis()
         persist()
         prefs.edit().putLong("lastImport", lastImport).apply()
         logs to entries
@@ -331,6 +349,12 @@ class Store(context: Context) {
         }
     }
 
+    /** Empty the log, planner, food and goal weight, keeping the sign-in and the backups: a backup file is about to replace them. Nothing is recorded as removed. */
+    fun clearData() {
+        log.clear(); life.clear(); changeMealLog(emptyList()); myFoods.clear(); grocery = JSONObject(); prefs.edit().remove("foods").remove("grocery").remove("grocerySeen").apply()
+        goalWeight = null; prefs.edit().putFloat("goalWeight", 0f).apply(); persist()
+    }
+
     /** Delete everything and start again. */
     fun reset() {
         epoch++; syncDir.deleteRecursively(); removed.clear(); syncOn = false; lastSync = 0L; lastSyncResult = ""
@@ -419,7 +443,7 @@ class Store(context: Context) {
     }
 
     fun rename(value: String) {
-        name = value.trim().take(24)
+        name = value.trim().take(40)
         prefs.edit().putString("name", name).apply()
     }
 
@@ -437,7 +461,7 @@ class Store(context: Context) {
 /** Entries of the planner map that are this app's own: the account's "life" never replaces them and they are never written to it. */
 internal val NATIVE_LIFE = setOf("cur", "lv", "hp", "tr", "joined", "videos", "wo-del")
 
-private val IMPORTED_PROFILE = setOf("shiftDays", "dislikes", "bread", "sex", "age", "height", "activity", "rate", "adaptive", "wake", "sleepAt", "prayer")
+private val IMPORTED_PROFILE = setOf("shiftDays", "dislikes", "bread", "sex", "age", "height", "activity", "rate", "adaptive", "wake", "sleepAt", "prayer", "planStepsSet")
 
 /** A short random id for new entries. */
 fun newId(): String = java.util.UUID.randomUUID().toString().replace("-", "").take(8)

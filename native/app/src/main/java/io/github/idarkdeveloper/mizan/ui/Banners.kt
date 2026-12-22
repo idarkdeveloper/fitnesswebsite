@@ -40,7 +40,7 @@ internal fun lateWorkout(now: LocalTime, s: ReminderSettings.Daily, hasSession: 
     s.enabled && hasSession && !trained && runCatching { LocalTime.parse(s.time) }.getOrNull()?.let { !now.isBefore(it) } == true
 
 @Composable
-private fun Banner(icon: ImageVector, text: String, action: (@Composable () -> Unit)? = null) {
+internal fun Banner(icon: ImageVector, text: String, action: (@Composable () -> Unit)? = null) {
     Surface(shape = RoundedCornerShape(18.dp), color = Garden.Surface2, border = BorderStroke(1.dp, Garden.Border), modifier = Modifier.fillMaxWidth()) {
         Row(Modifier.padding(horizontal = 14.dp, vertical = 10.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
             Icon(icon, contentDescription = null, tint = Garden.Apricot)
@@ -50,9 +50,9 @@ private fun Banner(icon: ImageVector, text: String, action: (@Composable () -> U
     }
 }
 
-/** What sits above Today: a newer build of the app, and a workout still waiting after your reminder time. */
+/** What Today shows under the garden: a newer build of the app, and a workout still waiting after your reminder time. */
 @Composable
-internal fun TodayBanners(store: Store, content: Content) {
+internal fun TodayBanners(store: Store, content: Content, modifier: Modifier = Modifier) {
     val context = LocalContext.current
     var now by remember { mutableStateOf(LocalTime.now()) }
     LifecycleResumeEffect(Unit) { now = LocalTime.now(); onPauseOrDispose { } }
@@ -60,7 +60,7 @@ internal fun TodayBanners(store: Store, content: Content) {
     val daily = store.reminders.daily
     val late = daily.enabled && todayKey().let { day -> content.training(store).let { t -> lateWorkout(now, daily, t.session(day).isNotEmpty(), t.didWorkout(day)) } }
     if (!update && !late) return
-    Column(Modifier.padding(start = 16.dp, end = 16.dp, top = 8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+    Column(modifier, verticalArrangement = Arrangement.spacedBy(8.dp)) {
         if (update) Banner(Icons.Outlined.Download, "A new version of the app is ready.") {
             TextButton(onClick = {
                 runCatching { context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(AppUpdate.APK_URL))) }

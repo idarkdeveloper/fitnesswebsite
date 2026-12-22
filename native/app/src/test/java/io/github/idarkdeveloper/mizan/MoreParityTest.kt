@@ -249,12 +249,12 @@ class MoreParityTest {
         shot("today-banner")
         rule.onNodeWithText("It's past 00:00. Today's session is still waiting for you.").assertExists()
         // the journal opened from Today goes back to Today
-        rule.onNodeWithText("Write a few lines").performScrollTo().performClick()
+        rule.onNodeWithText("Today's entry").performScrollTo().performClick()
         shot("journal")
         rule.onNodeWithContentDescription("Good thing 1", substring = false).assertExists()
         rule.onNodeWithText("Recent entries").performScrollTo(); shot("journal-month")
         back()
-        rule.onNodeWithText("Write a few lines").assertExists()
+        rule.onNodeWithText("Today's entry").assertExists()
 
         rule.onNodeWithText("More").performClick()
         shot("more")

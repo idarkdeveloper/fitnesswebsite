@@ -1,5 +1,6 @@
 package io.github.idarkdeveloper.mizan.ui
 
+import androidx.compose.material.icons.Icons
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.Spring
@@ -72,11 +73,21 @@ import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.activity.compose.BackHandler
+import androidx.compose.material.icons.outlined.Notifications
+import io.github.idarkdeveloper.mizan.data.average7
+import io.github.idarkdeveloper.mizan.data.firstOf
+import io.github.idarkdeveloper.mizan.data.latestOn
+import io.github.idarkdeveloper.mizan.data.str
+import io.github.idarkdeveloper.mizan.data.weatherNow
+import io.github.idarkdeveloper.mizan.data.weeklyRate
+import io.github.idarkdeveloper.mizan.data.weighIns
+import java.time.LocalDate
+import kotlin.math.abs
 import io.github.idarkdeveloper.mizan.data.Content
 import io.github.idarkdeveloper.mizan.data.Store
 import io.github.idarkdeveloper.mizan.data.todayKey
 import io.github.idarkdeveloper.mizan.data.with
-import java.time.LocalDate
 import java.time.LocalTime
 import java.time.format.DateTimeFormatter
 import java.util.Locale
@@ -88,30 +99,52 @@ private fun sleepText(min: Float): String = "${(min / 60).toInt()}h ${(min % 60)
 private fun kg(v: Float): String = "%.1f".format(Locale.UK, v)
 private fun whole(v: Float): String = "%,d".format(Locale.UK, v.toInt())
 
-/** Today: the garden, how you feel, and the four numbers you log most. */
+/** Today: the garden, the day, the workout and the numbers you log most (the web app's Today). */
 @Composable
-fun TodayScreen(store: Store, content: Content, onRoutine: () -> Unit, onWorkout: (start: Boolean) -> Unit, onJournal: () -> Unit) {
+fun TodayScreen(store: Store, content: Content, onRoutine: () -> Unit, onWorkout: (start: Boolean) -> Unit, onJournal: () -> Unit,
+    /** Refreshes the forecast; the app passes Store.weatherLoad, tests leave it so nothing goes to the network. */ loadWeather: suspend () -> Unit = {}) {
     val day = todayKey()
+    LaunchedEffect(Unit) { loadWeather() }
     val water = store.get(day, "water") ?: 0f
     val steps = store.get(day, "steps")
     val sleep = store.get(day, "sleep")
     val weight = store.get(day, "weight")
     val journal = store.life("j:$day") ?: org.json.JSONObject()
     val mood = if (journal.has("mood")) journal.optInt("mood") else null
-    var editing by remember { mutableStateOf<String?>(null) }
+    var naming by remember { mutableStateOf(false) }
+    var streakInfo by rememberSaveable { mutableStateOf(false) }
     var pours by remember { mutableIntStateOf(0) }
     var food by rememberSaveable { mutableStateOf<String?>(null) }
-    val scroll = rememberScrollState()          // kept here, so coming back from a food screen lands where you were
+    var log by rememberSaveable { mutableStateOf<String?>(null) }       // a Daily log route
+    var inner by rememberSaveable { mutableStateOf<String?>(null) }     // "plan", "routine", "intro", "grocery:<week>"
+    var picked by rememberSaveable { mutableStateOf<String?>(null) }    // the day picked in the week strip
+    val selected = picked?.takeIf { it >= LocalDate.parse(day).minusDays(5).toString() && it <= LocalDate.parse(day).plusDays(1).toString() } ?: day
+    val scroll = rememberScrollState()          // kept here, so coming back from an inner screen lands where you were
     food?.let { route -> FoodPages(store, content, day, route) { food = it }; return }
+    log?.let { route -> TrackScreen(store, content, route) { log = null }; return }
+    val training = content.training(store)
+    inner?.let { route ->
+        val back = { inner = null }
+        BackHandler { back() }
+        MealPage {
+            when {
+                route == "plan" -> PlanPage(store, content, day, back) { inner = "routine" }
+                route == "routine" -> RoutinePicker(training, back)
+                route == "intro" -> IntroPage(store, back)
+                else -> GroceryPage(store, content, day, route.substringAfter(':').toIntOrNull() ?: 0, back)
+            }
+        }
+        return
+    }
 
     Column(
         Modifier.fillMaxSize().verticalScroll(scroll).padding(16.dp),
         verticalArrangement = Arrangement.spacedBy(16.dp),
     ) {
-        val training = content.training(store)
         val session = training.session(day)
         val meals = content.meals(day, store)
         val care = content.care(store).forDay(day)
+        val streak = training.streak()
         GardenHero(
             name = store.name,
             plants = listOfNotNull(
@@ -122,108 +155,79 @@ fun TodayScreen(store: Store, content: Content, onRoutine: () -> Unit, onWorkout
                 "Water" to (water / store.waterGoal),
                 "Steps" to ((steps ?: 0f) / store.stepGoal),
                 "Sleep" to ((sleep ?: 0f) / store.sleepGoal),
-                "Care" to (if (care.isEmpty()) 0f else care.count { isDone(store, day, "care:${it.id}") } / care.size.toFloat()),
-            ),
-            streak = training.streak().current,
-            onName = { editing = "name" },
+                if (care.isNotEmpty()) "Care" to care.count { isDone(store, day, "care:${it.id}") } / care.size.toFloat() else null,
+            // and one plant for each of your first three habits
+            ) + store.lifeList("hab:").take(3).map { (id, h) -> h.str("name").split(' ').first().take(8) to (if (store.get(day, "rt:hab:$id") == 1f) 1f else 0f) },
+            streak = streak.current,
+            climate = store.weatherNow().let { if (it.isEmpty()) "" else "Outside $it" },
+            onName = { naming = true },
+            onStreak = { streakInfo = !streakInfo },
         )
-        val (done, total) = myDay(store, content, day)
-        val next = nextItem(store, content, day)
-        Panel(onClick = onRoutine, label = "My day: $done of $total done. Open your routine") {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Column(Modifier.weight(1f)) {
-                    Text("My day", style = MaterialTheme.typography.titleMedium, color = Garden.Text)
-                    Text(if (next != null) "Next ${next.time} · ${next.title}" else "All done. Sleep well.", color = Garden.Muted)
-                }
-                Text("${if (total == 0) 0 else done * 100 / total}%", style = MaterialTheme.typography.headlineSmall, color = Garden.Apricot)
-            }
-            Spacer(Modifier.height(10.dp))
-            Bar(if (total == 0) 0f else done / total.toFloat(), Garden.Apricot)
+        if (streakInfo) Panel {
+            Text("Activity streak", style = MaterialTheme.typography.titleMedium, color = Garden.Text)
+            Text("Your streak counts consecutive scheduled training days with a logged workout. Rest days are skipped, so they never break it.", color = Garden.Text)
+            Text("Current: ${streak.current} · Best: ${streak.best}", color = Garden.Muted, modifier = Modifier.padding(top = 6.dp))
         }
-        MoodCard(mood, onJournal) { m -> store.lifePut("j:$day", journal.with("mood" to if (mood == m) null else m)) }
-
-        // Today's workout: what is in the session, and one tap to start it
-        Panel {
-            Text("Today's workout", color = Garden.Lilac, fontWeight = FontWeight.Bold, fontSize = 13.sp)
-            if (session.isEmpty()) {
-                Text("Rest day", style = MaterialTheme.typography.headlineSmall, color = Garden.Text)
-                Text("A walk or some mobility work helps you recover.", color = Garden.Muted)
-            } else {
-                val steps = session.map { it to it.steps[training.current(it)] }
-                Photo(content, listOf(steps[0].second.id, steps[0].first.id, steps[0].first.steps[0].id), Modifier.fillMaxWidth().padding(top = 8.dp).height(170.dp))
-                Text(steps.joinToString(" · ") { it.second.name }, style = MaterialTheme.typography.titleMedium, color = Garden.Text, modifier = Modifier.padding(top = 10.dp))
-                Text("${session.size} exercises · about ${training.minutes(session)} min", color = Garden.Muted)
-                Spacer(Modifier.height(10.dp))
-                if (training.didWorkout(day)) Text("Done for today. Well done.", color = Garden.Leaf, fontWeight = FontWeight.Bold)
-                BigButton(if (training.didWorkout(day)) "Train again" else "Start workout") { onWorkout(true) }
-            }
-            TextButton(onClick = { onWorkout(false) }) { Text(if (session.isEmpty()) "See all exercises" else "See the exercises") }
+        TodayBanners(store, content)          // a new build, and a workout still waiting
+        planBanner(store, day)?.let { (text, week) ->
+            Banner(Icons.Outlined.Notifications, text) { OutlinedButton(onClick = { inner = "grocery:$week" }, modifier = Modifier.heightIn(min = 48.dp)) { Text("Groceries") } }
+        }
+        MyDayCard(store, content, day, onRoutine)
+        val written = journal.str("text").isNotBlank() || (journal.optJSONArray("good")?.let { a -> (0 until a.length()).any { a.optString(it).isNotBlank() } } == true)
+        MoodCard(mood, if (written) "Today's entry" else "Write a few lines", onJournal) { m ->
+            store.lifePut("j:$day", journal.with("mood" to if (mood == m) null else m))
+            if (mood != m) Toasts.show("Feeling ${MOODS[m].lowercase()}: noted")
         }
 
-        // This week: training days marked, today filled, a tick on days you trained
-        Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-            val monday = LocalDate.parse(content.mondayOf(day))
-            (0..6).forEach { i ->
-                val d = monday.plusDays(i.toLong()); val k = d.toString(); val isToday = k == day
-                val trains = d.dayOfWeek.value in training.days; val did = training.didWorkout(k)
-                Column(
-                    Modifier.weight(1f).clip(RoundedCornerShape(14.dp)).background(if (isToday) Garden.Apricot else Garden.Surface)
-                        .border(1.5.dp, if (trains && !isToday) Garden.Apricot else Color.Transparent, RoundedCornerShape(14.dp))
-                        .semantics(mergeDescendants = true) { contentDescription = "${d.dayOfWeek.getDisplayName(java.time.format.TextStyle.FULL, Locale.UK)} ${d.dayOfMonth}${if (isToday) ", today" else ""}${if (did) ", workout done" else if (trains) ", training day" else ", rest day"}" }
-                        .padding(vertical = 8.dp),
-                    horizontalAlignment = Alignment.CenterHorizontally,
-                ) {
-                    Text(d.dayOfWeek.getDisplayName(java.time.format.TextStyle.SHORT, Locale.UK), color = if (isToday) Garden.Ink else Garden.Muted, fontSize = 12.sp, maxLines = 1)
-                    Text(d.dayOfMonth.toString(), color = if (isToday) Garden.Ink else Garden.Text, fontFamily = FontFamily.Serif, fontSize = 17.sp)
-                    Text(if (did) "✓" else if (trains) "•" else " ", color = if (isToday) Garden.Ink else if (did) Garden.Leaf else Garden.Apricot, fontSize = 12.sp)
-                }
-            }
-        }
+        WorkoutCard(
+            store, content, selected, day,
+            // a past day is logged under its own date
+            onStart = { if (selected == day) onWorkout(true) else { if (store.draft == null) training.start(selected); onWorkout(false) } },
+            onExercise = { exerciseLink = it; onWorkout(false) },
+            onRoutine = { inner = "routine" },
+            onWalk = { log = "edit:steps:$day" },
+        )
+        WeekStrip(training, day, selected) { picked = it }
+        content.plan?.let { PlanCard(store, it, day) { inner = "plan" } }
+        IntroRow(store) { inner = "intro" }
 
-        // The 14-week plan: this week's weight target and what the phase asks for
-        content.plan?.let { g ->
-            val wk = g.weekOf(day)
-            if (wk <= g.weeks) {
-                val w = wk.coerceAtLeast(1); val ph = g.phase(w) ?: g.phases.first(); val target = g.target(w)
-                val now = weight ?: store.lastWeight(day)
-                Panel(label = "14-week plan, week $w of ${g.weeks}, ${ph.name}. This week's target ${kg(target)} kilograms") {
-                    Text(if (wk == 0) "${g.weeks}-week plan" else "Week $w of ${g.weeks} · ${ph.name}${if (w == g.recovery) " · recovery" else ""}", color = Garden.Apricot, fontWeight = FontWeight.Bold, fontSize = 13.sp)
-                    Row(verticalAlignment = Alignment.Bottom) {
-                        Text(kg(target), style = MaterialTheme.typography.displaySmall, color = Garden.Apricot)
-                        Text("  kg target by Sunday", color = Garden.Text, fontWeight = FontWeight.Bold, modifier = Modifier.padding(bottom = 6.dp))
-                    }
-                    if (now != null) Text(if (now <= target + 0.3f) "On track" else "${kg(now - target)} kg above", color = if (now <= target + 0.3f) Garden.Leaf else Garden.Muted)
-                    Spacer(Modifier.height(8.dp))
-                    Bar((wk - 1).coerceAtLeast(0) / g.weeks.toFloat(), Garden.Apricot)
-                    Text("${whole(ph.steps.toFloat())} steps a day · ${ph.cardio.firstOrNull().orEmpty().removeSuffix(".")}", color = Garden.Muted, fontSize = 14.sp, modifier = Modifier.padding(top = 8.dp))
-                    Text(ph.focus, color = Garden.Muted, fontSize = 14.sp)
-                }
-            }
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Text(if (selected == day) "Today at a glance" else "Log", style = MaterialTheme.typography.titleLarge, color = Garden.Text, modifier = Modifier.weight(1f))
+            TextButton(onClick = { log = "trends:steps" }) { Text("Trends") }
+            TextButton(onClick = { log = "tab:food" }) { Text("Daily log") }
         }
-
         // Food: what you ate against your target, and the planned meals ticked as you eat them
         FoodCard(store, content, day, planTicks = true) { food = it }
+        val weights = store.weighIns()
+        val latest = store.latestOn("weight", day)
         Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-            val last = weight ?: store.lastWeight(day)
             val goal = store.goalWeight
+            val current = average7(weights, LocalDate.parse(day)) ?: latest?.second
+            val start = store.firstOf("weight")?.second
+            val rate = weeklyRate(weights, LocalDate.parse(day))
+            val facts = listOfNotNull(
+                rate?.takeIf { abs(it) >= 0.05f }?.let { "${if (it < 0) "↓" else "↑"} ${kg(abs(it))} kg a week" },
+                if (goal != null && current != null && current - goal > 0.05f) "${kg(current - goal)} kg to goal" else null,
+            ).joinToString(" · ")
             Tile(
-                "Weight", Garden.Apricot, last?.let { kg(it) } ?: "–", if (last != null) "kg" else "",
+                "Weight", Garden.Apricot, (weight ?: latest?.second)?.let { kg(it) } ?: "–", if (latest != null) "kg" else "",
                 when {
-                    last == null -> "Not logged"
-                    goal != null -> "${kg(kotlin.math.abs(last - goal))} kg to goal"
-                    else -> if (weight != null) "Logged today" else "Last logged"
+                    latest == null -> if (goal != null) "Not logged · goal ${kg(goal)} kg" else "Not logged"
+                    facts.isNotEmpty() -> facts
+                    weight != null -> "Logged today"
+                    else -> "Last: ${shortDate(latest.first)}"
                 },
-                if (weight != null) 1f else 0f, Modifier.weight(1f),
-            ) { editing = "weight" }
+                if (goal != null && start != null && current != null && start > goal) (start - current) / (start - goal) else 0f, Modifier.weight(1f),
+            ) { log = "edit:weight:$day" }
             Tile(
                 "Steps", Garden.Lilac, steps?.let { whole(it) } ?: "–", "/ ${whole(store.stepGoal)}",
                 when {
-                    steps == null -> "Not logged"
+                    steps == null -> "Not logged · goal ${whole(store.stepGoal)}"
                     steps >= store.stepGoal -> "Goal reached"
                     else -> "${whole(store.stepGoal - steps)} to go today"
                 },
                 (steps ?: 0f) / store.stepGoal, Modifier.weight(1f),
-            ) { editing = "steps" }
+            ) { log = "edit:steps:$day" }
         }
         Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
             Tile(
@@ -231,106 +235,27 @@ fun TodayScreen(store: Store, content: Content, onRoutine: () -> Unit, onWorkout
                 when {
                     sleep == null -> "Not logged · goal ${sleepText(store.sleepGoal)}"
                     sleep < store.sleepGoal -> "Below target · ${sleepText(store.sleepGoal)}"
-                    else -> "Target reached"
+                    else -> "Target reached · ${sleepText(store.sleepGoal)}"
                 },
-                (sleep ?: 0f) / store.sleepGoal, Modifier.weight(1f),
-            ) { editing = "sleep" }
-            WaterTile(water, store.waterGoal, pours, Modifier.weight(1f), onEdit = { editing = "water" }) {
-                store.set(day, "water", water + 250f); pours++
-            }
+                (sleep ?: 0f) / store.sleepGoal, Modifier.weight(1f), warn = sleep != null && sleep < store.sleepGoal,
+            ) { log = "edit:sleep:$day" }
+            WaterTile(water, store.waterGoal, pours, Modifier.weight(1f), onEdit = { log = "edit:water:$day" }) { addWater(store, day); pours++ }
         }
+        if (store.healthConnected) Text("Steps, sleep and weight are read from Health Connect.", color = Garden.Muted, fontSize = 13.sp)
         Spacer(Modifier.height(8.dp))
     }
 
-    when (val f = editing) {
-        "name" -> TextDialog("Your first name", store.name, onDismiss = { editing = null }) { store.rename(it); editing = null }
-        "weight" -> NumberDialog("Weight today", "kg", weight, 30f, 300f, true, { editing = null }) { store.setByHand(day, f, it); editing = null }
-        "steps" -> NumberDialog("Steps today", "steps", steps, 0f, 100000f, false, { editing = null }) { store.setByHand(day, f, it); editing = null }
-        "sleep" -> NumberDialog("Sleep last night", "hours", sleep?.div(60f), 0f, 24f, true, { editing = null }) { store.setByHand(day, f, it?.times(60f)); editing = null }
-        "water" -> NumberDialog("Water today", "ml", water.takeIf { it > 0f }, 0f, 10000f, false, { editing = null }) { store.set(day, f, it); editing = null }
-    }
-}
-
-/* ---------- The garden ---------- */
-
-@Composable
-private fun GardenHero(name: String, plants: List<Pair<String, Float>>, streak: Int, onName: () -> Unit) {
-    val hour = LocalTime.now().hour
-    val night = hour < 6 || hour >= 20
-    val greeting = when { hour < 5 -> "Good night"; hour < 12 -> "Morning"; hour < 18 -> "Afternoon"; else -> "Evening" }
-    val sky = when {
-        night -> listOf(Color(0xFF1E1B3A), Color(0xFF3A2D5C))
-        hour < 9 -> listOf(Color(0xFF2A4E86), Color(0xFFE8A27C))
-        hour < 17 -> listOf(Color(0xFF245A94), Color(0xFF6F8FCF))
-        else -> listOf(Color(0xFF3A2F6B), Color(0xFFE38B6A))
-    }
-    val grown = plants.map { (_, p) -> animateFloatAsState(p.coerceIn(0f, 1f), spring(Spring.DampingRatioMediumBouncy, Spring.StiffnessLow), label = "plant").value }
-    val rise = remember { Animatable(0f) }
-    LaunchedEffect(Unit) { rise.animateTo(1f, tween(1100, easing = FastOutSlowInEasing)) }
-    val done = plants.count { it.second >= 1f }
-
-    Box(
-        Modifier
-            .fillMaxWidth()
-            .height(280.dp)
-            .clip(RoundedCornerShape(28.dp))
-            .background(Brush.verticalGradient(sky))
-            .semantics { contentDescription = "Your garden: $done of ${plants.size} plants in bloom" },
-    ) {
-        Canvas(Modifier.fillMaxSize().clearAndSetSemantics { }) {
-            val w = size.width; val h = size.height
-            // the sun or the moon rises as the page opens
-            drawCircle(if (night) Color(0xFFE9E4F5) else Color(0xFFF7E9B5), 22.dp.toPx(), Offset(w * 0.78f, h * (0.62f - 0.18f * rise.value)), alpha = rise.value)
-            val hill = Path().apply { moveTo(0f, h * 0.62f); cubicTo(w * 0.3f, h * 0.5f, w * 0.6f, h * 0.72f, w, h * 0.56f); lineTo(w, h); lineTo(0f, h); close() }
-            drawPath(hill, Color(0xFF7A6FB0))
-            val ground = Path().apply { moveTo(0f, h * 0.78f); cubicTo(w * 0.35f, h * 0.7f, w * 0.7f, h * 0.84f, w, h * 0.74f); lineTo(w, h); lineTo(0f, h); close() }
-            drawPath(ground, Color(0xFF2F5A4B))
-            val slot = w / plants.size
-            grown.forEachIndexed { i, p -> plant(Offset(slot * (i + 0.5f), h * 0.84f), p * rise.value, p >= 0.999f, Garden.Moods[(i + 2) % Garden.Moods.size]) }
-        }
-        Column(Modifier.padding(20.dp)) {
-            Text(
-                if (name.isBlank()) greeting else "$greeting, $name",
-                style = MaterialTheme.typography.displaySmall, color = Color.White,
-                modifier = Modifier.clickable(onClickLabel = "Change your name", role = Role.Button, onClick = onName).heightIn(min = 48.dp),
-            )
-            Text(LocalDate.now().format(DateTimeFormatter.ofPattern("EEEE d MMMM", Locale.UK)), color = Color.White)
-            Text(
-                "$streak day${if (streak == 1) "" else "s"} in a row", color = Color.White, fontSize = 13.sp, fontWeight = FontWeight.Bold,
-                modifier = Modifier.padding(top = 8.dp).clip(RoundedCornerShape(50)).background(Color(0xCC1B1424)).padding(horizontal = 12.dp, vertical = 7.dp),
-            )
-        }
-        Row(Modifier.align(Alignment.BottomCenter).fillMaxWidth().padding(bottom = 10.dp)) {
-            plants.forEach { (label, _) -> Text(label, Modifier.weight(1f), color = Color.White, fontSize = 13.sp, textAlign = TextAlign.Center, maxLines = 1) }
-        }
-    }
-}
-
-/** One plant: a stem that grows with progress [p], two leaves, and a flower once the goal is reached. */
-private fun DrawScope.plant(base: Offset, p: Float, bloom: Boolean, petal: Color) {
-    val height = (18.dp.toPx() + 54.dp.toPx() * p)
-    val top = Offset(base.x, base.y - height)
-    val green = Color(0xFF7FCB8E)
-    drawLine(green, base, top, 4.dp.toPx(), StrokeCap.Round)
-    val leaf = 11.dp.toPx() * (0.5f + 0.5f * p)
-    val mid = Offset(base.x, base.y - height * 0.45f)
-    rotate(-35f, mid) { drawOval(green, Offset(mid.x - leaf * 2, mid.y - leaf / 2), Size(leaf * 2, leaf)) }
-    rotate(35f, mid) { drawOval(green, Offset(mid.x, mid.y - leaf / 2), Size(leaf * 2, leaf)) }
-    if (bloom) {
-        val r = 7.dp.toPx()
-        for (k in 0 until 5) rotate(k * 72f, top) { drawCircle(petal, r, Offset(top.x, top.y - r)) }
-        drawCircle(Color(0xFFF7E9B5), r * 0.7f, top)
-    } else drawCircle(green, 5.dp.toPx() * (0.6f + p), top)
+    if (naming) TextDialog("Your first name", store.name, onDismiss = { naming = false }) { store.rename(it); naming = false }
 }
 
 /* ---------- Mood ---------- */
 
 @Composable
-private fun MoodCard(mood: Int?, onJournal: () -> Unit, onPick: (Int) -> Unit) {
+private fun MoodCard(mood: Int?, link: String, onJournal: () -> Unit, onPick: (Int) -> Unit) {
     Panel {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Text("How do you feel?", style = MaterialTheme.typography.titleMedium, color = Garden.Text, modifier = Modifier.weight(1f))
-            TextButton(onClick = onJournal) { Text("Write a few lines") }
+            TextButton(onClick = onJournal) { Text(link) }
         }
         Row(Modifier.fillMaxWidth().padding(top = 12.dp), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
             MOODS.forEachIndexed { i, label ->
@@ -386,14 +311,14 @@ internal fun Bar(fraction: Float, color: Color) {
 }
 
 @Composable
-private fun Tile(title: String, tone: Color, value: String, unit: String, sub: String, fraction: Float, modifier: Modifier, onClick: () -> Unit) {
+private fun Tile(title: String, tone: Color, value: String, unit: String, sub: String, fraction: Float, modifier: Modifier, warn: Boolean = false, onClick: () -> Unit) {
     Panel(modifier, onClick, "$title: $value $unit. $sub. Edit") {
         Text(title, color = tone, fontWeight = FontWeight.Bold)
         Row(Modifier.padding(top = 10.dp), verticalAlignment = Alignment.Bottom) {
             Text(value, style = MaterialTheme.typography.headlineMedium, color = Garden.Text)
             if (unit.isNotEmpty()) Text(" $unit", color = Garden.Muted, fontFamily = FontFamily.Serif, modifier = Modifier.padding(bottom = 3.dp))
         }
-        Text(sub, color = Garden.Muted, fontSize = 13.sp, modifier = Modifier.heightIn(min = 36.dp).padding(top = 4.dp))
+        Text(sub, color = if (warn) Garden.Apricot else Garden.Muted, fontWeight = if (warn) FontWeight.Bold else null, fontSize = 13.sp, modifier = Modifier.heightIn(min = 36.dp).padding(top = 4.dp))
         Spacer(Modifier.height(8.dp))
         Bar(fraction, tone)
     }
@@ -487,7 +412,7 @@ internal fun TextDialog(title: String, current: String, onDismiss: () -> Unit, o
         onDismissRequest = onDismiss,
         containerColor = Garden.Surface,
         title = { Text(title) },
-        text = { OutlinedTextField(value = text, onValueChange = { text = it.take(24) }, singleLine = true, label = { Text("Used in the greeting") }) },
+        text = { OutlinedTextField(value = text, onValueChange = { text = it.take(40) }, singleLine = true, label = { Text("Used in the greeting") }) },
         confirmButton = { Button(onClick = { onSave(text) }) { Text("Save") } },
         dismissButton = { TextButton(onClick = onDismiss) { Text("Cancel") } },
     )

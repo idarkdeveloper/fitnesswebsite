@@ -24,8 +24,25 @@ data class Ingredient(val id: String, val name: String, val section: String, val
  * The dishes, recipes and weekly meal plans, read from assets/content.json.
  * That file is written by tools/export-native.js from the web app's own data, so both apps show the same plan.
  */
-class Content(context: Context) {
+class Content(private val context: Context) {
     private val json by lazy { JSONObject(context.assets.open("content.json").bufferedReader().use { it.readText() }) }
+
+    private val pictures = java.util.concurrent.ConcurrentHashMap<String, android.graphics.Bitmap>()
+    private val known: Set<String> by lazy { context.assets.list("img")?.map { it.removeSuffix(".webp") }?.toSet() ?: emptySet() }
+
+    /** Is there a photo for this exercise or step id? */
+    fun hasPicture(id: String) = id in known
+
+    /** The photo for an exercise or step, scaled down for the screen; null when there is none. Call off the main thread. */
+    fun picture(id: String): android.graphics.Bitmap? {
+        if (id !in known) return null
+        return pictures[id] ?: runCatching {
+            val bounds = android.graphics.BitmapFactory.Options().apply { inJustDecodeBounds = true }
+            context.assets.open("img/$id.webp").use { android.graphics.BitmapFactory.decodeStream(it, null, bounds) }
+            var sample = 1; while (bounds.outWidth / (sample * 2) >= 480) sample *= 2
+            context.assets.open("img/$id.webp").use { android.graphics.BitmapFactory.decodeStream(it, null, android.graphics.BitmapFactory.Options().apply { inSampleSize = sample }) }
+        }.getOrNull()?.also { pictures[id] = it }
+    }
 
     /** Exercise ladders and routines; needs the [store] for your progress. */
     fun training(store: Store): Training = cached ?: Training(store, json).also { cached = it }

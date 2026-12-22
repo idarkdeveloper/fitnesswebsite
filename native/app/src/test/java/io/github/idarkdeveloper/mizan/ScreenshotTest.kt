@@ -3,6 +3,7 @@ package io.github.idarkdeveloper.mizan
 import androidx.activity.ComponentActivity
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
+import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performClick
@@ -73,8 +74,11 @@ class ScreenshotTest {
         shot("workout-done")
         assertEquals(1f, Store(rule.activity).get(day, "rt:workout"))
         rule.onNodeWithText("Back to Exercise").performClick()
-        rule.onNodeWithText("Pushups").performScrollTo().performClick()
-        shot("ladder")
+        rule.onNodeWithTag("ladder-pushups").performScrollTo()
+        Thread.sleep(1500); shot("exercise-grid")                                   // photos load off the main thread
+        assertEquals(true, content.hasPicture("pushups"))
+        rule.onNodeWithTag("ladder-pushups").performClick()
+        Thread.sleep(800); shot("ladder")
         rule.onNodeWithContentDescription("Back").performClick()
 
         // Meals: tick breakfast, open its recipe, then the grocery list

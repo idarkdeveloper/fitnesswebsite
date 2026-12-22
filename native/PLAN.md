@@ -16,6 +16,6 @@ The web app stays live until this app has caught up. Data keys match the web app
 Stages 1 to 7 are built. Before stage 8 (this app replacing the main download) it needs a run on a real phone:
 nothing here has been used on a device, only compiled, rendered in the screenshot test and checked by that test.
 
-Known gaps against the web app: two-way sync (this app only reads the account), exercise photos and videos,
+Known gaps against the web app: two-way sync (this app only reads the account), exercise videos,
 warm-ups and focus routines, progress charts and badges, the food log with custom foods and dish swaps,
 prayer times, product stock, pictures on vision cards, the web app's display font.

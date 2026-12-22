@@ -1,5 +1,10 @@
 package io.github.idarkdeveloper.mizan.ui
 
+import androidx.compose.material3.MaterialTheme
+import io.github.idarkdeveloper.mizan.data.qtyName
+import io.github.idarkdeveloper.mizan.data.topUps
+import io.github.idarkdeveloper.mizan.data.mondayOfDay
+import io.github.idarkdeveloper.mizan.data.shiftOn
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -81,6 +86,50 @@ internal fun toggleMeal(store: Store, content: Content, day: String, slot: Strin
 
 internal fun deleteFood(store: Store, m: JSONObject) {
     store.removeFood(m.str("id"))?.let { (at, was) -> Toasts.show("Deleted ${was.str("name")}") { store.restoreFood(at, was) } }
+}
+
+/**
+ * The day's plan on the Daily log's Food tab (the web app's planCard): each meal with a Log button, the plan against
+ * your target, what to add, and a warning when the plan is over your target.
+ */
+@Composable
+internal fun PlanDayCard(store: Store, content: Content, day: String, onWeek: () -> Unit) {
+    val meals = content.meals(day, store)
+    if (meals.isEmpty()) return
+    val date = LocalDate.parse(day)
+    val shift = content.shifts[store.shiftOn(day)]
+    val t = store.targets(day) ?: store.targets(todayKey())
+    val kcal = meals.sumOf { it.kcal }; val protein = meals.sumOf { it.protein }
+    Panel {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Text("Meal plan · ${date.dayOfWeek.getDisplayName(java.time.format.TextStyle.FULL, Locale.UK)}", style = MaterialTheme.typography.titleMedium, color = Garden.Text, modifier = Modifier.weight(1f))
+            TextButton(onClick = onWeek, modifier = Modifier.heightIn(min = 48.dp)) { Text("Week & groceries") }
+        }
+        if (shift != null) Text("${shift.name}, ${shift.hours}", color = Garden.Muted, fontSize = 14.sp)
+        meals.forEach { m ->
+            val on = isDone(store, day, "meal:${m.slot}")
+            Row(Modifier.padding(top = 12.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                Column(Modifier.weight(1f)) {
+                    Text(m.slot + (if (m.whenText.isEmpty()) "" else " · ${m.whenText}"), color = Garden.Apricot, fontWeight = FontWeight.Bold, fontSize = 13.sp)
+                    Text(m.title, color = Garden.Text)
+                    Text("${thousands(m.kcal)} kcal · ${thousands(m.protein)} g protein", color = Garden.Muted, fontSize = 14.sp)
+                }
+                val label = if (on) "${m.slot} logged. Remove it" else "Log ${m.slot.lowercase()} ${if (day == todayKey()) "today" else "on ${shortDate(day)}"}"
+                OutlinedButton(onClick = { toggleMeal(store, content, day, m.slot) }, modifier = Modifier.heightIn(min = 48.dp).semantics { contentDescription = label }) {
+                    Text(if (on) "✓ Logged ✕" else "+ Log", color = if (on) Garden.Leaf else Garden.Apricot, fontWeight = FontWeight.Bold)
+                }
+            }
+        }
+        Text("Plan: ${thousands(kcal)} kcal · ${thousands(protein)} g protein" + (t?.let { " (your target ${thousands(it.kcal)} kcal · ${it.protein} g)" }.orEmpty()) + ".",
+            color = Garden.Text, fontSize = 14.sp, modifier = Modifier.padding(top = 12.dp))
+        val ups = topUps(meals, t, content.dishesFor(mondayOfDay(day), store))
+        if (ups.isNotEmpty()) {
+            val text = ups.joinToString(", ") { (d, n) -> if (n == 1.0) "${d.name} (${d.serving})" else qtyName(n, d.name) }
+            Text("To reach your target, add: $text. That's about +${thousands(ups.sumOf { it.first.kcal * it.second })} kcal, +${thousands(ups.sumOf { it.first.protein * it.second })} g protein.",
+                color = Garden.Muted, fontSize = 14.sp, modifier = Modifier.padding(top = 4.dp))
+        }
+        if (t != null && t.kcal < kcal - 100) Text("Your target is below this plan. Skip a roti at lunch or dinner.", color = Garden.Muted, fontSize = 14.sp, modifier = Modifier.padding(top = 4.dp))
+    }
 }
 
 @Composable

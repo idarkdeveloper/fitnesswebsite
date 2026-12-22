@@ -118,6 +118,7 @@ internal fun TrackScreen(store: Store, content: Content, start: String, close: (
     val parts = route.split(':')
     when (parts[0]) {
         "add", "barcode", "nutrients", "targets" -> FoodPages(store, content, day, route) { next -> if (next == null) pop() else stack = (routes.dropLast(1) + next).joinToString("\n") }
+        "week" -> MealsScreen(store, content)      // "Week & groceries": the Meal tab's own screen; Back returns here
         "health" -> MealPage { HealthPage(store, content, ::pop) }
         "history" -> MealPage { FoodHistory(store, day, ::pop) { picked = it.takeIf { d -> d < today }; tab = "food"; pop() } }
         "edit" -> MealPage { key(route) { EditView(store, parts[1], parts[2], ::pop, health = { open("health") }) { open("trends:${parts[1]}") } } }
@@ -174,16 +175,7 @@ internal fun TrackScreen(store: Store, content: Content, start: String, close: (
 @Composable
 private fun FoodTab(store: Store, content: Content, day: String, open: (String) -> Unit) {
     FoodCard(store, content, day, planTicks = false) { open(it) }
-    val meals = content.meals(day, store)
-    if (meals.isNotEmpty()) {
-        GroupLabel(if (day == todayKey()) "Today's plan" else "Plan for ${shortDate(day)}")
-        RowGroup(meals.map { m ->
-            {
-                val on = isDone(store, day, "meal:${m.slot}")
-                ListRow(m.slot, m.title, done = on, onClick = { toggleMeal(store, content, day, m.slot) }, leading = { Tick(on) }) { Text("${thousands(m.kcal)} kcal", color = Garden.Muted, fontSize = 14.sp) }
-            }
-        })
-    }
+    PlanDayCard(store, content, day) { open("week") }
     RowGroup(listOf({ ListRow("History", "Calories and protein, last 14 days", { open("history") }) { Chevron() } }))
 }
 

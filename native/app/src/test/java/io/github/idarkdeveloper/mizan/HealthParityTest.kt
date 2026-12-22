@@ -26,6 +26,15 @@ import io.github.idarkdeveloper.mizan.data.healthDenied
 import io.github.idarkdeveloper.mizan.data.todayKey
 import io.github.idarkdeveloper.mizan.data.watchText
 import io.github.idarkdeveloper.mizan.ui.HealthView
+import io.github.idarkdeveloper.mizan.ui.PlanDayCard
+import io.github.idarkdeveloper.mizan.ui.WeightChart
+import io.github.idarkdeveloper.mizan.ui.chartDay
+import io.github.idarkdeveloper.mizan.ui.chartReadout
+import io.github.idarkdeveloper.mizan.data.obj
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.test.click
+import androidx.compose.ui.test.onNodeWithContentDescription
+import androidx.compose.ui.test.performTouchInput
 import io.github.idarkdeveloper.mizan.ui.MealPage
 import io.github.idarkdeveloper.mizan.ui.MizanApp
 import io.github.idarkdeveloper.mizan.ui.MizanTheme
@@ -250,5 +259,34 @@ class HealthParityTest {
         rule.mainClock.advanceTimeBy(600)
         rule.onNodeWithText("1 of ${routines.size} done").assertExists()
         shot("self-care")
+    }
+
+    @Test fun weightChartReadsOneDay() {
+        val weights = mapOf(today.minusDays(2) to 92.4f, today to 92.0f)
+        assertEquals(0, chartDay(0f, 300f, 40f, 6f)); assertEquals(29, chartDay(300f, 300f, 40f, 6f))
+        assertTrue(chartReadout(weights, today.minusDays(2)).endsWith(" · 92.4 kg · avg 92.4"))
+        assertTrue(chartReadout(weights, today.minusDays(1)).endsWith(" · no weigh-in · avg 92.4"))
+        val store = store(); weights.forEach { (d, v) -> store.set(d.toString(), "weight", v) }
+        rule.setContent { MizanTheme { MealPage { WeightChart(weights, today, null) } } }
+        rule.onNodeWithContentDescription("30-day weight chart. Tap or drag to read one day.").performTouchInput { click(centerRight - Offset(2f, 0f)) }
+        rule.mainClock.advanceTimeBy(500)
+        rule.onNodeWithText(chartReadout(weights, today)).assertExists()
+        shot("chart")
+    }
+
+    @Test fun dailyLogShowsThePlanCard() {
+        val store = store()
+        rule.setContent { MizanTheme { MealPage { PlanDayCard(store, Content(rule.activity), day(0)) {} } } }
+        rule.onNodeWithText("Week & groceries").assertExists()
+        rule.onNodeWithText("Plan: ", substring = true).assertExists()
+        shot("plan-card")
+    }
+
+    @Test fun planAboveTargetSaysSo() {
+        val store = store()
+        store.lifePut("hp", obj("sex" to "f", "age" to 60, "height" to 150, "activity" to 1.2))
+        store.set(day(0), "weight", 50f); store.changeGoalWeight(45f)
+        rule.setContent { MizanTheme { MealPage { PlanDayCard(store, Content(rule.activity), day(0)) {} } } }
+        rule.onNodeWithText("Your target is below this plan. Skip a roti at lunch or dinner.").assertExists()
     }
 }

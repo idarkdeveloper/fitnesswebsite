@@ -56,7 +56,8 @@ class ScreenshotTest {
 
         // adding a glass saves 250 ml and survives a fresh Store (i.e. an app restart)
         rule.onNodeWithContentDescription("Add a glass of water, 250 millilitres").performScrollTo().performClick()
-        rule.mainClock.advanceTimeBy(4000)
+        rule.waitForIdle()                                                  // the message has to be on screen before its 5 s can pass
+        rule.mainClock.advanceTimeBy(5200)                                  // the "Water: ..." message goes after 5 s
         shot("today-after")
         assertEquals(250f, Store(rule.activity).get(day, "water"))
 
@@ -154,6 +155,7 @@ class ScreenshotTest {
         rule.onNodeWithContentDescription("Back").performClick()
         rule.onNodeWithText("Profile & settings").performScrollTo().performClick()
         shot("profile")
+        rule.onNodeWithText("Affaf N").performScrollTo().performClick()           // the account card
         rule.onNodeWithText("Sign in").performScrollTo().performClick()
         shot("account")
         rule.onNodeWithContentDescription("Back").performClick()

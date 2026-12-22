@@ -1,12 +1,11 @@
 package io.github.idarkdeveloper.mizan.ui
 
 import android.Manifest
-import android.content.Intent
 import android.content.pm.PackageManager
 import android.os.Build
+import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
-import androidx.health.connect.client.PermissionController
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -22,16 +21,16 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.Button
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -43,21 +42,51 @@ import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import androidx.health.connect.client.PermissionController
+import io.github.idarkdeveloper.mizan.data.Content
 import io.github.idarkdeveloper.mizan.data.Health
 import io.github.idarkdeveloper.mizan.data.ReminderSettings
 import io.github.idarkdeveloper.mizan.data.Reminders
 import io.github.idarkdeveloper.mizan.data.Store
-import io.github.idarkdeveloper.mizan.data.Content
+import io.github.idarkdeveloper.mizan.data.latestOn
 import io.github.idarkdeveloper.mizan.data.targets
 import io.github.idarkdeveloper.mizan.data.todayKey
-import androidx.activity.compose.BackHandler
-import androidx.compose.runtime.saveable.rememberSaveable
 import kotlinx.coroutines.launch
+import java.time.DayOfWeek
+import java.time.format.TextStyle
 import java.util.Locale
 
-/** Profile and settings: your name, your daily goals, how the app looks, and your data. */
+/** A Profile screen to open from outside (Health Connect asks why the app reads health data: "privacy"). */
+var profileLink by mutableStateOf<String?>(null)
+
+/** Profile and settings, in the web app's order. Inner screens: you, routine, days, targets, widget, data, help, faq, privacy, reset. */
 @Composable
 internal fun ProfileScreen(store: Store, content: Content, back: () -> Unit, onAccount: () -> Unit) {
+    var page by rememberSaveable { mutableStateOf("") }
+    LaunchedEffect(profileLink) { profileLink?.let { page = it; profileLink = null } }
+    val scroll = rememberScrollState()
+    val up = { page = if (page == "faq" || page == "privacy") "help" else "" }
+    if (page.isNotEmpty()) {
+        BackHandler { up() }
+        MealPage {
+            when (page) {
+                "you" -> YouPage(store, up, onAccount)
+                "routine" -> RoutinePicker(content.training(store), up)
+                "days" -> DaysPage(content.training(store), up)
+                "targets" -> TargetsView(store, content, up)
+                "widget" -> WidgetPage(up)
+                "data" -> DataPage(store, up)
+                "help" -> HelpPage(up) { page = it }
+                "faq" -> FaqPage(content, up)
+                "privacy" -> PrivacyPage(content, up)
+                "reset" -> ResetPage(store, content, up) { page = "data" }
+                else -> up()
+            }
+        }
+        return
+    }
+
     var editing by remember { mutableStateOf("") }
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
@@ -73,49 +102,50 @@ internal fun ProfileScreen(store: Store, content: Content, back: () -> Unit, onA
     val askHealth = rememberLauncherForActivityResult(PermissionController.createRequestPermissionResultContract()) { granted ->
         if (granted.isNotEmpty()) { store.changeHealth(true); scope.launch { healthNote = Health.read(context, store)?.let { "Connected. Today: $it" } ?: "Connected. Nothing recorded for today yet." } }
     }
-    var targets by rememberSaveable { mutableStateOf(false) }
-    if (targets) {
-        BackHandler { targets = false }
-        MealPage { TargetsView(store, content) { targets = false } }
-        return
-    }
-    Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
-        ScreenHeader("Profile", "Your name, goals, appearance and data.", back)
-        GroupLabel("You")
-        RowGroup(listOf({ ListRow("Name", store.name.ifEmpty { "Not set" }, { editing = "name" }) { Chevron() } }))
-        GroupLabel("Account")
-        RowGroup(listOf({ ListRow(if (store.email.isEmpty()) "Sign in" else store.email, "Bring your data from the Mizan app into this one", onAccount) { Chevron() } }))
-        GroupLabel("Food")
-        RowGroup(listOf({ ListRow("Targets & body profile", store.targets(todayKey())?.let { "${thousands(it.kcal)} kcal a day · ${it.protein} g protein" } ?: "Not set up yet", { targets = true }) { Chevron() } }))
-        GroupLabel("Daily goals")
-        RowGroup(listOf(
-            { ListRow("Water", "%.1f L a day".format(Locale.UK, store.waterGoal / 1000f), { editing = "water" }) { Chevron() } },
-            { ListRow("Steps", "%,d a day".format(Locale.UK, store.stepGoal.toInt()), { editing = "steps" }) { Chevron() } },
-            { ListRow("Sleep", "${(store.sleepGoal / 60).toInt()} h ${(store.sleepGoal % 60).toInt()} min a night", { editing = "sleep" }) { Chevron() } },
-            { ListRow("Goal weight", store.goalWeight?.let { "%.1f kg".format(Locale.UK, it) } ?: "Not set", { editing = "weight" }) { Chevron() } },
-        ))
+    val training = content.training(store)
+
+    Column(Modifier.fillMaxSize().verticalScroll(scroll).padding(16.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
+        ScreenHeader("Profile", "", back)
+        val name = store.name.trim()
+        RowGroup(listOf({
+            ListRow(name.ifEmpty { "Add your name" }, syncSubline(store), { page = "you" }, leading = {
+                Box(Modifier.size(44.dp).clip(CircleShape).background(Garden.Apricot), contentAlignment = Alignment.Center) {
+                    Text((name.firstOrNull() ?: '?').uppercase(), color = Garden.Ink, fontWeight = FontWeight.Bold, fontSize = 18.sp)
+                }
+            }) { Chevron() }
+        }))
+
         GroupLabel("Training")
         RowGroup(listOf(
+            { ListRow("Routine", training.plan.name, { page = "routine" }) { Chevron() } },
+            { ListRow("Training days", dayNames(training.days), { page = "days" }) { Chevron() } },
             { Column {
                 ListRow("Rest timer", "${store.restSeconds} seconds", { restOpen = !restOpen }) { Chevron() }
                 if (restOpen) Box(Modifier.padding(start = 16.dp, end = 16.dp, bottom = 12.dp)) { RestChips(store.restSeconds) { store.changeRest(it); restOpen = false } }
             } },
             { ListRow("Warm-up", if (store.warmup) "A few minutes of moves for that day, before each workout" else "Off", { store.changeWarmup(!store.warmup) }, leading = { Tick(store.warmup) }) },
             { ListRow("Voice coach", if (store.voice) "Reads out each set and counts down your rest" else "Off", { store.changeVoice(!store.voice) }, leading = { Tick(store.voice) }) },
-        ))
-        GroupLabel("Phone")
-        RowGroup(listOf(
             { ReminderRow("Reminder", if (r.daily.enabled) "Daily at ${r.daily.time}" else "Off", r.daily.enabled, "Daily reminder", { editing = "remDaily" }) { set(r.copy(daily = r.daily.copy(enabled = it))) } },
+        ))
+
+        GroupLabel("Body & targets")
+        val today = todayKey()
+        val t = store.targets(today)
+        val goal = store.goalWeight
+        // losing: the same test the target uses
+        val losing = goal != null && (store.latestOn("weight", today)?.second ?: 0f) - 0.2f > goal
+        RowGroup(listOf(
+            { ListRow("Calorie target", t?.let { "${thousands(it.kcal)} kcal" + if (losing) " · losing ${trim(store.rate)} kg a week" else "" } ?: "Not set up yet", { page = "targets" }) { Chevron() } },
+            { ListRow("Goals", listOfNotNull(goal?.let { "%.1f kg".format(Locale.UK, it) }, "${thousands(store.stepGoal)} steps",
+                "${(store.sleepGoal / 60).toInt()}h ${"%02d".format((store.sleepGoal % 60).toInt())}m", "${trim(store.waterGoal / 1000f)} L").joinToString(" · "), { page = "targets" }) { Chevron() } },
             { ReminderRow("Meal plan reminder", if (r.plan.enabled) "${WEEKDAYS[r.plan.day.mod(7)]}s at ${r.plan.time} · plan & groceries" else "Off", r.plan.enabled, "Weekly meal plan reminder", { editing = "remPlan" }) { set(r.copy(plan = r.plan.copy(enabled = it))) } },
             { ReminderRow("Water reminder", if (r.water.enabled) "Every ${hours(r.water.every)} h, ${r.water.from}–${r.water.to}" else "Off", r.water.enabled, "Water reminder", { editing = "remWater" }) { set(r.copy(water = r.water.copy(enabled = it))) } },
             { ListRow("Send a test notification", "Phone notifications arrive even when Mizan is closed. Android may deliver them a few minutes late to save battery.", {
                 if (Build.VERSION.SDK_INT >= 33 && context.checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED) askNotifications.launch(Manifest.permission.POST_NOTIFICATIONS)
                 else Reminders.test(context)
             }) { Chevron() } },
-            { ListRow("Health Connect", when { !Health.available(context) -> "Not available on this phone"; store.healthConnected -> healthNote.ifEmpty { "Connected: steps, sleep and weight are read when you open the app" }; else -> "Read steps, sleep and weight from Samsung Health or your watch" }, {
-                if (Health.available(context)) { if (store.healthConnected) { store.changeHealth(false); healthNote = "" } else askHealth.launch(Health.permissions) }
-            }, leading = { Tick(store.healthConnected) }) },
         ))
+
         GroupLabel("Appearance")
         PALETTES.chunked(2).forEach { pair ->
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -132,14 +162,22 @@ internal fun ProfileScreen(store: Store, content: Content, back: () -> Unit, onA
                 }
             }
         }
+
+        GroupLabel("Watch & health")
+        RowGroup(listOf(
+            { ListRow("Galaxy Watch & Samsung Health", when { !Health.available(context) -> "Health Connect is not available on this phone"; store.healthConnected -> healthNote.ifEmpty { "Health Connect · connected, read when you open the app" }; else -> "Not connected" }, {
+                if (Health.available(context)) { if (store.healthConnected) { store.changeHealth(false); healthNote = "" } else askHealth.launch(Health.permissions) }
+            }, leading = { Tick(store.healthConnected) }) },
+            { ListRow("Home screen widget", "My day and your water at a glance", { page = "widget" }) { Chevron() } },
+        ))
+
         GroupLabel("Data")
         RowGroup(listOf(
-            { ListRow("Export my data", "A backup file you can save or send to yourself", {
-                context.startActivity(Intent.createChooser(Intent(Intent.ACTION_SEND).setType("application/json").putExtra(Intent.EXTRA_SUBJECT, "Mizan backup").putExtra(Intent.EXTRA_TEXT, store.export()), "Export my data"))
-            }) { Chevron() } },
-            { ListRow("Reset all progress", "Deletes everything saved in this app", { editing = "reset" }) { Chevron() } },
+            { ListRow("Export or import data", "", { page = "data" }) { Chevron() } },
+            { ListRow("Help & privacy", "", { page = "help" }) { Chevron() } },
+            { ListRow("Reset all progress", "", { page = "reset" }) { Chevron() } },
         ))
-        Text("Mizan Native, the Kotlin version. What you enter here stays on this phone.", color = Garden.Muted)
+        Text("Mizan Native, the Kotlin version. What you enter here stays on this phone unless you sign in and switch syncing on.", color = Garden.Muted)
     }
     val close = { editing = "" }
     when (editing) {
@@ -152,23 +190,13 @@ internal fun ProfileScreen(store: Store, content: Content, back: () -> Unit, onA
             Field("every", "Every", Kind.CHOICE, hours(r.water.every), listOf("1", "1.5", "2", "3", "4").map { it to "$it hours" }),
             Field("from", "From", Kind.TIME, r.water.from), Field("to", "Until", Kind.TIME, r.water.to),
         ), "Save", close) { v -> set(r.copy(water = r.water.copy(every = v.getValue("every").toDouble(), from = v.getValue("from"), to = v.getValue("to")))); close() }
-        "name" -> TextDialog("Your first name", store.name, close) { store.rename(it); close() }
-        "water" -> NumberDialog("Water goal", "litres a day", store.waterGoal / 1000f, 0.5f, 6f, true, close) { v -> v?.let { store.changeGoals(water = it * 1000f) }; close() }
-        "steps" -> NumberDialog("Step goal", "steps a day", store.stepGoal, 1000f, 50000f, false, close) { v -> v?.let { store.changeGoals(steps = it) }; close() }
-        "sleep" -> NumberDialog("Sleep goal", "hours a night", store.sleepGoal / 60f, 4f, 12f, true, close) { v -> v?.let { store.changeGoals(sleep = it * 60f) }; close() }
-        "weight" -> NumberDialog("Goal weight", "kg (empty for none)", store.goalWeight, 30f, 300f, true, close) { v -> store.changeGoalWeight(v); close() }
-        "reset" -> AlertDialog(
-            onDismissRequest = close, containerColor = Garden.Surface,
-            title = { Text("Reset all progress?") },
-            text = { Text("This deletes everything saved in this app: your log, journal, goals, notes and settings. It cannot be undone.") },
-            confirmButton = { Button(onClick = { store.reset(); Reminders.schedule(context, store); Garden.use("garden"); close() }) { Text("Delete everything") } },
-            dismissButton = { TextButton(onClick = close) { Text("Keep my data") } },
-        )
     }
 }
 
 private val WEEKDAYS = listOf("Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday")
 private fun hours(h: Double) = if (h % 1.0 == 0.0) h.toInt().toString() else h.toString()
+private fun trim(v: Float) = "%.2f".format(Locale.UK, v).trimEnd('0').trimEnd('.')
+private fun dayNames(days: List<Int>) = days.sorted().joinToString(", ") { DayOfWeek.of(it).getDisplayName(TextStyle.SHORT, Locale.UK) }.ifEmpty { "None" }
 
 /** A reminder: tap the text to change its time, the switch to turn it on or off. */
 @Composable

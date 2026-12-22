@@ -42,6 +42,75 @@ import io.github.idarkdeveloper.mizan.data.noteImport
 import kotlinx.coroutines.sync.withLock
 import java.text.DateFormat
 import java.util.Date
+import java.util.Locale
+import java.io.File
+import java.time.Instant
+import java.time.ZoneId
+import android.content.ClipData
+import android.content.Context
+import android.content.Intent
+import androidx.activity.compose.BackHandler
+import androidx.core.content.FileProvider
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.TextButton
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.sp
+
+/** The web app's status line (syncLine in app.js), from what the last run here reported. */
+internal fun syncLine(result: String, lastSync: Long, busy: Boolean, now: Long = System.currentTimeMillis()): String = when {
+    busy -> "Syncing…"
+    result.startsWith("No connection") -> "Offline: changes are saved on this device"
+    result.startsWith("The server answered 5") -> "Can't reach the cloud (it may be paused). Changes are saved on this device."
+    result.startsWith("The server answered 401") || result.startsWith("The server answered 403") || result.contains("refresh token", true) || result.contains("JWT") -> "Sign in again to sync"
+    result.isEmpty() || result == "Up to date" || result.startsWith("Uploaded") -> if (lastSync > 0) "Synced ${ago(lastSync, now)}" else "Not synced yet"
+    else -> result
+}
+
+private fun ago(at: Long, now: Long): String {
+    val s = maxOf(0, (now - at) / 1000)
+    return when {
+        s < 60 -> "just now"
+        s < 3600 -> "${Math.round(s / 60.0)} min ago"
+        s < 86400 -> "${Math.round(s / 3600.0)} h ago"
+        else -> "on " + shortDate(Instant.ofEpochMilli(at).atZone(ZoneId.systemDefault()).toLocalDate().toString())
+    }
+}
+
+/** The line under your name on Profile. */
+internal fun syncSubline(store: Store): String = when {
+    store.email.isEmpty() -> "Not signed in · back up & sync"
+    !store.syncOn -> "Signed in · syncing is off"
+    else -> syncLine(store.lastSyncResult, store.lastSync, false)
+}
+
+/** The copies kept in files/sync/: the account before each upload ("backup-") and this phone before a first sync or reset ("phone-"). Newest first. */
+internal fun backupFiles(store: Store): List<File> {
+    val state = SyncState(store.syncDir)
+    return (state.backups("backup") + state.backups("phone")).sortedByDescending { it.lastModified() }
+}
+
+/** Every backup with its date and size; tap one to share or save it. Export only: nothing is restored from here. */
+@Composable
+private fun SyncBackups(store: Store, back: () -> Unit) {
+    val context = LocalContext.current
+    val files = backupFiles(store)
+    ScreenHeader("Sync backups", "Copies made before syncing changed anything. Tap one to save it or send it somewhere.", back)
+    if (files.isEmpty()) EmptyNote("No backups yet. One is made before every upload.")
+    else RowGroup(files.map { f ->
+        {
+            val title = if (f.name.startsWith("phone-")) "This phone" else "Your account"
+            val sub = "${DateFormat.getDateTimeInstance(DateFormat.MEDIUM, DateFormat.SHORT).format(Date(f.lastModified()))} · ${"%,d".format(Locale.UK, maxOf(1, (f.length() + 512) / 1024))} KB"
+            ListRow(title, sub, { shareBackup(context, f) }) { Text("Share", color = Garden.Apricot, fontWeight = FontWeight.Bold) }
+        }
+    })
+}
+
+private fun shareBackup(context: Context, file: File) {
+    val uri = FileProvider.getUriForFile(context, "${context.packageName}.files", file)
+    val send = Intent(Intent.ACTION_SEND).setType("application/json").putExtra(Intent.EXTRA_STREAM, uri).addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+    send.clipData = ClipData.newRawUri(file.name, uri)
+    context.startActivity(Intent.createChooser(send, "Share backup"))
+}
 
 /** Sign in to the Mizan account, bring its data into this app and, if you switch it on, sync your changes back. */
 @Composable
@@ -53,6 +122,14 @@ internal fun AccountScreen(store: Store, cloud: Cloud, back: () -> Unit) {
     var sent by rememberSaveable { mutableStateOf(false) }
     var busy by remember { mutableStateOf(false) }
     var note by rememberSaveable { mutableStateOf("") }
+
+    var page by rememberSaveable { mutableStateOf("") }      // "" or "backups"
+    var leaving by rememberSaveable { mutableStateOf(false) }   // "Sign out?" is being asked
+    if (page == "backups") {
+        BackHandler { page = "" }
+        MealPage { SyncBackups(store) { page = "" } }
+        return
+    }
 
     fun run(block: suspend () -> Unit) { if (busy) return; busy = true; note = ""; scope.launch { try { block() } catch (e: Cloud.Failed) { note = e.message ?: "Something went wrong. Try again." } finally { busy = false } } }
     suspend fun bring() = Sync.lock.withLock {
@@ -96,9 +173,10 @@ internal fun AccountScreen(store: Store, cloud: Cloud, back: () -> Unit) {
                     }
                     Text("New. Your account is backed up on this phone before every upload.", color = Garden.Muted, modifier = Modifier.padding(top = 4.dp))
                     if (store.syncOn) {
-                        val time = if (store.lastSync > 0) "Last synced: ${DateFormat.getDateTimeInstance(DateFormat.MEDIUM, DateFormat.SHORT).format(Date(store.lastSync))}" else "Not synced yet."
-                        Text(time, color = Garden.Muted, modifier = Modifier.padding(top = 10.dp))
-                        if (store.lastSyncResult.isNotEmpty()) Text(store.lastSyncResult, color = Garden.Text, modifier = Modifier.padding(top = 4.dp).semantics { liveRegion = LiveRegionMode.Polite })
+                        Text(syncLine(store.lastSyncResult, store.lastSync, busy), color = Garden.Text, modifier = Modifier.padding(top = 10.dp).semantics { liveRegion = LiveRegionMode.Polite })
+                        if (store.lastSync > 0) Text("Last synced: ${DateFormat.getDateTimeInstance(DateFormat.MEDIUM, DateFormat.SHORT).format(Date(store.lastSync))}", color = Garden.Muted, fontSize = 14.sp)
+                        // what the last run did, unless the line above already says it
+                        if (store.lastSyncResult.isNotEmpty() && syncLine(store.lastSyncResult, store.lastSync, false) != store.lastSyncResult) Text(store.lastSyncResult, color = Garden.Muted, fontSize = 14.sp)
                     }
                 }
                 if (store.syncOn) BigButton(if (busy) "Working…" else "Sync now") { syncNow() }
@@ -106,7 +184,12 @@ internal fun AccountScreen(store: Store, cloud: Cloud, back: () -> Unit) {
                     BigButton(if (busy) "Working…" else "Bring my data now") { run { bring() } }
                     Text("This copies your account's data into this app. Where both have the same item, the account's copy wins. Nothing is sent back, so what you enter here stays on this phone for now.", color = Garden.Muted)
                 }
-                OutlinedButton(onClick = { store.signedOut(); note = "Signed out. Your data stays on this phone." }, modifier = Modifier.heightIn(min = 48.dp)) { Text("Sign out") }
+                if (leaving) Panel {
+                    Text("Sign out?", color = Garden.Text, style = MaterialTheme.typography.titleMedium)
+                    Text("Cloud sync stops on this phone. Your data stays here.", color = Garden.Muted, modifier = Modifier.padding(vertical = 8.dp))
+                    BigButton("Yes, sign out") { leaving = false; store.signedOut(); note = "Signed out. Your data stays on this phone." }
+                    TextButton(onClick = { leaving = false }, modifier = Modifier.heightIn(min = 48.dp)) { Text("Stay signed in") }
+                } else OutlinedButton(onClick = { leaving = true }, modifier = Modifier.heightIn(min = 48.dp)) { Text("Sign out") }
             }
             else -> Panel {
                 OutlinedTextField(value = email, onValueChange = { email = it.trim() }, label = { Text("Email of your Mizan account") }, singleLine = true,
@@ -133,6 +216,7 @@ internal fun AccountScreen(store: Store, cloud: Cloud, back: () -> Unit) {
                 }
             }
         }
+        RowGroup(listOf({ ListRow("Sync backups", backupFiles(store).size.let { if (it == 0) "None yet" else "$it on this phone" }, { page = "backups" }) { Chevron() } }))
         if (note.isNotEmpty() && !(store.syncOn && note == store.lastSyncResult)) Text(note, color = Garden.Text, modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite })
     }
 }

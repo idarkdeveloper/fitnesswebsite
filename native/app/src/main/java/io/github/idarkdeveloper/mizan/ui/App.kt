@@ -89,6 +89,8 @@ fun MizanApp(store: Store, content: Content, openTab: Int? = null, onOpened: () 
         tab = i
     }
 
+    LaunchedEffect(profileLink) { if (profileLink != null) { tab = 5; path = "more/profile" } }   // "why does it read my health data?"
+
     val wide = LocalConfiguration.current.screenWidthDp >= WIDE_DP
     val bars = tab != 1 || store.draft == null                     // a workout has the screen to itself
     Scaffold(
@@ -134,10 +136,7 @@ fun MizanApp(store: Store, content: Content, openTab: Int? = null, onOpened: () 
                     LaunchedEffect(Unit) { rise.animateTo(1f, tween(240, easing = FastOutSlowInEasing)) }
                     Box(Modifier.fillMaxSize().graphicsLayer { alpha = rise.value; translationY = (1f - rise.value) * 12.dp.toPx() }) {
                         when (tab) {
-                            0 -> Column {
-                                TodayBanners(store, content)
-                                Box(Modifier.weight(1f)) { TodayScreen(store, content, onRoutine = { tab = 4 }, onWorkout = { start -> startWorkout = start; tab = 1 }, onJournal = { path = "journal"; tab = 5 }) }
-                            }
+                            0 -> TodayScreen(store, content, onRoutine = { tab = 4 }, onWorkout = { start -> startWorkout = start; tab = 1 }, onJournal = { path = "journal"; tab = 5 }, loadWeather = { store.weatherLoad() })
                             1 -> ExerciseScreen(content.training(store), content, startWorkout, onFinished = { tab = 0 }) { startWorkout = false }
                             2 -> MealsScreen(store, content)
                             3 -> CareScreen(store, content)

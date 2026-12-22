@@ -87,6 +87,7 @@ fun ExerciseScreen(t: Training, content: Content, autoStart: Boolean = false, on
     ) { v -> t.store.setByHand(day, "steps", v["steps"]!!.toFloat()); walk = false; Toasts.show("Steps saved") }
     fun up() { inner = if (inner.startsWith("step:") || inner.startsWith("swap:")) "ladder:" + inner.split(":")[1] else "" }
     BackHandler(enabled = inner.isNotEmpty()) { up() }
+    LaunchedEffect(exerciseLink) { exerciseLink?.let { inner = it; exerciseLink = null } }   // a link on Today
     val session = t.session(day)
     LaunchedEffect(autoStart) { if (autoStart) { saved = ""; if (t.store.draft == null) t.start(day); onStarted() } }   // "Start workout" on Today
 
@@ -197,7 +198,7 @@ fun ExerciseScreen(t: Training, content: Content, autoStart: Boolean = false, on
 
 /** The web app's "Choose a routine": build one around body parts, or take a ready-made one. */
 @Composable
-private fun RoutinePicker(t: Training, back: () -> Unit) {
+internal fun RoutinePicker(t: Training, back: () -> Unit) {
     val focus = t.focus
     var picked by rememberSaveable { mutableStateOf("") }        // the equipment tab before a body part is picked
     val gear = picked.ifEmpty { focus?.gear ?: "db" }

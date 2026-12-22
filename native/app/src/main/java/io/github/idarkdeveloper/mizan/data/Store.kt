@@ -82,6 +82,7 @@ class Store(context: Context) {
         put("reminders", reminders.json())
         put("log", JSONObject().also { o -> for ((k, v) in log) o.put(k, v.toDouble()) })
         put("life", JSONObject().also { o -> for ((k, v) in life) o.put(k, v) })
+        put("stock", stock); put("careshop", careshop)
         put("meals", JSONArray(mealLog))
         put("grocery", grocery)
         put("foods", JSONObject().also { o -> for ((k, v) in savedFoods) o.put(k, v) })
@@ -104,6 +105,31 @@ class Store(context: Context) {
      */
     var draft by mutableStateOf(prefs.getString("draft", null)); private set
     fun changeDraft(json: String?) { draft = json; prefs.edit().apply { if (json == null) remove("draft") else putString("draft", json) }.apply() }
+
+    /* ---------- Care products and the dm list: the web app's state.stock and state.careshop (see Stock.kt) ---------- */
+    private fun saved(key: String) = runCatching { JSONObject(prefs.getString(key, "{}") ?: "{}") }.getOrDefault(JSONObject())
+    /** id -> the product. Replaced on every change, never edited in place. */
+    var stock by mutableStateOf(saved("stock")); private set
+    /** id -> 1 for what was put on the dm list by hand. */
+    var careshop by mutableStateOf(saved("careshop")); private set
+
+    fun stockPut(id: String, item: JSONObject?) {
+        if (item == null && !stock.has(id)) return
+        stock = stock.with(id to item)
+        if (item == null) gone("stock.$id")
+        prefs.edit().putString("stock", stock.toString()).apply()
+    }
+
+    fun careshopPut(id: String, on: Boolean) {
+        if (!on && !careshop.has(id)) return
+        careshop = careshop.with(id to (if (on) 1 else null))
+        if (!on) gone("careshop.$id")
+        prefs.edit().putString("careshop", careshop.toString()).apply()
+    }
+
+    /** The last weather answer (the web app's local "pf-weather"): never synced or exported. See Weather.kt. */
+    var weatherCache by mutableStateOf(saved("weather").takeIf { it.has("at") }); private set
+    fun changeWeather(value: JSONObject?) { weatherCache = value; prefs.edit().putString("weather", value?.toString() ?: "{}").apply() }
 
     /* ---------- Phone features ---------- */
     /** The reminder settings (the web app's `reminders`). An earlier version only had a water on/off switch. */
@@ -157,6 +183,8 @@ class Store(context: Context) {
         data.optJSONObject("hprofile")?.let { importProfile(it) }
         importFood(data)
         importGrocery(data)
+        data.optJSONObject("stock")?.let { s -> for (k in s.keys()) s.optJSONObject(k)?.let { stockPut(k, SyncCore.copyObj(it)) } }
+        data.optJSONObject("careshop")?.let { s -> for (k in s.keys()) careshopPut(k, s.opt(k).let { it != JSONObject.NULL && it != 0 && it != false }) }
         var logs = 0; var entries = 0
         data.optJSONObject("hlog")?.let { h ->
             for (k in h.keys()) {
@@ -301,7 +329,7 @@ class Store(context: Context) {
     /** Delete everything and start again. */
     fun reset() {
         epoch++; syncDir.deleteRecursively(); removed.clear(); syncOn = false; lastSync = 0L; lastSyncResult = ""
-        log.clear(); life.clear(); eaten.clear(); myFoods.clear(); grocery = JSONObject(); prefs.edit().clear().apply()
+        log.clear(); life.clear(); eaten.clear(); myFoods.clear(); grocery = JSONObject(); stock = JSONObject(); careshop = JSONObject(); weatherCache = null; prefs.edit().clear().apply()
         restSeconds = 90; rate = 1f; warmup = true; voice = true; draft = null
         name = ""; email = ""; lastImport = 0L; reminders = ReminderSettings(); healthConnected = false; goalWeight = null; waterGoal = 2500f; stepGoal = 9000f; sleepGoal = 450f; theme = "garden"
         seed()

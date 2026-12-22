@@ -28,6 +28,7 @@ import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import io.github.idarkdeveloper.mizan.data.seedFoods
+import io.github.idarkdeveloper.mizan.data.weatherLoad
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -90,8 +91,8 @@ fun MizanApp(store: Store, content: Content, openTab: Int? = null, onOpened: () 
                 0 -> TodayScreen(store, content, onRoutine = { tab = 4 }, onWorkout = { start -> startWorkout = start; tab = 1 }, onJournal = { more = "journal"; tab = 5 })
                 1 -> ExerciseScreen(content.training(store), content, startWorkout, onFinished = { tab = 0 }) { startWorkout = false }
                 2 -> MealsScreen(store, content)
-                3 -> CareScreen(store, content.care(store))
-                4 -> RoutineScreen(store, content, onWorkout = { start -> startWorkout = start; tab = 1 }, onCare = { tab = 3 })
+                3 -> CareScreen(store, content)
+                4 -> RoutineScreen(store, content, onWorkout = { start -> startWorkout = start; tab = 1 }, loadWeather = { store.weatherLoad() })
                 5 -> MoreSection(store, content, more) { more = it }
                 else -> ComingSoon(tabs[tab].label)
             }

@@ -157,7 +157,7 @@ private fun Strength(t: Training, workouts: List<Workout>, open: (String) -> Uni
             Text(if (done >= total) "Completed. Every badge earned." else "Next badge: master ${next?.name.orEmpty()}", color = Garden.Muted, fontSize = 14.sp, modifier = Modifier.padding(top = 8.dp))
             if (done < total) {
                 if (joined) OutlinedButton(onClick = { open("ladder:${c.ladder}") }, modifier = Modifier.padding(top = 8.dp).heightIn(min = 48.dp).semantics { contentDescription = "Continue ${c.name}" }) { Text("Continue") }
-                else OutlinedButton(onClick = { t.join(c) }, modifier = Modifier.padding(top = 8.dp).heightIn(min = 48.dp).semantics { contentDescription = "Join ${c.name}" }) { Text("Join") }
+                else OutlinedButton(onClick = { t.join(c); Toasts.show("Joined! ${t.ladder(c.ladder)?.name ?: c.name} is now on your progress board.") }, modifier = Modifier.padding(top = 8.dp).heightIn(min = 48.dp).semantics { contentDescription = "Join ${c.name}" }) { Text("Join") }
             }
         }
     }

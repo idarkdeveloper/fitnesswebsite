@@ -1,5 +1,11 @@
 package io.github.idarkdeveloper.mizan.ui
 
+import androidx.lifecycle.LifecycleEventObserver
+import androidx.lifecycle.Lifecycle
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.DisposableEffect
+import androidx.activity.ComponentActivity
+import android.app.NotificationManager
 import android.Manifest
 import android.content.pm.PackageManager
 import android.os.Build
@@ -87,7 +93,15 @@ internal fun ProfileScreen(store: Store, content: Content, back: () -> Unit, onA
 
     var editing by remember { mutableStateOf("") }
     val context = LocalContext.current
-    val askNotifications = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { }
+    // whether Android lets Mizan notify: looked at again after the permission question and on coming back from Settings
+    var asked by remember { mutableIntStateOf(0) }
+    val askNotifications = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { asked++ }
+    val lifecycle = (context as? ComponentActivity)?.lifecycle
+    DisposableEffect(lifecycle) {
+        val observer = LifecycleEventObserver { _, event -> if (event == Lifecycle.Event.ON_RESUME) asked++ }
+        lifecycle?.addObserver(observer)
+        onDispose { lifecycle?.removeObserver(observer) }
+    }
     var restOpen by remember { mutableStateOf(false) }
     val r = store.reminders
     fun set(value: ReminderSettings) {
@@ -133,7 +147,7 @@ internal fun ProfileScreen(store: Store, content: Content, back: () -> Unit, onA
                 "${(store.sleepGoal / 60).toInt()}h ${"%02d".format((store.sleepGoal % 60).toInt())}m", "${trim(store.waterGoal / 1000f)} L").joinToString(" · "), { page = "targets" }) { Chevron() } },
             { ReminderRow("Meal plan reminder", if (r.plan.enabled) "${WEEKDAYS[r.plan.day.mod(7)]}s at ${r.plan.time} · plan & groceries" else "Off", r.plan.enabled, "Weekly meal plan reminder", { editing = "remPlan" }) { set(r.copy(plan = r.plan.copy(enabled = it))) } },
             { ReminderRow("Water reminder", if (r.water.enabled) "Every ${hours(r.water.every)} h, ${r.water.from}–${r.water.to}" else "Off", r.water.enabled, "Water reminder", { editing = "remWater" }) { set(r.copy(water = r.water.copy(enabled = it))) } },
-            { ListRow("Send a test notification", "Phone notifications arrive even when Mizan is closed. Android may deliver them a few minutes late to save battery.", {
+            { ListRow("Send a test notification", notificationLine(remember(asked) { context.getSystemService(NotificationManager::class.java).areNotificationsEnabled() }, remember(asked) { Reminders.exactAllowed(context) }, r), {
                 if (Build.VERSION.SDK_INT >= 33 && context.checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED) askNotifications.launch(Manifest.permission.POST_NOTIFICATIONS)
                 else Reminders.test(context)
             }) { Chevron() } },
@@ -182,6 +196,13 @@ internal fun ProfileScreen(store: Store, content: Content, back: () -> Unit, onA
             Field("from", "From", Kind.TIME, r.water.from), Field("to", "Until", Kind.TIME, r.water.to),
         ), "Save", close) { v -> set(r.copy(water = r.water.copy(every = v.getValue("every").toDouble(), from = v.getValue("from"), to = v.getValue("to")))); close() }
     }
+}
+
+/** Whether phone notifications can arrive (the web app's nativeNotifLine). */
+internal fun notificationLine(allowed: Boolean, exact: Boolean, r: ReminderSettings): String = when {
+    allowed -> "Phone notifications are on. They arrive even when Mizan is closed." + if (exact) " They arrive on time." else " Android may deliver them a few minutes late to save battery."
+    r.daily.enabled || r.plan.enabled || r.water.enabled -> "Notifications are turned off for Mizan. Turn them on in Android Settings → Apps → Mizan → Notifications → Allow notifications."
+    else -> "Turning a reminder on asks Android to allow notifications."
 }
 
 private val WEEKDAYS = listOf("Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday")

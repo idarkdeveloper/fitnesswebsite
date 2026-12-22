@@ -26,6 +26,9 @@ import io.github.idarkdeveloper.mizan.data.healthDenied
 import io.github.idarkdeveloper.mizan.data.todayKey
 import io.github.idarkdeveloper.mizan.data.watchText
 import io.github.idarkdeveloper.mizan.ui.HealthView
+import io.github.idarkdeveloper.mizan.ui.RoutineScreen
+import io.github.idarkdeveloper.mizan.ui.notificationLine
+import io.github.idarkdeveloper.mizan.data.ReminderSettings
 import io.github.idarkdeveloper.mizan.ui.PlanDayCard
 import io.github.idarkdeveloper.mizan.ui.WeightChart
 import io.github.idarkdeveloper.mizan.ui.chartDay
@@ -288,5 +291,38 @@ class HealthParityTest {
         store.set(day(0), "weight", 50f); store.changeGoalWeight(45f)
         rule.setContent { MizanTheme { MealPage { PlanDayCard(store, Content(rule.activity), day(0)) {} } } }
         rule.onNodeWithText("Your target is below this plan. Skip a roti at lunch or dinner.").assertExists()
+    }
+
+    @Test fun joiningAChallengePutsTheExerciseOnTheBoard() {
+        val store = store()
+        val training = Content(rule.activity).training(store)
+        val challenge = training.challenges.first()
+        val ladder = training.ladder(challenge.ladder)!!
+        assertFalse(training.isStarted(ladder))
+        training.join(challenge)
+        assertTrue(training.isStarted(ladder)); assertEquals(0, training.current(ladder))
+        // one already under way keeps its step
+        training.setCurrent(ladder, 2); training.join(challenge)
+        assertEquals(2, training.current(ladder))
+    }
+
+    @Test fun notificationStatusLine() {
+        val off = ReminderSettings(plan = ReminderSettings.Plan(enabled = false))
+        assertEquals("Turning a reminder on asks Android to allow notifications.", notificationLine(false, false, off))
+        assertTrue(notificationLine(false, false, ReminderSettings()).startsWith("Notifications are turned off for Mizan."))
+        assertTrue(notificationLine(true, true, off).endsWith("They arrive on time."))
+    }
+
+    @Test fun theWorkoutRowCannotBeTickedByHand() {
+        val store = store()
+        val content = Content(rule.activity)
+        val training = content.training(store)
+        (1..7).filter { it !in training.days }.forEach(training::toggleDay)
+        var asked = 0
+        rule.setContent { MizanTheme { RoutineScreen(store, content, onWorkout = { asked++ }) } }
+        rule.onNodeWithContentDescription("Go to today's workout").performScrollTo().performClick()
+        assertEquals(1, asked)
+        assertNull(store.get(day(0), "rt:workout"))
+        assertFalse(training.didWorkout(day(0)))
     }
 }

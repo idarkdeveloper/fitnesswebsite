@@ -11,9 +11,9 @@ import java.io.File
  * is passed through untouched. A value is written only when it differs from the SNAPSHOT (what this phone held right
  * after the last sync or import), so a conversion that loses something (a long name cut short) never causes a write.
  *
- *   hlog        "<day>|weight|steps|sleep|water", the body fields (bodyfat ... calf, see BODY_LOG), "<day>|rt:<key>"
+ *   hlog        "<day>|weight|steps|sleep|water|fast", the body fields (bodyfat ... calf, see BODY_LOG), "<day>|rt:<key>"
  *               (with rt:hab:<id> and rt:mobility; not rt:meal:, rt:workout, rt:care:), "<day>|care:<id>", "<day>|cs:<id>"
- *   hprofile    "shift|<Monday>", shiftDays, dislikes, bread, sex, age, height, activity, rate, adaptive, wake, sleepAt, prayer,
+ *   hprofile    "shift|<Monday>", shiftDays, dislikes, bread, sex, age, height, activity, rate, adaptive, wake, sleepAt, prayer, ramadan,
  *               waterGoal, stepGoal, sleepGoal, goalWeight
  *   life        j: ev: hab: g: b: m: v: n: r: entries, "areas", "cfg" (the budget)
  *   grocery, stock, careshop    one register per key ("<monday>|<ingredient>", product id)
@@ -35,8 +35,8 @@ import java.io.File
 /** The web app's MEASURES (cm), COMP and COMP_MORE. */
 private val BODY_LOG = setOf("bodyfat", "muscle", "visceral", "bmi", "ffm", "subfat", "bodywater", "skeletal", "bone", "protein", "bmr", "metage",
     "waist", "chest", "hips", "neck", "shoulder", "abdomen", "armL", "arm", "forearmL", "forearm", "thighL", "thigh", "calfL", "calf")
-private val HLOG_FIELDS = setOf("weight", "steps", "sleep", "water")
-private val PROFILE_KEYS = listOf("shiftDays", "dislikes", "bread", "sex", "age", "height", "activity", "rate", "adaptive", "wake", "sleepAt", "prayer")
+private val HLOG_FIELDS = setOf("weight", "steps", "sleep", "water", "fast")
+private val PROFILE_KEYS = listOf("shiftDays", "dislikes", "bread", "sex", "age", "height", "activity", "rate", "adaptive", "wake", "sleepAt", "prayer", "ramadan")
 private val GOAL_KEYS = listOf("waterGoal", "stepGoal", "sleepGoal", "goalWeight")
 private val SHIFT = Regex("shift\\|\\d{4}-\\d{2}-\\d{2}")
 private val LIFE_ENTRY = Regex("(j|ev|hab|g|b|m|v|n|r):.+")
@@ -45,7 +45,7 @@ private val SINGLE = listOf("restSeconds", "warmup", "reminders", "routineId", "
 private val ADDED_MAPS = setOf("grocery", "stock", "careshop", "videos", "joined")
 private val VIDEO_ID = Regex("[A-Za-z0-9_-]{11}")
 private val FOCUS_ORDER = listOf("core", "legs", "chest", "back", "shoulders", "arms")
-private const val ALLOW_LIST = 2
+private const val ALLOW_LIST = 3
 
 /** A routine id exactly as the web app writes one: focusRoutine() sorts the parts, and six of them become "full". */
 internal fun webRoutineId(id: String): Boolean {
@@ -54,8 +54,10 @@ internal fun webRoutineId(id: String): Boolean {
     return parts == listOf("full") || (parts.size < FOCUS_ORDER.size && parts == FOCUS_ORDER.filter { it in parts })
 }
 
-/** Was [path] put on the list after the first version of it? */
-private fun addedSince(path: String) = path.substringBefore('.') in ADDED_MAPS || (path.startsWith("hlog.") && path.substringAfter('|') in BODY_LOG)
+/** Was [path] put on the list after version [list] of it? 2 added the maps and body fields, 3 fasting. */
+private fun addedSince(path: String, list: Int) =
+    (list < 2 && (path.substringBefore('.') in ADDED_MAPS || (path.startsWith("hlog.") && path.substringAfter('|') in BODY_LOG))) ||
+        (list < 3 && (path == "hprofile.ramadan" || (path.startsWith("hlog.") && path.substringAfter('|') == "fast")))
 
 fun syncedLogField(f: String): Boolean = f in HLOG_FIELDS || f in BODY_LOG || f.startsWith("care:") || f.startsWith("cs:") ||
     (f.startsWith("rt:") && f != "rt:workout" && !f.startsWith("rt:meal:") && !f.startsWith("rt:care:"))
@@ -249,11 +251,11 @@ fun upgradeSnapshot(store: Store, state: SyncState) {
     if (d.list >= ALLOW_LIST) return
     d.snapRegs?.let { old ->
         val snap = LinkedHashMap(old)
-        for ((p, v) in store.exportRegs()) if (addedSince(p)) snap[p] = v
+        for ((p, v) in store.exportRegs()) if (addedSince(p, d.list)) snap[p] = v
         // Focus routines were not written before. A choice made while the account held one was held back too: it stays so.
         val choice = store.exportRegs()["routineId"] as? String
         val theirs = d.base?.optJSONObject("data")?.str("routineId").orEmpty()
-        if (choice != null && (choice.startsWith("focus:") || theirs.startsWith("focus:"))) snap["routineId"] = choice
+        if (d.list < 2 && choice != null && (choice.startsWith("focus:") || theirs.startsWith("focus:"))) snap["routineId"] = choice
         d.snapRegs = snap
     }
     d.list = ALLOW_LIST

@@ -161,7 +161,7 @@ fun MizanApp(store: Store, content: Content, openTab: Int? = null, onOpened: () 
                         } else when (tab) {
                             0 -> TodayScreen(store, content, onRoutine = { tab = 4 }, onWorkout = { start -> startWorkout = start; tab = 1 }, onJournal = { path = "journal"; tab = 5 }, loadWeather = { store.weatherLoad() })
                             1 -> ExerciseScreen(content.training(store), content, startWorkout, onFinished = { tab = 0 }) { startWorkout = false }
-                            2 -> MealsScreen(store, content)
+                            2 -> MealsScreen(store, content, onRoutine = { tab = 4 })
                             3 -> CareScreen(store, content)
                             4 -> RoutineScreen(store, content, onWorkout = { start -> startWorkout = start; tab = 1 }, loadWeather = { store.weatherLoad() })
                             5 -> MoreSection(store, content, path.substringAfterLast('/'), ::go, ::back) { exerciseLink = it; tab = 1 }

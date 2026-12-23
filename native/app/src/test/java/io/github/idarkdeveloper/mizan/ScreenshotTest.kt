@@ -123,6 +123,7 @@ class ScreenshotTest {
         // More and the planner screens behind it
         rule.onNodeWithText("More").performClick()
         shot("more")
+        rule.mainClock.advanceTimeBy(5200)                                           // let the "Done" message go: it covers the row under it
         rule.onNodeWithText("Goals").performScrollTo().performClick()
         rule.onNodeWithContentDescription("One more").performClick()
         rule.onNodeWithText("4 of 24 books").assertExists()

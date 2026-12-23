@@ -51,12 +51,12 @@ data class ReminderSettings(
 
 private fun timeOf(text: String, fallback: LocalTime = LocalTime.of(18, 0)): LocalTime = runCatching { LocalTime.parse(text) }.getOrDefault(fallback)
 
-/** The first of [times] after [now] on a day that [wanted] accepts, looking 28 days ahead. */
-fun nextFire(now: LocalDateTime, times: List<LocalTime>, wanted: (LocalDate) -> Boolean): LocalDateTime? {
-    for (i in 0L..28L) {
+/** The first of [times] after [now], not skipped by [skip], on a day that [wanted] accepts, looking [days] ahead. */
+fun nextFire(now: LocalDateTime, times: List<LocalTime>, skip: (LocalDateTime) -> Boolean = { false }, days: Long = 28, wanted: (LocalDate) -> Boolean): LocalDateTime? {
+    for (i in 0L..days) {
         val day = now.toLocalDate().plusDays(i)
         if (!wanted(day)) continue
-        times.sorted().map { day.atTime(it) }.firstOrNull { it.isAfter(now) }?.let { return it }
+        times.sorted().map { day.atTime(it) }.firstOrNull { it.isAfter(now) && !skip(it) }?.let { return it }
     }
     return null
 }
@@ -85,9 +85,15 @@ fun nextWorkout(now: LocalDateTime, s: ReminderSettings.Daily, trainingDays: Lis
 fun nextPlan(now: LocalDateTime, s: ReminderSettings.Plan): LocalDateTime? =
     if (!s.enabled) null else nextFire(now, listOf(timeOf(s.time))) { it.dayOfWeek.value % 7 == s.day }
 
-/** [reachedToday]: the water goal is already met, so nothing more today. */
-fun nextWater(now: LocalDateTime, s: ReminderSettings.Water, reachedToday: Boolean): LocalDateTime? =
-    if (!s.enabled) null else nextFire(now, waterTimes(s)) { !(reachedToday && it == now.toLocalDate()) }
+/**
+ * [reachedToday]: the water goal is already met, so nothing more today. [dry]: inside a fast, so not then. It looks
+ * 60 days ahead, because in winter every reminder of a whole Ramadan can fall inside the fast.
+ */
+fun nextWater(now: LocalDateTime, s: ReminderSettings.Water, reachedToday: Boolean, dry: (LocalDateTime) -> Boolean = { false }): LocalDateTime? =
+    if (!s.enabled) null else nextFire(now, waterTimes(s), dry, days = 60) { !(reachedToday && it == now.toLocalDate()) }
+
+/** Is [at] inside a fast? */
+fun Store.dryAt(content: Content, at: LocalDateTime): Boolean = dryAt(content, at.toLocalDate().toString(), at.hour * 60 + at.minute)
 
 /* ---------- Wording, from the web app ---------- */
 
@@ -159,7 +165,7 @@ object Reminders {
             val training = if (s.daily.enabled) content.training(store) else null
             set(WORKOUT, 10, training?.let { t -> nextWorkout(now, s.daily, t.days) { t.didWorkout(it.toString()) } })
             set(PLAN, 11, nextPlan(now, s.plan))
-            set(WATER, 1, nextWater(now, s.water, (store.get(todayKey(), "water") ?: 0f) >= store.waterGoal))
+            set(WATER, 1, nextWater(now, s.water, (store.get(todayKey(), "water") ?: 0f) >= store.waterGoal) { store.dryAt(content, it) })
         }
     }
 
@@ -200,10 +206,10 @@ object Reminders {
         post(context, Channel.PLAN_C, planTitle(day), planText(day))
     }
 
-    internal fun water(context: Context, store: Store) {
+    internal fun water(context: Context, store: Store, content: Content = Content(context), now: LocalDateTime = LocalDateTime.now()) {
         val manager = context.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
         val had = store.get(todayKey(), "water") ?: 0f
-        if (!store.reminders.water.enabled || had >= store.waterGoal) { manager.cancel(Channel.WATER_C.note); return }
+        if (!store.reminders.water.enabled || had >= store.waterGoal || store.dryAt(content, now)) { manager.cancel(Channel.WATER_C.note); return }
         post(context, Channel.WATER_C, "Drink water", waterText(had, store.waterGoal),
             Notification.Action.Builder(null, "+ Glass (250 ml)", broadcast(context, GLASS, 3)).build())
     }
@@ -215,8 +221,8 @@ object Reminders {
             WORKOUT -> workout(context, store, content)
             PLAN -> plan(context, store)
             // a very late alarm (the phone was off or dozing) must not nudge in the middle of the night
-            WATER -> if (inWaterHours(store.reminders.water, LocalTime.now())) water(context, store)
-            GLASS -> { val day = todayKey(); store.set(day, "water", (store.get(day, "water") ?: 0f) + 250f); water(context, store); DayWidget.refresh(context) }
+            WATER -> if (inWaterHours(store.reminders.water, LocalTime.now())) water(context, store, content)
+            GLASS -> { val day = todayKey(); store.set(day, "water", (store.get(day, "water") ?: 0f) + 250f); water(context, store, content); DayWidget.refresh(context) }
         }
         schedule(context, store, content)
     }

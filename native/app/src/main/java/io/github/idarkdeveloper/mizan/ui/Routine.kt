@@ -62,6 +62,7 @@ import io.github.idarkdeveloper.mizan.data.dayTimeline
 import io.github.idarkdeveloper.mizan.data.dayTimes
 import io.github.idarkdeveloper.mizan.data.hpSet
 import io.github.idarkdeveloper.mizan.data.mondayOfDay
+import io.github.idarkdeveloper.mizan.data.fastTimes
 import io.github.idarkdeveloper.mizan.data.nowOnTimeline
 import io.github.idarkdeveloper.mizan.data.planLogged
 import io.github.idarkdeveloper.mizan.data.prayerCfg
@@ -93,7 +94,7 @@ internal fun myDay(store: Store, content: Content, day: String): Pair<Int, Int> 
 
 /** What is next in the day: the first thing not done that starts no more than 30 minutes ago. */
 internal fun nextItem(store: Store, content: Content, day: String, now: LocalTime = LocalTime.now()): RoutineItem? {
-    val at = nowOnTimeline(store, day, now)
+    val at = nowOnTimeline(store, day, now, fajr = store.fastTimes(content, day)?.fajr)
     return routine(store, content, day).firstOrNull { it.key != null && !isDone(store, day, it.key) && it.min + 30 >= at }
 }
 
@@ -160,7 +161,7 @@ fun RoutineScreen(store: Store, content: Content, onWorkout: (start: Boolean) ->
     val (wake, sleep) = store.dayTimes(day, kind)
     val shift = content.shifts[store.timelineShift(day, kind)]
     fun done(it: TimelineItem) = kind == null && !it.info && isDone(store, day, it.key)
-    val at = nowOnTimeline(store, day, now, kind)
+    val at = nowOnTimeline(store, day, now, kind, store.fastTimes(content, day)?.fajr)
     val next = if (day == today) items.indexOfFirst { !done(it) && it.min + 30 >= at } else -1
     val opened = open.split('|').filter { it.isNotEmpty() }
     fun fold(key: String) { open = (if (key in opened) opened - key else opened + key).joinToString("|") }

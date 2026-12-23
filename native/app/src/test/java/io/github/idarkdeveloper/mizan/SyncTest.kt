@@ -79,9 +79,10 @@ class SyncTest {
         "hprofile":{"sex":"female","age":30,"height":168,"activity":1.375,"rate":0.75,"adaptive":false,"goalWeight":72.5,"stepGoal":7000,"sleepGoal":465,"waterGoal":2750,
             "shift|2026-12-21":"evening","shiftDays":"1,2,3,4","dislikes":"okra,tea","bread":"roti","wake":"07:15","sleepAt":"23:00",
             "prayer":{"on":true,"lat":50.11,"lon":8.682,"place":"Frankfurt","method":"isna","asr":"hanafi"},
+            "ramadan":{"on":true,"shift":-1},
             "planStepsSet":7000,"shiftSeeded":1,"dislikesSeeded":1,"breadSeeded":1,"teaSeeded":1,"meter":{"addr":"aa:bb","name":"LYWSD03"}},
         "hlog":{"$day|weight":80.5,"$day|water":2500,"$day|sleep":437,"$day|steps":8123,"$day|waist":7.25,"$day|bodyfat":31.4,"$day|muscle":44.1,"$day|visceral":9,"$day|bmr":1452,"$day|bmi":28.3,"$day|armL":31,"$day|mood":3,"$day|rt:mobility":1,
-            "$day|rt:wake":1,"$day|rt:hab:h1":1,"$day|care:m-am":1,"$day|cs:m-pm":5},
+            "$day|rt:wake":1,"$day|fast":1,"$day|rt:hab:h1":1,"$day|care:m-am":1,"$day|cs:m-pm":5},
         "foods":{"f1":{"name":"Oats","kcal":380,"protein":13.2,"fat":7}},
         "grocery":{"2026-12-21|eggs":1,"2026-12-21|spinach":{"b":0.5,"sub":"kale","sb":0.25},"2020-01-06|rice":1,"2026-12-21|semolina":{"b":0,"sub":"other","cn":"Bulgur","ck":342,"cp":12.3}},
         "videos":{"wall-pushups":"dQw4w9WgXcQ"},
@@ -244,6 +245,10 @@ class SyncTest {
         one("no goal weight", reg("hprofile.goalWeight")) { it.changeGoalWeight(null) }
         one("water goal", reg("hprofile.waterGoal")) { it.changeGoals(water = 3000f) }
         one("prayer", reg("hprofile.prayer")) { it.setPrayer("asr" to "shafi") }
+        one("ramadan", reg("hprofile.ramadan")) { it.setRamadan("shift" to 1) }
+        one("ramadan off", reg("hprofile.ramadan")) { it.setRamadan("on" to false) }
+        one("fast mark", reg("hlog.2026-12-22|fast")) { it.setFast("2026-12-22", 3) }
+        one("could not fast", reg("hlog.$day|fast")) { it.setFast(day, 2) }
 
         one("journal", reg("life.j:2026-12-22")) { it.lifePut("j:2026-12-22", obj("mood" to 4, "text" to "Good")) }
         one("delete an event", reg("life.ev:e1")) { it.lifePut("ev:e1", null) }
@@ -305,6 +310,54 @@ class SyncTest {
         val t = Content(rule.activity).training(Store(rule.activity))
         val parts = t.focusParts.map { it.id }
         for (mask in 0 until (1 shl parts.size)) for (gear in listOf("db", "bw")) assertTrue(webRoutineId(t.focusPlan(parts.filterIndexed { i, _ -> mask and (1 shl i) != 0 }, gear).id))
+    }
+
+    /* ---------- Ramadan and fasting ---------- */
+
+    @Test fun fastingGoesThereAndBack() {
+        val fake = account(); val store = imported(fake)
+        assertEquals(-1, store.ramadanShift()); assertTrue(store.ramadanOn()); assertEquals(1, store.fastMark(day))
+        assertEquals("""{"on":true,"shift":-1}""".let { SyncCore.stable(JSONObject(it)) }, held(store, "hprofile.ramadan"))
+        assertEquals("1", store.exportRegs()["hlog.$day|fast"].toString())
+        assertEquals("Up to date", sync(store, fake).message); assertTrue(fake.puts.isEmpty())
+        // and a change made on the web reaches the phone
+        webWrites(fake, "hprofile.ramadan", JSONObject("""{"on":false,"shift":1}"""), "2026-12-22T10:00:30.000Z")
+        webWrites(fake, "hlog.$day|fast", 2, "2026-12-22T10:00:30.000Z")
+        assertEquals("Up to date", sync(store, fake).message)
+        assertFalse(store.ramadanOn()); assertEquals(1, store.ramadanShift()); assertEquals(2, store.fastMark(day))
+        assertTrue(fake.puts.isEmpty())
+    }
+
+    @Test fun fastingRemovalsGoUpAndComeDown() {
+        val sent = one("clear a fast", reg("hlog.$day|fast")) { it.setFast(day, null) }
+        assertFalse(data(sent).getJSONObject("hlog").has("$day|fast"))
+        val without = one("no ramadan settings", reg("hprofile.ramadan")) { it.lifePut("hp", it.life("hp")!!.with("ramadan" to null)) }
+        assertFalse(data(without).getJSONObject("hprofile").has("ramadan"))
+
+        val fake = account(); val store = imported(fake)
+        for (p in listOf("hprofile.ramadan", "hlog.$day|fast")) webWrites(fake, p, null, "2026-12-22T10:00:30.000Z")
+        assertEquals("Up to date", sync(store, fake).message)
+        assertNull(store.ramadanCfg()); assertNull(store.fastMark(day))
+        assertEquals("Up to date", sync(store, fake).message); assertTrue(fake.puts.isEmpty())
+    }
+
+    /** A phone that synced under list 2, before fasting: the account's values are not its changes, and its own waiting ones still are. */
+    @Test fun theFastingUpgradeUploadsNothingOfTheAccounts() {
+        val fake = account(); val store = imported(fake)
+        store.tickGrocery("2026-12-21", "milk", true)                       // waiting from before the update, under list 2
+        val state = SyncState(store.syncDir)
+        val d = state.load()
+        d.snapRegs = d.snapRegs!!.filterKeys { it != "hprofile.ramadan" && !it.endsWith("|fast") }
+        d.list = 2
+        state.save(d)
+        store.lifePut("hp", store.life("hp")!!.with("ramadan" to null))     // an old phone never brought the settings in
+        store.consumeRemoved(store.removedPaths)
+        // the web has moved on since: the phone's old fast mark must not go over it
+        webWrites(fake, "hlog.$day|fast", 2, "2026-12-22T09:00:00.000Z")
+        val opened = Store(rule.activity)
+        assertEquals("Uploaded 1 change", sync(opened, fake).message)
+        assertEquals(reg("grocery.2026-12-21|milk").toSortedSet(), diff(JSONObject(richDoc().also { SyncCore.setRegister(data(it), "hlog.$day|fast", 2); it.getJSONObject("stamps").put("hlog.$day|fast", "2026-12-22T09:00:00.000Z") }.toString()), fake.doc))
+        assertEquals(2, opened.fastMark(day)); assertEquals(-1, opened.ramadanShift())
     }
 
     /* ---------- The families added to the list later ---------- */
@@ -471,7 +524,7 @@ class SyncTest {
         val state = SyncState(store.syncDir)
         val d = state.load()
         val body = Regex("hlog\\..*\\|(bodyfat|muscle|visceral|bmr|bmi|armL|waist)")
-        d.snapRegs = d.snapRegs!!.filterKeys { it.substringBefore('.') !in listOf("grocery", "stock", "careshop", "videos", "joined") && !body.matches(it) && !(it == "routineId" && d.base!!.getJSONObject("data").getString("routineId").startsWith("focus:")) }
+        d.snapRegs = d.snapRegs!!.filterKeys { it.substringBefore('.') !in listOf("grocery", "stock", "careshop", "videos", "joined") && !body.matches(it) && it != "hprofile.ramadan" && !it.endsWith("|fast") && !(it == "routineId" && d.base!!.getJSONObject("data").getString("routineId").startsWith("focus:")) }
         d.list = 1
         state.save(d)
     }

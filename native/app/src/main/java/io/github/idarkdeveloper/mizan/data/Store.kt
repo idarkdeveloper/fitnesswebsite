@@ -494,7 +494,7 @@ class Store(context: Context) {
 /** Entries of the planner map that are this app's own: the account's "life" never replaces them and they are never written to it. */
 internal val NATIVE_LIFE = setOf("cur", "lv", "hp", "tr", "joined", "videos", "wo-del")
 
-private val IMPORTED_PROFILE = setOf("shiftDays", "dislikes", "bread", "sex", "age", "height", "activity", "rate", "adaptive", "wake", "sleepAt", "prayer", "planStepsSet")
+private val IMPORTED_PROFILE = setOf("shiftDays", "dislikes", "bread", "sex", "age", "height", "activity", "rate", "adaptive", "wake", "sleepAt", "prayer", "ramadan", "planStepsSet")
 
 /** A short random id for new entries. */
 fun newId(): String = java.util.UUID.randomUUID().toString().replace("-", "").take(8)

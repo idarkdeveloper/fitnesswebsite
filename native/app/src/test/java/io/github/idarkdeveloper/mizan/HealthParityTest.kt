@@ -287,7 +287,7 @@ class HealthParityTest {
 
     @Test fun planAboveTargetSaysSo() {
         val store = store()
-        store.lifePut("hp", obj("sex" to "f", "age" to 60, "height" to 150, "activity" to 1.2))
+        store.lifePut("hp", obj("sex" to "female", "age" to 60, "height" to 150, "activity" to 1.2))
         store.set(day(0), "weight", 50f); store.changeGoalWeight(45f)
         rule.setContent { MizanTheme { MealPage { PlanDayCard(store, Content(rule.activity), day(0)) {} } } }
         rule.onNodeWithText("Your target is below this plan. Skip a roti at lunch or dinner.").assertExists()

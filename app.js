@@ -672,7 +672,7 @@ function parseRoute() {
 }
 
 function renderNav(active) {
-  const section = { profile: 'more', journal: 'more', calendar: 'more', goals: 'more', library: 'more', money: 'more', vision: 'more', notes: 'more', reset: 'more', areas: 'more', breathe: 'more', movements: 'exercises', category: 'exercises', exercise: 'exercises', progress: 'exercises', activity: 'exercises', challenges: 'exercises', workout: 'today', home: 'today', track: 'today', plan: 'meals' }[active] || active;
+  const section = { report: 'more', fasting: 'more', records: 'more', photos: 'more', profile: 'more', journal: 'more', calendar: 'more', goals: 'more', library: 'more', money: 'more', vision: 'more', notes: 'more', reset: 'more', areas: 'more', breathe: 'more', movements: 'exercises', category: 'exercises', exercise: 'exercises', progress: 'exercises', activity: 'exercises', challenges: 'exercises', workout: 'today', home: 'today', track: 'today', plan: 'meals' }[active] || active;
   const html = NAV.map((n) => `
     <a class="tab" href="#/${n.id}" ${section === n.id ? 'aria-current="page"' : ''}>${icon(n.icon)}<span>${n.label}</span></a>`).join('');
   $$('[data-nav]').forEach((el) => { el.innerHTML = html; });
@@ -687,6 +687,7 @@ function updateSidebarFoot() {
 
 const VIEWS = {};
 if (window.PF_LIFE) Object.assign(VIEWS, window.PF_LIFE.views);   // More, Journal, Calendar (life.js)
+if (window.PF_PLUS) Object.assign(VIEWS, window.PF_PLUS.views);   // Weekly report, Fasting, Records, Photos (plus.js)
 let lastRouteKey = '';
 let pendingSummary = null;
 /** A selector that finds "the same" control after the view is rebuilt: its id, or its data-action and data-* values. */
@@ -1079,6 +1080,7 @@ VIEWS.today = () => {
     ${updateBanner()}
     ${reminderBanner()}
     ${planBanner()}
+    ${window.PF_PLUS ? window.PF_PLUS.reportBanner(tk) + window.PF_PLUS.fastCard(tk) : ''}
     ${myDayRow(tk)}
     ${window.PF_LIFE ? window.PF_LIFE.moodCard(tk) : ''}
     <section class="card session-card workout-card lime-card" aria-labelledby="sessH">${session}</section>
@@ -1352,6 +1354,7 @@ function progressStrength() {
       <div class="lad-list mt-2">${ladders}</div>
       <div class="legend small muted mt-3"><span><i class="done"></i>Mastered</span><span><i class="cur"></i>Current</span><span><i class="off"></i>Not yet</span></div>
     </section>
+    ${window.PF_PLUS ? `<a class="intro-row mt-4" href="#/records">${icon('award')}<span class="grow">Your <b>strength records</b></span>${icon('chevR')}</a>` : ''}
     <div class="sec-head"><h2 class="h2 m-0">Challenges</h2><span class="small muted">${LADDERS.filter((l) => state.joined[l.id]).length} joined</span></div>
     <div class="h-scroll">${ch}</div>
     <div class="sec-head"><h2 class="h2 m-0">Badges</h2><span class="small muted">${ach.filter((a) => a.earned).length} / ${ach.length}</span></div>
@@ -3657,19 +3660,21 @@ function dayTimeline(day) {
       add(m, { key: `pray:${k}`, icon: 'prayer', title: jumuah ? "Jumu'ah" : N[k], sub: notes.length ? notes.join(' · ').replace(/^./, (c) => c.toUpperCase()) : `${N[k]} time starts`, prayer: true });
     });
   }
+  // A fasting day: meals move to suhoor and iftar, the workout to just before iftar (plus.js).
+  if (window.PF_PLUS) items.splice(0, items.length, ...window.PF_PLUS.fastDay(items, { day, W, S, sh, at }));
   items.sort((x, y) => x.min - y.min);
   // Nothing else starts while you are working out: what falls inside those 35 minutes moves to the end of them.
   const wo = items.find((it) => it.workout);
   const clearWorkout = () => {
     if (!wo) return;
-    items.forEach((it) => { if (it !== wo && !it.meal && !it.prayer && !it.info && it.key !== 'sleep' && it.min >= wo.min && it.min < wo.min + WORKOUT) it.min = wo.min + WORKOUT; });
+    items.forEach((it) => { if (it !== wo && !it.meal && !it.prayer && !it.info && !it.pin && it.key !== 'sleep' && it.min >= wo.min && it.min < wo.min + WORKOUT) it.min = wo.min + WORKOUT; });
     items.sort((x, y) => x.min - y.min);
   };
   clearWorkout();
   // Nor while you are cooking a meal: a step that fell between "Start cooking" and the meal comes 20 minutes after the meal.
   const clearCooking = () => {
     items.filter((c) => c.cookFor).forEach((c) => {
-      items.forEach((it) => { if (it !== c && !it.meal && !it.prayer && !it.info && !it.workout && !it.cookFor && it.key !== 'sleep' && it.min >= c.min && it.min < c.min + c.cookFor) it.min = c.min + c.cookFor + 20; });
+      items.forEach((it) => { if (it !== c && !it.meal && !it.prayer && !it.info && !it.pin && !it.workout && !it.cookFor && it.key !== 'sleep' && it.min >= c.min && it.min < c.min + c.cookFor) it.min = c.min + c.cookFor + 20; });
     });
     items.sort((x, y) => x.min - y.min);
   };
@@ -3678,8 +3683,9 @@ function dayTimeline(day) {
   for (let i = 1; i < items.length; i++) {
     if (items[i].min - items[i - 1].min < 5 && items[i].key !== 'sleep' && items[i].key !== 'rest' && items[i - 1].key !== 'rest') {   // the rest-day note takes no time
       // "Start cooking" is tied to its meal, so it stays put like the meal; a prayer can sit next to it (the pot keeps going).
-      const pinned = (it) => it.meal || it.prayer || it.workout || it.cookFor || it.event;
+      const pinned = (it) => it.meal || it.prayer || it.workout || it.cookFor || it.event || it.pin;
       if ((items[i].prayer && items[i - 1].cookFor) || (items[i].cookFor && items[i - 1].prayer)) continue;
+      if (items[i].pin || items[i - 1].pin) continue;   // iftar and Maghrib are the same minute, and neither waits
       if (pinned(items[i]) && !pinned(items[i - 1]) && i > 1 && items[i].min - items[i - 2].min >= 5) { const t = items[i - 1]; items[i - 1] = items[i]; items[i] = t; }
       items[i].min = items[i - 1].min + 15;
     }
@@ -4246,7 +4252,7 @@ VIEWS.plan = () => {
     }).join('');
     const d = dayInfo(sel, start);
     const isToday = !wkOff && sel === ti;
-    const dayK = keyAdd(start, sel);
+    const dayK = keyAdd(start, sel), fastT = window.PF_PLUS ? window.PF_PLUS.fastTimes(dayK) : null;
     const ups = topUps(d, T);
     const upInfo = ups.length ? mealInfo(ups, d.subs) : null;
     const meals = d.meals.map((m, j) => {
@@ -4280,8 +4286,9 @@ VIEWS.plan = () => {
           ${T ? `<div class="text-right small"><span class="muted d-block">target</span><b>${nf(T.kcal)} · ${T.protein} g</b></div>` : ''}
         </div>
         ${d.shift ? `<p class="small m-0 mt-2"><b>${SHIFTS[d.shift].name}</b>, ${SHIFTS[d.shift].hours} with travel · break ${SHIFTS[d.shift].pause}</p>` : ''}
+        ${fastT ? `<div class="note-box mt-3"><b>Fasting day.</b> Suhoor until ${rtClock(fastT.fajr)}, iftar at ${rtClock(fastT.maghrib)}. <a class="link-btn" href="#/routine">Routine</a> has today's meals at those times.</div>` : ''}
         <ul class="plan-list mt-3">${meals}</ul>
-        ${d.shift ? `<div class="note-box mt-3">${esc(SHIFTS[d.shift].tip)}</div>` : ''}
+        ${d.shift && !fastT ? `<div class="note-box mt-3">${esc(SHIFTS[d.shift].tip)}</div>` : ''}
         ${d.subs && d.meals.some((m, j) => m.text !== dayInfo(sel, start, true).meals[j].text) ? `<p class="small muted m-0 mt-2">Using what you bought: ${esc(Object.entries(d.subs).map(([a, b]) => `${ingShort(b).toLowerCase()} instead of ${ingShort(a).toLowerCase()}`).join(', '))}.</p>` : ''}
         ${upInfo ? `<div class="note-box mt-3"><b>To reach your target, add:</b> ${esc(topUpText(ups, d.subs))}. About +${nf(upInfo.kcal)} kcal, +${nf(upInfo.protein)} g protein.</div>` : ''}
       </section>
@@ -4679,7 +4686,7 @@ VIEWS.workout = () => {
       <div class="set-head">
         <span class="set-eyebrow">Exercise ${ei + 1} of ${draft.entries.length}</span>
         <h2 class="set-title" id="setH">Set ${cur.si + 1} of ${e.values.length}</h2>
-        <span class="set-sub">Target ${L.target}${p.type === 'hold' ? ' s' : ` ${unit}`}${p.perSide ? ' per side' : ''} · ${isMastered(p.id) ? 'mastered' : `level ${lvl}`}</span>
+        <span class="set-sub">Target ${L.target}${p.type === 'hold' ? ' s' : ` ${unit}`}${p.perSide ? ' per side' : ''} · ${isMastered(p.id) ? 'mastered' : `level ${lvl}`}${window.PF_PLUS && window.PF_PLUS.bestSet(p.id) ? ` · best ${window.PF_PLUS.bestSet(p.id)}` : ''}</span>
       </div>
       <div class="stat-tiles mt-4">
         <div class="stat-tile"><span class="tile-k">Target</span><span class="big-v">${L.target} <small>${p.type === 'hold' ? 's' : 'reps'}</small></span></div>
@@ -4781,6 +4788,10 @@ const WORKOUT_ACTIONS = {
     const c = curSet();
     if (!c) return;
     draft.entries[c.ei].done[c.si] = true;
+    if (window.PF_PLUS) {   // say so once per exercise, at the set that beats your best
+      const e = draft.entries[c.ei], was = window.PF_PLUS.beats(e.progId, c.v), before = e.values.some((v, i) => i !== c.si && e.done[i] && window.PF_PLUS.beats(e.progId, v) != null);
+      if (was != null && !before) { toast(`New record: ${c.v} ${unitOf(PROG[e.progId].p)}, was ${was}`); speak('New record!'); }
+    }
     draft.cur = null;
     saveDraft();
     const nx = curSet();
@@ -4842,6 +4853,8 @@ function evaluate(entry) {
 function commitWorkout(dateKey, entries, routineName) {
   const before = new Set(achievements().filter((a) => a.earned).map((a) => a.id));
   const results = entries.filter((e) => e.done.some(Boolean)).map(evaluate);
+  // The best set of each exercise against every workout before this one.
+  if (window.PF_PLUS) results.forEach((r) => { const top = Math.max(0, ...r.values), was = window.PF_PLUS.beats(r.progId, top); if (was != null) r.record = { top, was }; });
   if (!results.length) return null;
   const d = fromKey(dateKey);
   const now = new Date();
@@ -4862,6 +4875,7 @@ function showSummary(summary) {
   const lines = results.map((r) => {
     const p = PROG[r.progId].p;
     let msg = r.passed ? (r.leveledUp ? `Level ${r.level} complete!` : 'Target hit') : 'Logged — keep at it';
+    if (r.record) msg += ` · New record: ${r.record.top} ${unitOf(p)}, was ${r.record.was}.`;
     if (r.unlocked) msg += ` Unlocked ${PROG[r.unlocked].p.name}.`;
     return `<div class="opt static"><span class="level-ring ${r.passed ? 'done' : ''}">${r.passed ? icon('check') : ''}</span>
       <div><div class="t">${esc(p.name)}</div><div class="s">${esc(r.values.join(' · '))} ${unitOf(p)} — ${esc(msg)}</div></div></div>`;
@@ -5563,7 +5577,7 @@ function plannedNotifications() {
     if (state.waterReminder.enabled && i < 7 && !(i === 0 && (hget(k, 'water') || 0) >= waterGoal())) {
       waterSlots().forEach((m, j) => {
         const at = new Date(d.getFullYear(), d.getMonth(), d.getDate(), Math.floor(m / 60), m % 60);
-        if (at > now) out.push({ id: 3000 + i * 24 + j, title: 'Drink water', body: waterReminderText(d), schedule: { at, allowWhileIdle: true }, isExactNotification: notifExact === 'granted', channelId: 'water', actionTypeId: 'water', extra: { route: '#/today' } });
+        if (at > now && !(window.PF_PLUS && window.PF_PLUS.dryAt(k, m))) out.push({ id: 3000 + i * 24 + j, title: 'Drink water', body: waterReminderText(d), schedule: { at, allowWhileIdle: true }, isExactNotification: notifExact === 'granted', channelId: 'water', actionTypeId: 'water', extra: { route: '#/today' } });
       });
     }
     if (pr.enabled && d.getDay() === pr.day) {
@@ -5933,12 +5947,13 @@ const ACTIONS = {
   'import': () => $('#importFile').click(),
   'reset': () => askConfirm({
     title: 'Reset everything?', ok: 'Reset everything', cancel: 'Keep my data', danger: true,
-    text: 'All progress, workouts, health logs and settings are deleted. This cannot be undone.',
+    text: 'All progress, workouts, health logs, progress photos and settings are deleted. This cannot be undone.',
     extra: '<button class="link-btn small mt-3" data-action="export">Export a backup first</button>',
   }, () => {
     const theme = state.profile.theme;
     state = defaultState(); state.profile.theme = theme; state.hmigrated = true;
     seedQuickFoods();
+    if (window.PF_PLUS) window.PF_PLUS.wipePhotos();
     if (window.PFSync) window.PFSync.noteReset(state);   // a reset replaces older data on synced devices too
     save(); rerender(); toast('All progress reset');
   }),
@@ -5954,6 +5969,7 @@ const ACTIONS = {
   },
 };
 if (window.PF_LIFE) Object.assign(ACTIONS, window.PF_LIFE.actions);
+if (window.PF_PLUS) Object.assign(ACTIONS, window.PF_PLUS.actions);
 
 Object.assign(ACTIONS, TRACK_ACTIONS, PLAN_ACTIONS, WORKOUT_ACTIONS, PROFILE_ACTIONS, HEALTH_ACTIONS, VIDEO_ACTIONS, {
   'mov-filter': (el) => { movFilter = el.dataset.f; rerender(); },
@@ -6176,7 +6192,7 @@ function checkWaterReminder() {
   if (!w.enabled || isNativeApp() || !('Notification' in window) || Notification.permission !== 'granted') return;
   const k = todayKey(), now = new Date(), cur = now.getHours() * 60 + now.getMinutes();
   const due = waterSlots().filter((m) => m <= cur).pop();
-  if (due == null || (hget(k, 'water') || 0) >= waterGoal()) return;
+  if (due == null || (hget(k, 'water') || 0) >= waterGoal() || (window.PF_PLUS && window.PF_PLUS.dryAt(k, cur))) return;
   const slot = `${k}|${due}`;
   if (w.lastSlot === slot) return;
   try { new Notification('Drink water', { body: waterReminderText(today()) }); } catch { /* ignore */ }
@@ -6234,6 +6250,13 @@ else {
     window.PF_LIFE.importPlanner();
     render();
   };
+  document.head.appendChild(s);
+}
+if (!window.PF_PLUS) {
+  // The same for plus.js (weekly report, fasting, records, photos).
+  const s = document.createElement('script');
+  s.src = 'plus.js';
+  s.onload = () => { if (window.PF_PLUS) { Object.assign(VIEWS, window.PF_PLUS.views); Object.assign(ACTIONS, window.PF_PLUS.actions); render(); } };
   document.head.appendChild(s);
 }
 if (!location.hash || location.hash === '#/home') history.replaceState(null, '', '#/today');

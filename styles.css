@@ -2339,6 +2339,37 @@ a.list-item { text-decoration: none; color: inherit; }
 .q-tile .v, .big-v, .num-lg { transform-origin: left center; }
 .q-tile .v { display: inline-block; }
 
+/* ---------- Weekly report, fasting, records, photos (plus.js) ---------- */
+.fast-head { display: inline-flex; align-items: center; gap: var(--space-2); font-weight: 700; color: var(--text); text-decoration: none; min-height: 28px; }
+.fast-head svg { width: 18px; height: 18px; color: var(--primary); }
+.fast-times { display: grid; grid-template-columns: 1fr 1fr; gap: var(--space-3); margin: var(--space-3) 0; }
+.fast-times b { display: block; }
+.fast-grid { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: var(--space-1_5); margin-top: var(--space-3); }
+.fast-d { min-height: 40px; display: grid; place-items: center; border-radius: var(--r-sm); border: 1px solid var(--border-soft); background: var(--surface-2); color: var(--text); font-size: var(--fs-sm); font-variant-numeric: tabular-nums; }
+.fast-d svg { width: 18px; height: 18px; }
+.fast-d:disabled { color: var(--muted); background: transparent; }
+.fast-d.ok { background: var(--success); border-color: var(--success); color: var(--success-ink); }
+.fast-d.no { border-color: var(--control-border); }
+.fast-d.now { outline: 2px solid var(--primary); outline-offset: 1px; }
+.wk-bars { position: relative; display: flex; align-items: flex-end; gap: var(--space-2); height: 72px; margin-top: var(--space-4); }
+.wk-bars i { flex: 1; min-width: 0; border-radius: 4px 4px 0 0; background: var(--accent); opacity: 0.55; }
+.wk-bars i.hit { opacity: 1; }
+.wk-bars .goal { position: absolute; left: 0; right: 0; border-top: 1px dashed var(--muted); }
+.wk-bars-l { display: flex; gap: var(--space-2); margin-top: var(--space-1); }
+.wk-bars-l span { flex: 1; min-width: 0; text-align: center; font-size: var(--fs-xs); }
+.ph-add { position: relative; cursor: pointer; }
+.ph-add:focus-within { outline: 3px solid var(--accent); outline-offset: 2px; }
+.ph-pair { display: grid; grid-template-columns: 1fr 1fr; gap: var(--space-2); margin-top: var(--space-3); }
+.ph-cmp { margin: 0; min-width: 0; }
+.ph-cmp img { display: block; width: 100%; aspect-ratio: 3 / 4; object-fit: cover; border-radius: var(--r-sm); }
+.ph-cmp figcaption { margin-top: var(--space-1_5); font-size: var(--fs-sm); color: var(--muted); }
+.ph-cmp figcaption b { color: var(--text); }
+.ph-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(104px, 1fr)); gap: var(--space-2); }
+.ph-th { padding: 0; border: 0; background: none; color: var(--muted); font-size: var(--fs-xs); text-align: center; }
+.ph-th img { display: block; width: 100%; aspect-ratio: 3 / 4; object-fit: cover; border-radius: var(--r-sm); margin-bottom: var(--space-1); }
+.ph-big { display: block; max-width: 100%; max-height: 50vh; margin: 0 auto; border-radius: var(--r-sm); }
+@media (min-width: 1200px) { .ph-pair { max-width: 760px; } .ph-grid { grid-template-columns: repeat(6, minmax(0, 1fr)); } }
+
 /* ---------- Laptop and desktop (1200px and wider) ----------
    Today uses the width: the day on the left (garden, My day, mood, workout, week, plan), the numbers on the
    right (food, weight, steps, sleep, water). Below 1200px the two wrappers do nothing. */
@@ -2354,18 +2385,18 @@ a.list-item { text-decoration: none; color: inherit; }
 /* Every other page on a laptop: cards flow down the left column, then the right. The heading, back row and tabs span both.
    Tab and reading order stay the order of the page. Workout and Breathe keep one centred column: you follow them step by step. */
 @media (min-width: 1200px) {
-  body:is([data-route="exercises"], [data-route="progress"], [data-route="activity"], [data-route="challenges"], [data-route="movements"], [data-route="category"], [data-route="exercise"], [data-route="meals"], [data-route="plan"], [data-route="care"], [data-route="routine"], [data-route="track"], [data-route="profile"], [data-route="more"], [data-route="journal"], [data-route="calendar"], [data-route="goals"], [data-route="library"], [data-route="money"], [data-route="vision"], [data-route="notes"], [data-route="reset"], [data-route="areas"]) .page { max-width: 1180px; }
+  body:is([data-route="exercises"], [data-route="progress"], [data-route="activity"], [data-route="challenges"], [data-route="movements"], [data-route="category"], [data-route="exercise"], [data-route="meals"], [data-route="plan"], [data-route="care"], [data-route="routine"], [data-route="track"], [data-route="profile"], [data-route="more"], [data-route="journal"], [data-route="calendar"], [data-route="goals"], [data-route="library"], [data-route="money"], [data-route="vision"], [data-route="notes"], [data-route="reset"], [data-route="areas"], [data-route="report"], [data-route="fasting"], [data-route="records"], [data-route="photos"]) .page { max-width: 1180px; }
   .page > .segmented:not(.theme-seg), .page > [role="tabpanel"] > .segmented { max-width: 560px; }
   .page > .btn.block.lg { display: flex; width: fit-content; min-width: 260px; }
 
   /* Two columns: of the page itself, or of the panel under its tabs */
-  body:is([data-route="profile"], [data-route="more"], [data-route="journal"], [data-route="calendar"], [data-route="goals"], [data-route="library"], [data-route="money"], [data-route="notes"], [data-route="reset"], [data-route="areas"]) .page, body:is([data-route="meals"], [data-route="plan"], [data-route="care"], [data-route="track"]) .page > [role="tabpanel"] { columns: 2; column-gap: var(--space-6); }
+  body:is([data-route="profile"], [data-route="more"], [data-route="journal"], [data-route="calendar"], [data-route="goals"], [data-route="library"], [data-route="money"], [data-route="notes"], [data-route="reset"], [data-route="areas"], [data-route="report"], [data-route="fasting"], [data-route="records"]) .page, body:is([data-route="meals"], [data-route="plan"], [data-route="care"], [data-route="track"]) .page > [role="tabpanel"] { columns: 2; column-gap: var(--space-6); }
   body:is([data-route="meals"], [data-route="plan"], [data-route="care"], [data-route="track"]) .page > [role="tabpanel"] { margin-top: var(--space-4); }
-  body:is([data-route="profile"], [data-route="more"], [data-route="journal"], [data-route="calendar"], [data-route="goals"], [data-route="library"], [data-route="money"], [data-route="notes"], [data-route="reset"], [data-route="areas"]) .page > :is(.topbar, h1, h1 + p, .btn.block.lg, .money-grid, .row-between) { column-span: all; }
-  body:is([data-route="profile"], [data-route="more"], [data-route="journal"], [data-route="calendar"], [data-route="goals"], [data-route="library"], [data-route="money"], [data-route="notes"], [data-route="reset"], [data-route="areas"]) .page > :is(h1 + p, .btn.block.lg, .money-grid, .row-between) { margin-bottom: var(--space-4); }
-  body:is([data-route="profile"], [data-route="more"], [data-route="journal"], [data-route="calendar"], [data-route="goals"], [data-route="library"], [data-route="money"], [data-route="notes"], [data-route="reset"], [data-route="areas"]) .page > :is(section, .card, .list-group, .theme-seg, .group-label), body:is([data-route="meals"], [data-route="plan"], [data-route="care"], [data-route="track"]) .page > [role="tabpanel"] > * { break-inside: avoid; margin-top: 0; margin-bottom: var(--space-4); }
-  body:is([data-route="profile"], [data-route="more"], [data-route="journal"], [data-route="calendar"], [data-route="goals"], [data-route="library"], [data-route="money"], [data-route="notes"], [data-route="reset"], [data-route="areas"]) .page > .group-label, body:is([data-route="meals"], [data-route="plan"], [data-route="care"], [data-route="track"]) .page > [role="tabpanel"] > :is(h2, .sec-head, .mv-h) { break-after: avoid; margin-bottom: var(--space-2_5); }
-  body:is([data-route="profile"], [data-route="more"], [data-route="journal"], [data-route="calendar"], [data-route="goals"], [data-route="library"], [data-route="money"], [data-route="notes"], [data-route="reset"], [data-route="areas"]) .page > :is(.btn.block.lg, .money-grid, .row-between) { margin-top: 0; }
+  body:is([data-route="profile"], [data-route="more"], [data-route="journal"], [data-route="calendar"], [data-route="goals"], [data-route="library"], [data-route="money"], [data-route="notes"], [data-route="reset"], [data-route="areas"], [data-route="report"], [data-route="fasting"], [data-route="records"]) .page > :is(.topbar, h1, h1 + p, .btn.block.lg, .money-grid, .row-between, .day-nav) { column-span: all; }
+  body:is([data-route="profile"], [data-route="more"], [data-route="journal"], [data-route="calendar"], [data-route="goals"], [data-route="library"], [data-route="money"], [data-route="notes"], [data-route="reset"], [data-route="areas"], [data-route="report"], [data-route="fasting"], [data-route="records"]) .page > :is(h1 + p, .btn.block.lg, .money-grid, .row-between) { margin-bottom: var(--space-4); }
+  body:is([data-route="profile"], [data-route="more"], [data-route="journal"], [data-route="calendar"], [data-route="goals"], [data-route="library"], [data-route="money"], [data-route="notes"], [data-route="reset"], [data-route="areas"], [data-route="report"], [data-route="fasting"], [data-route="records"]) .page > :is(section, .card, .list-group, .theme-seg, .group-label), body:is([data-route="meals"], [data-route="plan"], [data-route="care"], [data-route="track"]) .page > [role="tabpanel"] > * { break-inside: avoid; margin-top: 0; margin-bottom: var(--space-4); }
+  body:is([data-route="profile"], [data-route="more"], [data-route="journal"], [data-route="calendar"], [data-route="goals"], [data-route="library"], [data-route="money"], [data-route="notes"], [data-route="reset"], [data-route="areas"], [data-route="report"], [data-route="fasting"], [data-route="records"]) .page > .group-label, body:is([data-route="meals"], [data-route="plan"], [data-route="care"], [data-route="track"]) .page > [role="tabpanel"] > :is(h2, .sec-head, .mv-h) { break-after: avoid; margin-bottom: var(--space-2_5); }
+  body:is([data-route="profile"], [data-route="more"], [data-route="journal"], [data-route="calendar"], [data-route="goals"], [data-route="library"], [data-route="money"], [data-route="notes"], [data-route="reset"], [data-route="areas"], [data-route="report"], [data-route="fasting"], [data-route="records"]) .page > :is(.btn.block.lg, .money-grid, .row-between) { margin-top: 0; }
 
   /* Meal: the day you log on the left, the plan on the right. Notes: the open note, then the list. */
   body[data-route="meals"] .page > [role="tabpanel"] > .hist-row + h2, body[data-route="notes"] .page > section + .group-label { break-before: column; }

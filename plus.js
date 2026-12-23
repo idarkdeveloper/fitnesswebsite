@@ -57,21 +57,31 @@ window.PF_PLUS = (() => {
   /**
    * Turn a normal day of Routine into a fasting day. `items` is the unsorted list; c = { day, W, S, sh, at } (minutes; S after W).
    * Breakfast becomes suhoor, dinner the iftar meal; lunch goes to suhoor on a shift day (its dish is already cooked)
-   * and to the late evening on a day off. The workout ends shortly before iftar, or stays light on an evening shift.
+   * and to the late evening on a day off, when the evening is long enough. The workout ends shortly before iftar, or stays
+   * light on an evening shift. In summer iftar is late, so bedtime moves too.
    */
   function fastDay(items, c) {
     const f = fastTimes(c.day);
     if (!f) return items;
     const { W, S, sh, at } = c, F = f.fajr, M = f.maghrib, until = clock(M);
-    const work = sh ? SHIFTS[sh].hours.split('–').map((x) => at(x)) : null;
+    const work = sh ? SHIFTS[sh].hours.split('–').map((x) => at(x)) : null, brk = sh ? at(SHIFTS[sh].pause.split('–')[0]) : null;
     const atWork = (m) => !!work && m >= work[0] && m < work[1];
-    const r5 = (m) => Math.round(m / 5) * 5;
-    const suhoor = r5(sh === 'morning' ? Math.min(at(SHIFTS.morning.at.Breakfast[0]), F - 25) : F - 40);
-    const iftarMeal = atWork(M) ? Math.max(at(SHIFTS[sh].pause.split('–')[0]), r5(M + 10)) : r5(M + 25);
-    const late = Math.min(iftarMeal + 180, S - 75), snack = sh === 'evening' ? null : r5((iftarMeal + late) / 2);
-    const asleep = suhoor < W ? ' Wake for it, then sleep again.' : '';
+    const r5 = (m) => Math.round(m / 5) * 5, up5 = (m) => Math.ceil(m / 5) * 5;
     const get = (k) => items.find((it) => it.key === k);
-    const drop = new Set(['cookm:Breakfast', ...(sh ? ['cookm:Lunch'] : [])]);
+    // The workout: an hour before iftar (home from an early shift first). A late shift keeps it in the morning.
+    const w = get('workout'), wAt = sh === 'morning' ? Math.max(at('16:45'), r5(M - 60)) : r5(M - 60);
+    const trains = !!w && sh !== 'evening';
+    // The iftar meal: soon after Maghrib, but never before it can be cooked: after work and after the workout.
+    const cookD = get('cookm:Dinner'), cookLen = (cookD && cookD.cookFor) || 0;
+    const iftarMeal = sh === 'evening' ? (atWork(M) && brk >= M ? brk : r5(M + 10))
+      : Math.max(r5(M + 25), work ? up5(work[1] + 10 + cookLen) : 0, trains ? up5(wAt + 35 + cookLen) : 0);
+    // Bed: at least an hour after the iftar meal, so in summer it gets later than usual.
+    const bed = Math.max(S, iftarMeal + 60), room = !sh && iftarMeal + 150 <= bed - 60;   // room for a late meal as well
+    if (bed > S) items.forEach((it) => { if ((it.care && it.min >= S - 30) || it.key === 'wind' || it.key === 'sleep') it.min += bed - S; });
+    const suhoor = r5(sh === 'morning' ? Math.min(at(SHIFTS.morning.at.Breakfast[0]), F - 25) : F - 40);
+    const late = Math.min(iftarMeal + 180, bed - 75), snack = sh === 'evening' ? Math.max(M + 5, (get('meal:Snack') || {}).min || 0) : r5(room ? (iftarMeal + late) / 2 : iftarMeal + 20);
+    const asleep = suhoor < W ? ' Wake for it, then sleep again.' : '';
+    const drop = new Set(['cookm:Breakfast', ...(room ? [] : ['cookm:Lunch'])]);
     const move = (label, t) => {
       const m = get(`meal:${label}`), cook = get(`cookm:${label}`);
       if (!m) return null;
@@ -80,13 +90,13 @@ window.PF_PLUS = (() => {
       return m;
     };
     const b = move('Breakfast', suhoor);
-    if (b) { b.title = 'Suhoor'; b.sub = `Stop eating and drinking at ${clock(F)}.${asleep} ${b.sub}`; }
-    const l = move('Lunch', sh ? suhoor + 5 : r5(late));
-    if (l) { l.title = sh ? 'Suhoor, second plate' : 'Late meal'; if (sh) l.sub = `Cooked the day before, so only warm it. ${l.sub}`; }
+    if (b) { b.pin = true; b.title = 'Suhoor'; b.sub = `Stop eating and drinking at ${clock(F)}.${asleep} ${b.sub}`; }
+    const l = move('Lunch', room ? r5(late) : suhoor + 5);
+    if (l) { l.pin = !room; l.title = room ? 'Late meal' : 'Suhoor, second plate'; if (!room) l.sub = `${sh ? 'Cooked the day before, so only warm it' : 'Cook it the evening before, so you only warm it'}. ${l.sub}`; }
     const d = move('Dinner', iftarMeal);
     if (d) d.title = 'Iftar meal';
-    const cookD = get('cookm:Dinner'); if (cookD) cookD.title = cookD.cookFor ? 'Start cooking for iftar' : 'Warm up the iftar meal';
-    if (snack != null) move('Snack', snack);
+    if (cookD) cookD.title = cookD.cookFor ? 'Start cooking for iftar' : 'Warm up the iftar meal';
+    move('Snack', snack);
 
     const say = (k, sub, title) => { const it = get(k); if (it) { it.sub = sub; if (title) it.title = title; } };
     if (W >= F) say('wake', `Open the curtains: daylight sets your body clock. No water until ${until}.`);
@@ -98,14 +108,18 @@ window.PF_PLUS = (() => {
     say('prep', 'Suhoor ready in the fridge, uniform out. 03:00 comes fast.');
     if (sh) {
       say('leave', sh === 'morning' ? 'Blotting papers, keys. No lunchbox today.' : 'Dates, water and your iftar box.');
-      say('work', `${SHIFTS[sh].hours} (with travel) · break ${SHIFTS[sh].pause}${atWork(M) ? `: your iftar meal. Dates and water already at ${until}.` : `: rest and pray. No food or water until ${until}.`}`);
+      say('work', `${SHIFTS[sh].hours} (with travel) · break ${SHIFTS[sh].pause}${sh === 'evening' && atWork(M) ? (brk >= M ? `: your iftar meal. Dates and water already at ${until}.` : `: rest and pray. Ask for a few minutes at ${until} for iftar.`) : `: rest and pray. No food or water until ${until}.`}`);
     }
-    const w = get('workout');
     if (w && sh === 'evening') w.sub = `Keep it light: you cannot drink until ${until}. Stop if you feel dizzy.`;
-    else if (w) { w.min = sh === 'morning' ? Math.max(at('16:45'), r5(M - 60)) : r5(M - 60); w.sub = `${w.sub.split(',')[0]}, about 35 min, so water and food come right after it. Keep it light.`; }
+    else if (w) { w.min = wAt; w.sub = `${w.sub.split(',')[0]}, about 35 min${wAt < M ? ', so water and food come right after it. Keep it light.' : '. Drink some water first.'}`; }
     const walk = get('walk');
-    if (walk && sh === 'evening') walk.sub = `An easy ${/^\d+/.exec(walk.sub)[0]} minutes, slow enough not to get thirsty.`;
-    else if (walk) { walk.min = Math.min(iftarMeal + 60, S - 60); walk.sub = `30 minutes after iftar towards ${nf(hp().stepGoal || HDEF.stepGoal)} steps.`; }
+    if (walk && sh === 'evening') walk.sub = `An easy ${/^\d+/.exec(walk.sub)[0]} minutes, slow enough not to get thirsty.${walkWeather(c.day, walk.min)}`;
+    else if (walk) {
+      const after = iftarMeal + 90 <= bed - 45;                     // else an easy one before the workout or iftar
+      walk.min = after ? iftarMeal + 60 : (trains ? wAt : M) - 60;
+      walk.sub = `${after ? '30 minutes after iftar' : 'An easy 30 minutes in the shade'} towards ${nf(hp().stepGoal || HDEF.stepGoal)} steps.${walkWeather(c.day, walk.min)}`;
+    }
+    const zz = get('sleep'); if (zz && bed > S) zz.sub = `Later than usual, because iftar is at ${until}. ${fmtSleep(Math.max(0, W + 1440 - bed))} until you wake: nap in the day if you can.`;
     const pf = get('pray:fajr'); if (pf) pf.sub = `Your fast starts. ${pf.sub}`;
     const out = items.filter((it) => !drop.has(it.key));
     if (!pf) out.unshift({ min: F, key: 'fast', icon: 'moon', title: 'Your fast starts', sub: `Until ${until}.`, info: true, pin: true });
@@ -177,7 +191,7 @@ window.PF_PLUS = (() => {
     const tk = todayKey(), all = Array.from({ length: 7 }, (_, i) => keyAdd(mon, i)), days = all.filter((k) => k <= tk);
     const vals = (f) => all.map((k) => (k <= tk ? hget(k, f) : null)).map((v) => (v == null ? null : v));
     const avg = (f) => mean(vals(f).filter((v) => v != null && v > 0));
-    const food = all.map((k) => { const m = state.meals.filter((x) => x.day === k); return m.length ? { kcal: m.reduce((a, x) => a + x.kcal, 0), protein: m.reduce((a, x) => a + (x.protein || 0), 0) } : null; }).filter(Boolean);
+    const food = days.map((k) => { const m = state.meals.filter((x) => x.day === k); return m.length ? { kcal: m.reduce((a, x) => a + x.kcal, 0), protein: m.reduce((a, x) => a + (x.protein || 0), 0) } : null; }).filter(Boolean);
     const LF = state.life || {}, moods = days.map((k) => (LF[`j:${k}`] || {}).mood).filter((m) => m != null);
     const habits = Object.entries(LF).filter(([k, v]) => k.startsWith('hab:') && v).map(([k, v]) => ({ name: v.name, n: days.filter((d) => hget(d, `rt:${k}`) === 1).length }));
     const trained = all.filter((k) => workoutsOn(k).length).length;
@@ -361,5 +375,5 @@ window.PF_PLUS = (() => {
     'ph-del': (el) => { const id = el.dataset.id; askConfirm({ title: 'Delete this photo?', text: 'It is only on this device, so it cannot be brought back.', ok: 'Delete photo', cancel: 'Keep it', danger: true }, async () => { await tx('readwrite', (s) => s.delete(id)); if (urls[id]) { URL.revokeObjectURL(urls[id]); delete urls[id]; } await loadShots(); toast('Photo deleted'); }); },
   };
   return { views: { report: viewReport, fasting: viewFasting, records: viewRecords, photos: viewPhotos }, actions,
-    fastDay, fastCard, isFast, fastTimes, dryAt, ramadan, owed, week, focus, reportBanner, est1, bestSet, beats, records, volume, wipePhotos };
+    fastDay, fastCard, isFast, fastTimes, dryAt, ramadan, owed, week, focus, reportBanner, amount, est1, bestSet, beats, records, volume, wipePhotos };
 })();

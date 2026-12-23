@@ -78,6 +78,7 @@ import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import io.github.idarkdeveloper.mizan.data.amount
 import io.github.idarkdeveloper.mizan.data.Badge
 import io.github.idarkdeveloper.mizan.data.Content
 import io.github.idarkdeveloper.mizan.data.Draft
@@ -231,7 +232,7 @@ internal fun WorkoutScreen(t: Training, content: Content, onSaved: (Summary?) ->
             val e = x.entries[r.e]; val history = store.workouts()
             val was = beats(history, e.progId, e.values[r.s])?.takeIf { e.values.indices.none { i -> i != r.s && e.done[i] && beats(history, e.progId, e.values[i]) != null } }
             val news = if (was != null) "New record! " else ""
-            if (was != null) Toasts.show("New record: ${e.values[r.s]} ${if (t.find(e.progId)?.step?.hold == true) "sec" else "reps"}, was $was")
+            if (was != null) Toasts.show("New record: ${t.find(e.progId)?.step?.let { amount(it, e.values[r.s]) } ?: e.values[r.s]}, was $was")
             if (next != null) { put(rest(marked)); say("${news}Set done. Rest ${store.restSeconds} seconds.") }
             else { put(marked.copy(restEnd = 0, holdStart = 0, holdMillis = 0)); say("${news}Last set done. Great work. Tap finish to save your workout.") }
         }
@@ -506,7 +507,7 @@ internal fun SummaryScreen(t: Training, s: Summary, done: () -> Unit) {
             {
                 val step = t.find(r.progId)!!.step
                 var msg = if (r.outcome.passed) (if (r.outcome.leveledUp) "Level ${r.outcome.level} complete!" else "Target hit") else "Logged, keep at it"
-                msg += r.record?.let { " · New record: ${it.first} ${if (step.hold) "sec" else "reps"}, was ${it.second}." } ?: if (r.outcome.leveledUp) "" else "."
+                msg += r.record?.let { " · New record: ${amount(step, it.first)}, was ${it.second}." } ?: if (r.outcome.leveledUp) "" else "."
                 r.unlocked?.let { msg += " Unlocked ${t.find(it)!!.step.name}." }
                 ListRow(step.name, "${r.outcome.values.joinToString(" · ")} ${if (step.hold) "sec" else "reps"}. $msg", leading = { Tick(r.outcome.passed) })
             }

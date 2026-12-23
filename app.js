@@ -3384,7 +3384,7 @@ function mobilitySheet() {
 function myDayRow(day) {
   rtPreview = null;                     // Today always shows the real day
   const items = dayTimeline(day), nowM = new Date().getHours() * 60 + new Date().getMinutes(), W = rtMin(dayTimes(day).wake);
-  const nowAdj = nowM < W - 60 ? nowM + 1440 : nowM, nx = items.find((it) => !rtDone(day, it) && !it.info && it.min + 30 >= nowAdj);
+  const nowAdj = nowM < W - 60 && !(window.PF_PLUS && nowM < (window.PF_PLUS.fastTimes(day) || {}).fajr) ? nowM + 1440 : nowM, nx = items.find((it) => !rtDone(day, it) && !it.info && it.min + 30 >= nowAdj);
   const done = items.filter((it) => !it.info && rtDone(day, it)).length, total = items.filter((it) => !it.info).length;
   const quick = !nx ? '' : nx.care ? `<button class="rt-tick sm" data-action="care-tick" data-id="${nx.care}" data-day="${day}" aria-pressed="false" aria-label="Mark ${esc(nx.title)} done">${icon('check')}</button>`
     : nx.meal ? `<button class="rt-tick sm" data-action="plan-log" data-day="${nx.meal.di}" data-wk="${nx.meal.wk}" data-m="${nx.meal.j}" aria-label="Log ${esc(nx.title.toLowerCase())}">${icon('check')}</button>`
@@ -3696,6 +3696,8 @@ function dayTimeline(day) {
   items.filter((c) => c.cookFor).forEach((c) => {
     const meal = items.find((it) => it.key === c.key.replace('cookm:', 'meal:'));
     if (meal && c.min >= meal.min) c.min = meal.min - c.cookFor;
+    // On a fasting day the meal waits for its cooking: starting earlier could mean cooking at work or during the workout.
+    if (meal && c.key === 'cookm:Dinner' && items.some((x) => x.key === 'iftar') && meal.min - c.min < c.cookFor) meal.min = c.min + c.cookFor;
   });
   return items.sort((x, y) => x.min - y.min);
 }
@@ -3704,7 +3706,7 @@ const rtDoneReal = (day, it) => it.care ? careDone(day, it.care) : it.meal ? pla
 VIEWS.routine = () => {
   const day = tKey(), isToday = day === todayKey(), items = dayTimeline(day), { wake, sleep } = dayTimes(day), sh = rtShift(day);
   const nowM = new Date().getHours() * 60 + new Date().getMinutes(), W = rtMin(wake);
-  const nowAdj = nowM < W - 60 ? nowM + 1440 : nowM;
+  const nowAdj = nowM < W - 60 && !(window.PF_PLUS && nowM < (window.PF_PLUS.fastTimes(day) || {}).fajr) ? nowM + 1440 : nowM;
   const nextIdx = isToday ? items.findIndex((it) => !rtDone(day, it) && it.min + 30 >= nowAdj) : -1;
   const done = items.filter((it) => !it.info && rtDone(day, it)).length, total = items.filter((it) => !it.info).length;
   const row = (it, i) => {
@@ -4286,7 +4288,7 @@ VIEWS.plan = () => {
           ${T ? `<div class="text-right small"><span class="muted d-block">target</span><b>${nf(T.kcal)} · ${T.protein} g</b></div>` : ''}
         </div>
         ${d.shift ? `<p class="small m-0 mt-2"><b>${SHIFTS[d.shift].name}</b>, ${SHIFTS[d.shift].hours} with travel · break ${SHIFTS[d.shift].pause}</p>` : ''}
-        ${fastT ? `<div class="note-box mt-3"><b>Fasting day.</b> Suhoor until ${rtClock(fastT.fajr)}, iftar at ${rtClock(fastT.maghrib)}. <a class="link-btn" href="#/routine">Routine</a> has today's meals at those times.</div>` : ''}
+        ${fastT ? `<div class="note-box mt-3"><b>Fasting day.</b> Suhoor until ${rtClock(fastT.fajr)}, iftar at ${rtClock(fastT.maghrib)}. <a class="link-btn" href="#/routine">Routine</a> moves the meals to those times.</div>` : ''}
         <ul class="plan-list mt-3">${meals}</ul>
         ${d.shift && !fastT ? `<div class="note-box mt-3">${esc(SHIFTS[d.shift].tip)}</div>` : ''}
         ${d.subs && d.meals.some((m, j) => m.text !== dayInfo(sel, start, true).meals[j].text) ? `<p class="small muted m-0 mt-2">Using what you bought: ${esc(Object.entries(d.subs).map(([a, b]) => `${ingShort(b).toLowerCase()} instead of ${ingShort(a).toLowerCase()}`).join(', '))}.</p>` : ''}
@@ -4788,15 +4790,16 @@ const WORKOUT_ACTIONS = {
     const c = curSet();
     if (!c) return;
     draft.entries[c.ei].done[c.si] = true;
+    let record = '';
     if (window.PF_PLUS) {   // say so once per exercise, at the set that beats your best
       const e = draft.entries[c.ei], was = window.PF_PLUS.beats(e.progId, c.v), before = e.values.some((v, i) => i !== c.si && e.done[i] && window.PF_PLUS.beats(e.progId, v) != null);
-      if (was != null && !before) { toast(`New record: ${c.v} ${unitOf(PROG[e.progId].p)}, was ${was}`); speak('New record!'); }
+      if (was != null && !before) { toast(`New record: ${window.PF_PLUS.amount(PROG[e.progId].p, c.v)}, was ${was}`); record = 'New record! '; }
     }
     draft.cur = null;
     saveDraft();
     const nx = curSet();
-    if (nx) { startRest(); lastSpokenSet = `${draft.started}|${nx.ei}|${nx.si}`; speak(`Set done. Rest ${state.restSeconds} seconds.`); }
-    else { stopRest(); speak('Last set done. Great work. Tap finish to save your workout.'); }
+    if (nx) { startRest(); lastSpokenSet = `${draft.started}|${nx.ei}|${nx.si}`; speak(`${record}Set done. Rest ${state.restSeconds} seconds.`); }
+    else { stopRest(); speak(`${record}Last set done. Great work. Tap finish to save your workout.`); }
     rerender();
     popOnce($(`[data-action="wo-goto"][data-e="${c.ei}"][data-s="${c.si}"]`));
   },
@@ -4875,7 +4878,7 @@ function showSummary(summary) {
   const lines = results.map((r) => {
     const p = PROG[r.progId].p;
     let msg = r.passed ? (r.leveledUp ? `Level ${r.level} complete!` : 'Target hit') : 'Logged — keep at it';
-    if (r.record) msg += ` · New record: ${r.record.top} ${unitOf(p)}, was ${r.record.was}.`;
+    if (r.record) msg += ` · New record: ${window.PF_PLUS.amount(p, r.record.top)}, was ${r.record.was}.`;
     if (r.unlocked) msg += ` Unlocked ${PROG[r.unlocked].p.name}.`;
     return `<div class="opt static"><span class="level-ring ${r.passed ? 'done' : ''}">${r.passed ? icon('check') : ''}</span>
       <div><div class="t">${esc(p.name)}</div><div class="s">${esc(r.values.join(' · '))} ${unitOf(p)} — ${esc(msg)}</div></div></div>`;

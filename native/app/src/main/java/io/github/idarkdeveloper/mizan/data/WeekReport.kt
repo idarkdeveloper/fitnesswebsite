@@ -61,7 +61,7 @@ fun weekData(store: Store, mon: String, today: String, planned: (String) -> Bool
     val days = all.filter { it <= today }
     fun vals(f: String) = all.map { if (it <= today) store.number(it, f) else null }
     fun positive(f: String) = vals(f).filterNotNull().filter { it > 0 }
-    val food = all.mapNotNull { k ->
+    val food = days.mapNotNull { k ->
         val m = store.mealLog.filter { it.str("day") == k }
         if (m.isEmpty()) null else m.sumOf { it.optDouble("kcal", 0.0) } to m.sumOf { it.optDouble("protein", 0.0) }
     }

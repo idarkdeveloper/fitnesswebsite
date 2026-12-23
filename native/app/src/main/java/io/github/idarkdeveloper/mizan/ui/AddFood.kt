@@ -41,12 +41,14 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import io.github.idarkdeveloper.mizan.data.CameraScan
 import io.github.idarkdeveloper.mizan.data.Content
 import io.github.idarkdeveloper.mizan.data.HalalRules
 import io.github.idarkdeveloper.mizan.data.Lookup
 import io.github.idarkdeveloper.mizan.data.MEAL_SLOTS
 import io.github.idarkdeveloper.mizan.data.NUT_KEYS
 import io.github.idarkdeveloper.mizan.data.Product
+import io.github.idarkdeveloper.mizan.data.ScanResultCode
 import io.github.idarkdeveloper.mizan.data.Store
 import io.github.idarkdeveloper.mizan.data.addFood
 import io.github.idarkdeveloper.mizan.data.dayTotals
@@ -286,10 +288,8 @@ internal fun BarcodeScreen(content: Content, back: () -> Unit, onFound: (Product
     var message by remember { mutableStateOf("") }
     var busy by remember { mutableStateOf(false) }
     val scope = rememberCoroutineScope()
-    ScreenHeader("Barcode", "This app can't read barcodes with the camera yet. Type the numbers printed under the barcode instead.", back)
-    OutlinedTextField(code, { code = it.filter { c -> c.isDigit() }.take(14); message = "" }, Modifier.fillMaxWidth(), label = { Text("Barcode number (EAN)") }, placeholder = { Text("e.g. 4001724819905") },
-        singleLine = true, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number))
-    Button(enabled = !busy, modifier = Modifier.fillMaxWidth().heightIn(min = 52.dp), onClick = {
+    ScreenHeader("Barcode", "Scan the barcode with the camera, or type the numbers printed under it.", back)
+    fun lookUp() {
         busy = true; message = "Looking it up…"
         scope.launch {
             when (val r = lookupBarcode(code, HalalRules(content.halal))) {
@@ -298,7 +298,27 @@ internal fun BarcodeScreen(content: Content, back: () -> Unit, onFound: (Product
             }
             busy = false
         }
-    }) { Text("Look up", fontWeight = FontWeight.Bold) }
+    }
+    CameraScanButton(!busy, onMessage = { message = it }) { code = it; lookUp() }
+    OutlinedTextField(code, { code = it.filter { c -> c.isDigit() }.take(14); message = "" }, Modifier.fillMaxWidth(), label = { Text("Barcode number (EAN)") }, placeholder = { Text("e.g. 4001724819905") },
+        singleLine = true, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number))
+    Button(enabled = !busy, modifier = Modifier.fillMaxWidth().heightIn(min = 52.dp), onClick = ::lookUp) { Text("Look up", fontWeight = FontWeight.Bold) }
     if (message.isNotEmpty()) Text(message, color = Garden.Text)
     Text("Product data comes from Open Food Facts, a free, open database; check it against the label. Only the barcode number is sent.", color = Garden.Muted, fontSize = 14.sp)
+}
+
+/** "Scan with the camera": Google's scanner screen; [onMessage] says why when there is no number. */
+@Composable
+private fun CameraScanButton(enabled: Boolean, onMessage: (String) -> Unit, onCode: (String) -> Unit) {
+    val context = androidx.compose.ui.platform.LocalContext.current
+    OutlinedButton(enabled = enabled, modifier = Modifier.fillMaxWidth().heightIn(min = 52.dp), onClick = {
+        onMessage("")
+        CameraScan.scanner.scan(context) { result ->
+            when (result) {
+                is ScanResultCode.Code -> onCode(result.code.filter { it.isDigit() }.take(14))
+                ScanResultCode.Cancelled -> onMessage("No barcode scanned. You can type the numbers under it instead.")
+                ScanResultCode.Unavailable -> onMessage("The camera scanner isn't available right now. It needs Google Play services and may still be downloading. Type the numbers under the barcode instead.")
+            }
+        }
+    }) { Text("Scan with the camera") }
 }

@@ -68,6 +68,9 @@
             </intent-filter>
         </activity-alias>
 
+        <!-- The barcode scanner module of Play services, installed along with the app -->
+        <meta-data android:name="com.google.mlkit.vision.DEPENDENCIES" android:value="barcode_ui" />
+
         <!-- Sharing a sync backup (Account, Sync backups) -->
         <provider
             android:name="androidx.core.content.FileProvider"

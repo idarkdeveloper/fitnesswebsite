@@ -164,7 +164,7 @@ fun MizanApp(store: Store, content: Content, openTab: Int? = null, onOpened: () 
                             2 -> MealsScreen(store, content)
                             3 -> CareScreen(store, content)
                             4 -> RoutineScreen(store, content, onWorkout = { start -> startWorkout = start; tab = 1 }, loadWeather = { store.weatherLoad() })
-                            5 -> MoreSection(store, content, path.substringAfterLast('/'), ::go, ::back)
+                            5 -> MoreSection(store, content, path.substringAfterLast('/'), ::go, ::back) { exerciseLink = it; tab = 1 }
                             else -> ComingSoon(tabs[tab].label)
                         }
                     }

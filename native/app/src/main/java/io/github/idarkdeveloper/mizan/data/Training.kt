@@ -14,6 +14,8 @@ data class Step(
     val id: String, val name: String, val hold: Boolean, val perSide: Boolean, val overview: String,
     val primary: List<String>, val secondary: List<String>, val levels: List<Pair<Int, Int>>,   // sets to target (reps or seconds)
     val steps: List<String>, val harder: String, val easier: String, val cues: List<String> = emptyList(),
+    /** Dumbbell weight in kg (0 = that step is done with bodyweight); null for the bodyweight exercises. */
+    val weight: Double? = null,
 )
 
 /** An exercise ladder: a list of steps from easiest to hardest, e.g. "Pushups". */
@@ -43,7 +45,7 @@ data class Challenge(val id: String, val ladder: String, val name: String)
 data class Badge(val id: String, val name: String, val hint: String, val num: Int?, val earned: Boolean)
 
 /** The result of saving a workout, one line per exercise. */
-data class Result(val progId: String, val outcome: Outcome, val unlocked: String?)
+data class Result(val progId: String, val outcome: Outcome, val unlocked: String?, /** The new best set and the old one, when this workout beat it. */ val record: Pair<Int, Int>? = null)
 
 data class Summary(val results: List<Result>, val newBadges: List<Badge>)
 
@@ -66,7 +68,8 @@ class Training(val store: Store, private val json: JSONObject) {
             Step(p.getString("id"), p.getString("name"), p.optString("type") == "hold", p.optBoolean("perSide"), p.optString("overview"),
                 strings(p.optJSONArray("primary")), strings(p.optJSONArray("secondary")),
                 p.getJSONArray("levels").objects().map { it.getInt("sets") to it.getInt("target") },
-                strings(p.optJSONArray("steps")), p.optString("harder"), p.optString("easier"), strings(p.optJSONArray("cues")))
+                strings(p.optJSONArray("steps")), p.optString("harder"), p.optString("easier"), strings(p.optJSONArray("cues")),
+                if (p.has("weight")) p.getDouble("weight") else null)
         })
     }
     private val byId = ladders.associateBy { it.id }
@@ -236,6 +239,7 @@ class Training(val store: Store, private val json: JSONObject) {
         val done = entries.filter { it.second.isNotEmpty() && find(it.first) != null }
         if (done.isEmpty()) return null
         val before = badges(LocalDate.parse(day)).filter { it.earned }.map { it.id }.toSet()
+        val history = store.workouts()      // before this one is added
         val results = done.map { (progId, values) ->
             val (ladder, index, step) = find(progId)!!
             val started = store.life("cur")?.has(ladder.id) == true
@@ -243,7 +247,8 @@ class Training(val store: Store, private val json: JSONObject) {
             if (!started) setCurrent(ladder, index)
             if (o.leveledUp) store.lifePut("lv", (store.life("lv") ?: JSONObject()).with(step.id to o.level))
             if (o.unlocksNext) setCurrent(ladder, index + 1)
-            Result(progId, o, if (o.unlocksNext) ladder.steps[index + 1].id else null)
+            val top = maxOf(0, values.maxOrNull() ?: 0)
+            Result(progId, o, if (o.unlocksNext) ladder.steps[index + 1].id else null, beats(history, progId, top)?.let { top to it })
         }
         val at = LocalDate.parse(day).atTime(now).atZone(ZoneId.systemDefault()).toInstant()
         store.addWorkout(Workout(newId(), at, routineName, results.map { WorkoutEntry(it.progId, it.outcome.level, it.outcome.values, it.outcome.passed) }))

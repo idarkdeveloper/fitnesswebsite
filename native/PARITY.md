@@ -463,6 +463,19 @@ Old: `life.js` (whole file). New: `ui/More.kt`. This is the area closest to pari
 17. No toasts/undo, confirms or sheets; fonts differ (G1–G4).
 18. Planner polish: journal mood calendar, vision pictures (M6, M18).
 
+## 16. New web features (`plus.js`, added after the audit): weekly report, strength records, progress photos
+
+Ramadan and fasting (`plus.js` `fastDay`, `viewFasting`) is tracked separately. `plus.js` numbers are checked against the web app by `tools/native-plus-fixtures.js` and `PlusTest.kt`.
+
+| # | Where (old) | Old app | New app | Size | Data needed |
+|---|---|---|---|---|---|
+| P1 | plus.js `week`, `focus`, `FOCUS`, `viewReport` | Weekly report: week before / after, "One thing for next week", cards with bar charts and goal line | **Done** (`data/WeekReport.kt`, `ui/WeekReport.kt`). Habit ties are ordered by habit id, the web by the order they are stored | M | none (nothing stored) |
+| P2 | plus.js `reportBanner` | Today, Sunday and Monday: "Your weekly report is ready" | **Done** | S | none |
+| P3 | plus.js `records`, `volume`, `viewRecords`; app.js `progressStrength` | Strength records screen, linked from More and Progress, Strength | **Done** (`data/Records.kt`, `ui/Records.kt`). On the phone the weight chart names every other week | M | none |
+| P4 | app.js set line, `wo-set-done`, `commitWorkout`, `showSummary` | "· best N", "New record: N reps, was M" once per exercise, and in the summary | **Done**. The voice says "New record!" together with "Set done", so neither cuts off the other | S | none |
+| P5 | plus.js `viewPhotos`, `photoSheet`, `addPhoto` | Progress photos by pose, before / after, grid, date, delete; only on this device | **Done** (`data/Photos.kt`, `ui/Photos.kt`): files in `noBackupFilesDir/photos/`, never synced, exported or backed up; camera and photo picker are two buttons; one photo is a screen and the delete question is on the page. Camera and picker not tried on a real phone | M | `photos/index.json` (phone only) |
+| P6 | life.js `viewMore` | Group "Your progress" | **Done** | S | none |
+
 ## Data/content still to export from the web app
 `cues` per progression · `PF_VIDEOS` + `PF_CLIPS`/mp4 · sketches · `WARMUPS`/`WARMUP_FOR` · `FOCUS_PARTS`/`FOCUS_POOL` · care `note` (and the care tab grouping) · `PF_PRODUCTS` + product ids per routine · recipe `cut`, `PF_CUT`, `PF_COOK` · ingredient pack sizes `ING[id][3]` · per-dish nutrients (`NUT`) · starter food lists · meal-plan generator inputs (`POOLS`, `SEASON`, `GROUPS`, `SWAP`, `ROLE`) or a Kotlin port · shift constants `SHIFTS` · prayer cities/methods · FAQ and privacy text · fonts.
 

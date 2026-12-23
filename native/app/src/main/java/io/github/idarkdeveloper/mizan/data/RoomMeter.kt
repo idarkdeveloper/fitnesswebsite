@@ -143,6 +143,9 @@ object BluetoothMeterScanner : MeterScanner {
 object RoomMeter {
     var scanner: MeterScanner = BluetoothMeterScanner
     var last by mutableStateOf<RoomReading?>(null); private set
+    /** A second meter kept outside (this phone only; the web app knows one meter). */
+    var lastOut by mutableStateOf<RoomReading?>(null); private set
+    var outAddr by mutableStateOf<String?>(null); private set
     var busy by mutableStateOf(false); private set
     /** The meters heard by the last search, strongest first; null while there is nothing to pick from. */
     var found by mutableStateOf<List<RoomReading>?>(null)
@@ -153,11 +156,18 @@ object RoomMeter {
     fun load(context: Context) {
         val p = context.applicationContext.getSharedPreferences("room", Context.MODE_PRIVATE).also { prefs = it }
         last = runCatching { p.getString("pf-room", null)?.let { RoomReading.from(JSONObject(it)) } }.getOrNull()
+        lastOut = runCatching { p.getString("pf-out", null)?.let { RoomReading.from(JSONObject(it)) } }.getOrNull()
+        outAddr = p.getString("out-meter", null)?.takeIf { it.isNotEmpty() }
     }
 
     private fun keep(r: RoomReading?) {
         last = r
         prefs?.edit()?.apply { if (r == null) remove("pf-room") else putString("pf-room", r.json().toString()) }?.apply()
+    }
+
+    private fun keepOut(r: RoomReading?) {
+        lastOut = r
+        prefs?.edit()?.apply { if (r == null) remove("pf-out") else putString("pf-out", r.json().toString()) }?.apply()
     }
 
     /** Listen for the meters nearby. Returns the readings (strongest signal first), or null on failure. */
@@ -178,36 +188,60 @@ object RoomMeter {
         else -> "Couldn't listen for the meter. Try again."
     }
 
-    /** "Find my meter" and "Read now". The work goes on if you leave the screen. */
-    fun scan(context: Context, store: Store) {
+    /** "Find my meters" (shows the list to pick from) and "Read now". The work goes on if you leave the screen. */
+    fun scan(context: Context, store: Store, list: Boolean = false) {
         work.launch {
-            val meter = store.meterAddr()
-            val list = listen(context, 8000) ?: return@launch
-            val hit = list.firstOrNull { it.addr == meter }
-            if (hit != null) keep(hit.copy(at = System.currentTimeMillis()))
-            found = if (meter != null && hit != null) null else list
-            if (meter != null && hit == null) message = "Didn't hear your meter this time. Hold the phone nearer and try again, or pick it again below."
+            val meter = store.meterAddr(); val out = outAddr
+            val heard = listen(context, 8000) ?: return@launch
+            val now = System.currentTimeMillis()
+            val hit = heard.firstOrNull { it.addr == meter }
+            val hitOut = heard.firstOrNull { it.addr == out }
+            if (hit != null) keep(hit.copy(at = now))
+            if (hitOut != null) keepOut(hitOut.copy(at = now))
+            val missed = (meter != null && hit == null) || (out != null && hitOut == null)
+            found = if (list || (meter == null && out == null) || missed) heard else null
+            if (missed) message = "Didn't hear " + (if (meter != null && hit == null && out != null && hitOut == null) "your meters" else if (meter != null && hit == null) "your room meter" else "your outdoor meter") +
+                " this time. Hold the phone nearer and try again, or pick it again below."
         }
     }
 
-    /** Refresh the reading of your meter, quietly: at most every 10 minutes, when the app is open. Never asks for a permission. */
+    /** Refresh the readings of your meters, quietly: at most every 10 minutes, when the app is open. Never asks for a permission. */
     fun refresh(context: Context, store: Store) {
         load(context)
-        val addr = store.meterAddr() ?: return
-        val had = last
-        if (had != null && had.addr == addr && System.currentTimeMillis() - had.at < 10 * 60_000) return
+        val addr = store.meterAddr(); val out = outAddr
+        if (addr == null && out == null) return
+        val now = System.currentTimeMillis()
+        fun recent(r: RoomReading?, a: String?) = a == null || (r != null && r.addr == a && now - r.at < 10 * 60_000)
+        if (recent(last, addr) && recent(lastOut, out)) return
         if (context.checkSelfPermission(scanPermission) != PackageManager.PERMISSION_GRANTED) return
         work.launch {
-            val hit = listen(context, 6000)?.firstOrNull { it.addr == addr }
+            val heard = listen(context, 6000)
             message = ""
-            if (hit != null) keep(hit.copy(at = System.currentTimeMillis()))
+            heard?.firstOrNull { it.addr == addr }?.let { keep(it.copy(at = System.currentTimeMillis())) }
+            heard?.firstOrNull { it.addr == out }?.let { keepOut(it.copy(at = System.currentTimeMillis())) }
         }
+    }
+
+    /** Use this meter as the outdoor one (and not as the room one). */
+    fun pickOut(store: Store, r: RoomReading) {
+        if (store.meterAddr() == r.addr) { store.hpSet("meter" to null); keep(null) }
+        outAddr = r.addr
+        prefs?.edit()?.putString("out-meter", r.addr)?.apply()
+        keepOut(r.copy(at = System.currentTimeMillis()))
+        message = ""
+    }
+
+    fun removeOut() {
+        outAddr = null
+        prefs?.edit()?.remove("out-meter")?.apply()
+        keepOut(null)
     }
 
     fun pick(store: Store, r: RoomReading) {
+        if (outAddr == r.addr) removeOut()
         store.hpSet("meter" to JSONObject().put("addr", r.addr).put("name", r.model))
         keep(r.copy(at = System.currentTimeMillis()))
-        found = null; message = ""
+        message = ""
     }
 
     fun remove(store: Store) {
@@ -225,6 +259,12 @@ fun Store.meterAddr(): String? = hp().optJSONObject("meter")?.optString("addr")?
 /** The last reading of your meter, while it is under 3 hours old. */
 fun Store.roomFresh(now: Long = System.currentTimeMillis()): RoomReading? =
     RoomMeter.last?.takeIf { it.addr == meterAddr() && now - it.at < 3 * 3600_000 }
+
+/** The outdoor meter's last reading, while it is under 3 hours old. */
+fun outFresh(now: Long = System.currentTimeMillis()): RoomReading? = RoomMeter.lastOut?.takeIf { it.addr == RoomMeter.outAddr && now - it.at < 3 * 3600_000 }
+
+/** "1.6°, 99% humidity" from your outdoor meter, or empty. */
+fun outNow(now: Long = System.currentTimeMillis()): String = outFresh(now)?.let { "${degrees(it.t)}°, ${it.h}% humidity" } ?: ""
 
 /** "21.5°, 48% humidity", or empty. */
 fun Store.roomNow(now: Long = System.currentTimeMillis()): String = roomFresh(now)?.let { "${degrees(it.t)}°, ${it.h}% humidity" } ?: ""

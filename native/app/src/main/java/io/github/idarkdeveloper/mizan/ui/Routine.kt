@@ -168,7 +168,7 @@ fun RoutineScreen(store: Store, content: Content, onWorkout: (start: Boolean) ->
     MealPage(scroll) {
         ScreenHeader("Routine", "${shift?.name ?: "Day off"}: wake $wake, sleep $sleep" +
             if (kind != null) " · preview" else " · ${items.count { done(it) }} of ${items.count { !it.info }} done" +
-            (store.weatherNow().takeIf { day == today && it.isNotEmpty() }?.let { " · outside $it" } ?: "") +
+            ((io.github.idarkdeveloper.mizan.data.outNow().takeIf { it.isNotEmpty() } ?: store.weatherNow()).takeIf { day == today && it.isNotEmpty() }?.let { " · outside $it" } ?: "") +
             (store.roomNow().takeIf { day == today && it.isNotEmpty() }?.let { " · room $it" } ?: ""))
         Segmented(PREVIEWS.map { it.second }, PREVIEWS.indexOfFirst { it.first == preview }, Role.RadioButton) { preview = PREVIEWS[it].first }
         if (kind != null) Column {

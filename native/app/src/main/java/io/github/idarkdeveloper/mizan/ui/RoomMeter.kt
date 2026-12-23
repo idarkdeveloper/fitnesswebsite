@@ -28,6 +28,8 @@ import io.github.idarkdeveloper.mizan.data.RoomMeter
 import io.github.idarkdeveloper.mizan.data.Store
 import io.github.idarkdeveloper.mizan.data.degrees
 import io.github.idarkdeveloper.mizan.data.meterAddr
+import io.github.idarkdeveloper.mizan.data.outFresh
+import io.github.idarkdeveloper.mizan.data.outNow
 import io.github.idarkdeveloper.mizan.data.readAt
 import io.github.idarkdeveloper.mizan.data.roomAdvice
 import io.github.idarkdeveloper.mizan.data.roomFresh
@@ -37,7 +39,7 @@ import io.github.idarkdeveloper.mizan.data.weatherNow
 
 /** Today's header: the weather outside and the room reading, when known (the web app's climateLine). */
 internal fun climateLine(store: Store): String = listOfNotNull(
-    store.weatherNow().takeIf { it.isNotEmpty() }?.let { "Outside $it" },
+    (outNow().takeIf { it.isNotEmpty() } ?: store.weatherNow().takeIf { it.isNotEmpty() })?.let { "Outside $it" },   // your own meter first
     store.roomNow().takeIf { it.isNotEmpty() }?.let { "Room $it" },
 ).joinToString(" · ")
 
@@ -46,7 +48,9 @@ internal fun climateLine(store: Store): String = listOfNotNull(
 internal fun RoomMeterRow(store: Store, open: () -> Unit) {
     val context = LocalContext.current
     LaunchedEffect(Unit) { RoomMeter.load(context) }
-    ListRow("Room thermometer", if (store.meterAddr() != null) store.roomNow().ifEmpty { "No recent reading" } else "SwitchBot meter over Bluetooth", open) { Chevron() }
+    val has = store.meterAddr() != null || RoomMeter.outAddr != null
+    val line = listOfNotNull(store.roomNow().takeIf { it.isNotEmpty() }?.let { "Room $it" }, outNow().takeIf { it.isNotEmpty() }?.let { "Outside $it" }).joinToString(" · ")
+    ListRow("Room & outdoor thermometers", if (has) line.ifEmpty { "No recent reading" } else "SwitchBot meters over Bluetooth", open) { Chevron() }
 }
 
 /** "Room thermometer": Find my meter, Read now, pick from the meters nearby, Stop using this meter. */
@@ -56,18 +60,28 @@ internal fun RoomMeterScreen(store: Store, back: () -> Unit) {
     LaunchedEffect(Unit) { RoomMeter.load(context) }
     DisposableEffect(Unit) { onDispose { RoomMeter.closed() } }
     val ask = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
-        if (granted) RoomMeter.scan(context, store) else RoomMeter.message = RoomMeter.failure("denied")
+        if (granted) RoomMeter.scan(context, store, true) else RoomMeter.message = RoomMeter.failure("denied")
     }
     val meter = store.meterAddr()
+    val out = RoomMeter.outAddr
     val r = store.roomFresh()
+    val o = outFresh()
 
-    ScreenHeader("Room thermometer", "", back)
-    Text("Shows your room's temperature and humidity from a SwitchBot meter. The app listens to what the meter broadcasts over Bluetooth while your phone is near it. No hub, account or internet needed.", color = Garden.Muted, fontSize = 14.sp)
+    ScreenHeader("Thermometers", "", back)
+    Text("Shows the temperature and humidity from your SwitchBot meters: one in your room and, if you have one, one outside. The app listens to what the meters broadcast over Bluetooth while your phone is near them. No hub, account or internet needed.", color = Garden.Muted, fontSize = 14.sp)
 
     if (meter != null) Panel(Modifier.semantics(mergeDescendants = true) { liveRegion = LiveRegionMode.Polite }) {
+        Text("Room", color = Garden.Lilac, fontWeight = FontWeight.Bold, fontSize = 13.sp)
         Text(if (r != null) "${degrees(r.t)}° · ${r.h}% humidity" else "No recent reading", color = Garden.Text, fontWeight = FontWeight.Bold, fontSize = 20.sp)
         Text(if (r != null) r.model + (r.batt?.let { " · battery $it%" } ?: "") + " · read at ${readAt(r.at)}" else "Bring the phone near the meter and tap Read now.", color = Garden.Muted, fontSize = 14.sp)
         r?.let { roomAdvice(it).forEach { line -> Text(line, color = Garden.Text, fontSize = 14.sp, modifier = Modifier.padding(top = 8.dp)) } }
+        TextButton(onClick = { RoomMeter.remove(store); Toasts.show("Room meter removed") }, modifier = Modifier.heightIn(min = 48.dp)) { Text("Stop using this meter", color = Garden.Apricot) }
+    }
+    if (out != null) Panel(Modifier.semantics(mergeDescendants = true) { liveRegion = LiveRegionMode.Polite }) {
+        Text("Outside", color = Garden.Lilac, fontWeight = FontWeight.Bold, fontSize = 13.sp)
+        Text(if (o != null) "${degrees(o.t)}° · ${o.h}% humidity" else "No recent reading", color = Garden.Text, fontWeight = FontWeight.Bold, fontSize = 20.sp)
+        Text(if (o != null) o.model + (o.batt?.let { " · battery $it%" } ?: "") + " · read at ${readAt(o.at)}" else "Bring the phone within reach of the meter and tap Read now.", color = Garden.Muted, fontSize = 14.sp)
+        TextButton(onClick = { RoomMeter.removeOut(); Toasts.show("Outdoor meter removed") }, modifier = Modifier.heightIn(min = 48.dp)) { Text("Stop using this meter", color = Garden.Apricot) }
     }
 
     if (RoomMeter.message.isNotEmpty()) Text(RoomMeter.message, color = Garden.Apricot, modifier = Modifier.semantics { liveRegion = LiveRegionMode.Assertive })
@@ -76,31 +90,25 @@ internal fun RoomMeterScreen(store: Store, back: () -> Unit) {
         if (found.isEmpty()) Text("No SwitchBot meter heard. Hold the phone near the meter and try again.", color = Garden.Muted)
         else {
             GroupLabel("Meters nearby")
+            Text("Match each one to its display, then say where it is.", color = Garden.Muted, fontSize = 14.sp)
             RowGroup(found.map { d ->
                 {
-                    val on = d.addr == meter
-                    val pick = {
-                        RoomMeter.pick(store, d)
-                        Toasts.show("Room thermometer: ${degrees(d.t)}°, ${d.h}%")
-                    }
-                    androidx.compose.foundation.layout.Box(Modifier.selectable(selected = on, role = Role.RadioButton, onClick = pick)) {
-                        ListRow("${degrees(d.t)}° · ${d.h}%", d.model + (d.batt?.let { " · battery $it%" } ?: "") + " · pick the one that matches the meter's display",
-                            leading = { RadioButton(selected = on, onClick = null) })
+                    androidx.compose.foundation.layout.Column {
+                        ListRow("${degrees(d.t)}° · ${d.h}%", d.model + (d.batt?.let { " · battery $it%" } ?: "") + when (d.addr) { meter -> " · your room meter"; out -> " · your outdoor meter"; else -> "" })
+                        androidx.compose.foundation.layout.Row(Modifier.padding(start = 12.dp, bottom = 6.dp)) {
+                            TextButton(enabled = d.addr != meter, onClick = { RoomMeter.pick(store, d); Toasts.show("Room: ${degrees(d.t)}°, ${d.h}%") }, modifier = Modifier.heightIn(min = 48.dp)) { Text("Use for my room") }
+                            TextButton(enabled = d.addr != out, onClick = { RoomMeter.pickOut(store, d); Toasts.show("Outside: ${degrees(d.t)}°, ${d.h}%") }, modifier = Modifier.heightIn(min = 48.dp)) { Text("Use for outside") }
+                        }
                     }
                 }
             })
         }
     }
 
-    Button(
-        enabled = !RoomMeter.busy,
-        modifier = Modifier.fillMaxWidth().heightIn(min = 52.dp),
-        onClick = {
-            if (context.checkSelfPermission(scanPermission) == PackageManager.PERMISSION_GRANTED) RoomMeter.scan(context, store) else ask.launch(scanPermission)
-        },
-    ) { Text(if (RoomMeter.busy) "Listening…" else if (meter != null) "Read now" else "Find my meter", fontWeight = FontWeight.Bold, fontSize = 17.sp) }
-
-    if (meter != null) TextButton(onClick = { RoomMeter.remove(store); Toasts.show("Room thermometer removed"); back() }, modifier = Modifier.heightIn(min = 48.dp)) {
-        Text("Stop using this meter", color = Garden.Apricot)
+    val any = meter != null || out != null
+    fun listen(list: Boolean) { if (context.checkSelfPermission(scanPermission) == PackageManager.PERMISSION_GRANTED) RoomMeter.scan(context, store, list) else ask.launch(scanPermission) }
+    Button(enabled = !RoomMeter.busy, modifier = Modifier.fillMaxWidth().heightIn(min = 52.dp), onClick = { listen(!any) }) {
+        Text(if (RoomMeter.busy) "Listening…" else if (any) "Read now" else "Find my meters", fontWeight = FontWeight.Bold, fontSize = 17.sp)
     }
+    if (any) TextButton(enabled = !RoomMeter.busy, onClick = { listen(true) }, modifier = Modifier.heightIn(min = 48.dp)) { Text(if (meter != null && out != null) "Choose different meters" else "Add another meter", color = Garden.Apricot) }
 }

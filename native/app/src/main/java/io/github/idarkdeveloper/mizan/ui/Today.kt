@@ -79,7 +79,6 @@ import io.github.idarkdeveloper.mizan.data.average7
 import io.github.idarkdeveloper.mizan.data.firstOf
 import io.github.idarkdeveloper.mizan.data.latestOn
 import io.github.idarkdeveloper.mizan.data.str
-import io.github.idarkdeveloper.mizan.data.weatherNow
 import io.github.idarkdeveloper.mizan.data.weeklyRate
 import io.github.idarkdeveloper.mizan.data.weighIns
 import java.time.LocalDate
@@ -166,7 +165,7 @@ fun TodayScreen(store: Store, content: Content, onRoutine: () -> Unit, onWorkout
             // and one plant for each of your first three habits
             ) + store.lifeList("hab:").take(3).map { (id, h) -> h.str("name").split(' ').first().take(8) to (if (store.get(day, "rt:hab:$id") == 1f) 1f else 0f) },
             streak = streak.current,
-            climate = store.weatherNow().let { if (it.isEmpty()) "" else "Outside $it" },
+            climate = climateLine(store),
             onName = { naming = true },
             onStreak = { streakInfo = !streakInfo },
             onCare = { inner = "care" },

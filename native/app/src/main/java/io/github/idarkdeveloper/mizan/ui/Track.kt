@@ -554,13 +554,13 @@ private fun CompView(store: Store, body: BodyFields, start: String, done: () -> 
     var day by rememberSaveable { mutableStateOf(start) }
     ScreenHeader("Body fat & muscle", "", done)
     DateRow(day) { day = it }
-    Text("Copy the numbers from your scale's app. Fill in what you have; empty fields are left out.", color = Garden.Muted, fontSize = 14.sp)
+    Text(if (SharedReport.prefill != null) SharedReport.NOTE else "Copy the numbers from your scale's app. Fill in what you have; empty fields are left out.", color = Garden.Muted, fontSize = 14.sp)
     key(day) {
         val all = listOf(CompField("weight", "Weight", "kg", 30f, 350f, true)) + body.comp + body.compMore
         fun fmt(f: CompField, v: Float) = if (f.whole) Math.round(v).toString() else one(v)
         val initial = remember { all.associate { f -> f.key to (store.get(day, f.key)?.let { fmt(f, it) } ?: "") } }
-        val texts = remember { mutableStateMapOf<String, String>().apply { putAll(initial) } }
-        var more by rememberSaveable { mutableStateOf(body.compMore.any { store.get(day, it.key) != null }) }
+        val texts = remember { mutableStateMapOf<String, String>().apply { putAll(initial); putAll(SharedReport.texts(all)) } }
+        var more by rememberSaveable { mutableStateOf(body.compMore.any { store.get(day, it.key) != null || it.key in SharedReport.texts(all) }) }
         var error by remember { mutableStateOf("") }
         fun boxes(list: List<CompField>) = list.map { f -> Triple(f.key, f.label + if (f.unit.isNotEmpty()) " (${f.unit})" else "", store.latestOn(f.key, day)?.let { fmt(f, it.second) } ?: "") }
         PairedInputs(boxes(all.take(4)), texts)
@@ -577,7 +577,8 @@ private fun CompView(store: Store, body: BodyFields, start: String, done: () -> 
             }
         }
     }
-    TextButton(onClick = history, modifier = Modifier.heightIn(min = 48.dp)) { Text("See all dates") }
+    SharedReportCopy()
+    TextButton(onClick = { SharedReport.movedOn(); history() }, modifier = Modifier.heightIn(min = 48.dp)) { Text("See all dates") }
 }
 
 private fun trimmed(v: Float) = if (v % 1f == 0f) v.toInt().toString() else v.toString()

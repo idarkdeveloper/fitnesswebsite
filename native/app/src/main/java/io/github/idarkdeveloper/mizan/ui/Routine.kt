@@ -67,6 +67,7 @@ import io.github.idarkdeveloper.mizan.data.planLogged
 import io.github.idarkdeveloper.mizan.data.prayerCfg
 import io.github.idarkdeveloper.mizan.data.str
 import io.github.idarkdeveloper.mizan.data.timelineShift
+import io.github.idarkdeveloper.mizan.data.roomNow
 import io.github.idarkdeveloper.mizan.data.todayKey
 import io.github.idarkdeveloper.mizan.data.weatherNow
 import io.github.idarkdeveloper.mizan.data.weatherPlace
@@ -167,7 +168,8 @@ fun RoutineScreen(store: Store, content: Content, onWorkout: (start: Boolean) ->
     MealPage(scroll) {
         ScreenHeader("Routine", "${shift?.name ?: "Day off"}: wake $wake, sleep $sleep" +
             if (kind != null) " · preview" else " · ${items.count { done(it) }} of ${items.count { !it.info }} done" +
-            (store.weatherNow().takeIf { day == today && it.isNotEmpty() }?.let { " · outside $it" } ?: ""))
+            (store.weatherNow().takeIf { day == today && it.isNotEmpty() }?.let { " · outside $it" } ?: "") +
+            (store.roomNow().takeIf { day == today && it.isNotEmpty() }?.let { " · room $it" } ?: ""))
         Segmented(PREVIEWS.map { it.second }, PREVIEWS.indexOfFirst { it.first == preview }, Role.RadioButton) { preview = PREVIEWS[it].first }
         if (kind != null) Column {
             Text("How ${if (kind == "off") "a day off" else "an ${if (kind == "morning") "early" else "late"}-shift day"} goes. Tap \"This day\" to tick things off.", color = Garden.Muted, fontSize = 14.sp)

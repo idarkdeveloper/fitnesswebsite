@@ -36,6 +36,7 @@ class MainActivity : ComponentActivity() {
         // One Store for the whole process, so a sync that is still running writes to the same data the screens show.
         store = shared ?: Store(applicationContext).also { shared = it }
         content = Content(applicationContext)
+        io.github.idarkdeveloper.mizan.data.RoomMeter.load(applicationContext)
         if (savedInstanceState == null) { openTab = tabOf(intent); signInFrom(intent); privacyFrom(intent) }
         content.plan?.let { g -> store.seedPlan(g.goalKg, (g.phase(g.weekOf(todayKey()).coerceIn(1, g.weeks)) ?: g.phases.first()).steps) }
         Reminders.schedule(this, store, content)
@@ -61,6 +62,7 @@ class MainActivity : ComponentActivity() {
         super.onResume()
         store.reload()
         DayWidget.refresh(this)
+        io.github.idarkdeveloper.mizan.data.RoomMeter.refresh(applicationContext, store)
         lifecycleScope.launch(kotlinx.coroutines.Dispatchers.IO) { io.github.idarkdeveloper.mizan.data.AppUpdate.check(applicationContext) }
         if (store.healthConnected) lifecycleScope.launch { Health.read(applicationContext, store) }
     }

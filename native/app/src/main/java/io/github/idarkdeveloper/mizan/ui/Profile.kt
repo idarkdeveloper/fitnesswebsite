@@ -71,6 +71,7 @@ internal fun ProfileScreen(store: Store, content: Content, back: () -> Unit, onA
         BackHandler { up() }
         MealPage {
             when (page) {
+                "room" -> RoomMeterScreen(store, up)
                 "you" -> YouPage(store, up, onAccount)
                 "routine" -> RoutinePicker(content.training(store), up)
                 "days" -> DaysPage(content.training(store), up)
@@ -168,6 +169,7 @@ internal fun ProfileScreen(store: Store, content: Content, back: () -> Unit, onA
             { ListRow("Galaxy Watch & Samsung Health", when { !Health.available(context) -> "Health Connect is not available on this phone"; store.healthConnected -> healthNote.ifEmpty { "Health Connect · connected, read when you open the app" }; else -> "Not connected" }, {
                 if (Health.available(context)) { if (store.healthConnected) { store.changeHealth(false); healthNote = "" } else askHealth.launch(Health.permissions) }
             }, leading = { Tick(store.healthConnected) }) },
+            { RoomMeterRow(store) { page = "room" } },
             { ListRow("Home screen widget", "My day and your water at a glance", { page = "widget" }) { Chevron() } },
         ))
 

@@ -2337,3 +2337,15 @@ a.list-item { text-decoration: none; color: inherit; }
 .tile-jug .jug { width: 56px; height: 46px; }
 .q-tile .v, .big-v, .num-lg { transform-origin: left center; }
 .q-tile .v { display: inline-block; }
+
+/* ---------- Laptop and desktop (1200px and wider) ----------
+   Today uses the width: the day on the left (garden, My day, mood, workout, week, plan), the numbers on the
+   right (food, weight, steps, sleep, water). Below 1200px the two wrappers do nothing. */
+.today-cols, .today-main, .today-side { display: contents; }
+@media (min-width: 1200px) {
+  body[data-route="today"] .page { max-width: 1180px; }
+  .today-cols { display: grid; grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr); gap: var(--space-6); align-items: start; }
+  .today-main, .today-side { display: block; min-width: 0; }
+  .today-side > .sec-head:first-child { margin-top: 0; }
+  .today-side .q-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}

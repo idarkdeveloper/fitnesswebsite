@@ -1065,9 +1065,10 @@ VIEWS.today = () => {
     careToday.length ? { label: 'Care', p: careToday.filter((id) => careDone(tk, id)).length / careToday.length } : null,
     ...(window.PF_LIFE ? window.PF_LIFE.plants(tk) : []),
   ].filter(Boolean);
-  const gardenW = Math.min(760, innerWidth - (innerWidth >= 960 ? 304 : 32));
+  // Laptop and desktop (1200px and wider): Today is two columns, so the garden is as wide as the left one.
+  const gardenW = innerWidth >= 1200 ? Math.round((Math.min(1180, innerWidth - 304) - 24) * 1.15 / 2.15) : Math.min(760, innerWidth - (innerWidth >= 960 ? 304 : 32));
 
-  return `
+  return `<div class="today-cols"><div class="today-main">
     <section class="garden-hero" style="background-color:${window.PF_GARDEN ? window.PF_GARDEN.sky(new Date().getHours()).c[0] : '#1d1a3d'}">
       ${window.PF_GARDEN ? window.PF_GARDEN.scene(plants, { width: gardenW, grow: lastRouteKey !== location.hash, bloomed: gardenBloomed(plants) }) : ''}
       <div class="today-head">
@@ -1085,6 +1086,7 @@ VIEWS.today = () => {
     ${goalPlanCard(tk)}
     ${!state.workouts.length && !state.seenIntro ? `<div class="intro-wrap mt-3"><button class="intro-row" data-action="intro-sheet">${icon('chart')}<span class="grow">New here? <b>How levels work</b></span>${icon('chevR')}</button><button class="icon-btn round bare intro-x" data-action="intro-dismiss" aria-label="Hide this tip">${icon('x')}</button></div>` : ''}
 
+    </div><div class="today-side">
     <div class="sec-head"><h2 class="h2 m-0">${isToday ? 'Today at a glance' : 'Log'}</h2><span class="row gap-3"><button class="link-btn small" data-action="habit-history" data-f="steps">Trends</button><a class="link-btn small" href="#/track">Daily log</a></span></div>
     <section class="card food-sum" aria-label="Food today">
       <div class="food-head">
@@ -1110,8 +1112,12 @@ VIEWS.today = () => {
         `<button class="q-chip" data-action="track-water-add" data-ml="250" data-today="1" aria-label="Add a glass of water, 250 millilitres">${icon('plus')} 250 ml</button>`,
         `<span class="water-scene tile-jug">${waterScene(water || 0, wg)}</span>`)}
     </div>
-    ${watchLine(tk)}`;
+    ${watchLine(tk)}
+    </div></div>`;
 };
+/* A laptop window dragged across 1200px switches Today between one and two columns: draw it again for the garden's width. */
+let wasWide = innerWidth >= 1200;
+addEventListener('resize', () => { const wide = innerWidth >= 1200; if (wide !== wasWide) { wasWide = wide; if (document.body.dataset.route === 'today') rerender(); } });
 /* Exercise section: two tabs, Exercises (the picture grid) and Progress (strength, body, steps & sleep, workouts). */
 let exSection = 'list';
 const exSectionTabs = () => `<div class="segmented mt-3" role="tablist" aria-label="Exercise section" style="--n:2;--i:${exSection === 'list' ? 0 : 1}">

@@ -73,7 +73,7 @@ class LookParityTest {
     @Test fun screensInEveryTheme() {
         val day = todayKey()
         val store = Store(rule.activity)
-        store.rename("Affaf")
+        store.rename("Sam")
         store.set(day, "weight", 112.7f); store.changeGoalWeight(85f); store.set(day, "steps", 4200f)
         store.lifePut("m:m1", obj("label" to "Groceries", "amount" to 340.0, "kind" to "out", "day" to day))
         store.lifePut("cfg", obj("budget" to 300.0))

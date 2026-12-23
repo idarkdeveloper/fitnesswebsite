@@ -468,3 +468,16 @@ Old: `life.js` (whole file). New: `ui/More.kt`. This is the area closest to pari
 
 ## Not determined
 Nothing was run on a device, so visual spacing and runtime behaviour (notification timing, Health Connect, widget) are from code only. Files in `native/` were changing during the audit; re-check B-items and TD17/TD19 against the final commit.
+
+## 17. Ramadan and fasting (`plus.js`, added after the audit)
+
+| Item | Status |
+|---|---|
+| Umm al-Qura calendar, own shift of -1, 0 or +1 day | done (`data/Fasting.kt`, `HijrahDate`; same dates as the web for 2024 to 2035) |
+| Fasting day in Routine (`fastDay`, iftar and fast start pinned) | done (`data/Timeline.kt`; fixtures compare item for item) |
+| "Ramadan and fasting" screen, More row | done (`ui/Fasting.kt`) |
+| Today card, "Not fasting today", heads-up 14 days before | done |
+| Note on the Meal plan's day card | done (the whole note opens Routine) |
+| No water reminders while fasting | done (`data/Reminders.kt`); notification delivery needs a real phone |
+| Storage and sync: `hprofile.ramadan`, `hlog` `<day>\|fast` | done (allow-list version 3) |
+| Fasts in the weekly report | part of the weekly report, not of this section |

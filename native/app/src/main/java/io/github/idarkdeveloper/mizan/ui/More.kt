@@ -20,6 +20,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Cloud
+import androidx.compose.material.icons.outlined.DarkMode
 import androidx.compose.material.icons.automirrored.outlined.TrendingUp
 import androidx.compose.material.icons.outlined.Yard
 import androidx.compose.material.icons.automirrored.outlined.KeyboardArrowLeft
@@ -107,6 +108,7 @@ import java.io.ByteArrayInputStream
 import java.io.ByteArrayOutputStream
 import io.github.idarkdeveloper.mizan.data.Cloud
 import io.github.idarkdeveloper.mizan.data.Content
+import io.github.idarkdeveloper.mizan.data.isFast
 import io.github.idarkdeveloper.mizan.data.Store
 import io.github.idarkdeveloper.mizan.data.newId
 import io.github.idarkdeveloper.mizan.data.obj
@@ -153,6 +155,7 @@ fun MoreSection(store: Store, content: Content, route: String, go: (String) -> U
         "reset" -> ResetScreen(store, back)
         "areas" -> AreasScreen(store, back) { go("goals") }
         "breathe" -> BreatheScreen(back)
+        "fasting" -> Page { FastingScreen(store, content, back) }
         "widget" -> WidgetScreen(store, content, back)
         "profile" -> ProfileScreen(store, content, back) { go("account") }
         "account" -> AccountScreen(store, remember(content) { Cloud(content.syncUrl, content.syncKey) }, back)
@@ -176,6 +179,7 @@ private fun MoreMenu(store: Store, go: (String) -> Unit) {
         RowGroup(listOf(
             { ListRow("Journal", mood?.let { "Today: ${MOODS[it]}" } ?: "How are you, really?", { go("journal") }, leading = { IconBadge(Icons.Outlined.Edit) }) { Chevron() } },
             { ListRow("Calendar", if (coming > 0) "$coming coming up" else "Appointments and plans, shown in your Routine", { go("calendar") }, leading = { IconBadge(Icons.Outlined.CalendarMonth) }) { Chevron() } },
+            { ListRow("Ramadan and fasting", if (store.isFast(today)) "Fasting today" else "Suhoor, iftar and days to make up", { go("fasting") }, leading = { IconBadge(Icons.Outlined.DarkMode) }) { Chevron() } },
             { ListRow("My habits", if (habits > 0) "$habits of your own in My day" else "Add your own, like reading or calling family", { go("habits") }, leading = { IconBadge(Icons.Outlined.CheckCircle) }) { Chevron() } },
         ))
         GroupLabel("Plan and reflect")

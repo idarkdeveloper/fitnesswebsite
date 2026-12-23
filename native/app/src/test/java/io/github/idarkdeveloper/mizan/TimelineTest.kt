@@ -3,6 +3,8 @@ package io.github.idarkdeveloper.mizan
 import androidx.activity.ComponentActivity
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import io.github.idarkdeveloper.mizan.data.Content
+import io.github.idarkdeveloper.mizan.data.Ramadan
+import io.github.idarkdeveloper.mizan.data.ramadanCalc
 import io.github.idarkdeveloper.mizan.data.Store
 import io.github.idarkdeveloper.mizan.data.dayTimeline
 import io.github.idarkdeveloper.mizan.data.dayTimes
@@ -44,6 +46,16 @@ class TimelineTest {
         }
     }
 
+    /** HijrahDate against the browser's islamic-umalqura calendar, for every day of 2024 to 2035. */
+    @Test fun ramadanDatesMatchTheWebApp() {
+        val list = web.getJSONArray("calendar").let { a -> (0 until a.length()).map { a.getJSONArray(it).let { r -> Ramadan(r.getString(0), r.getString(1), r.getInt(2)) } } }
+        var day = LocalDate.of(2024, 1, 1)
+        while (day.year <= 2035) {
+            assertEquals(day.toString(), list.first { it.end >= day.toString() }, ramadanCalc(day.toString()))
+            day = day.plusDays(1)
+        }
+    }
+
     @Test fun timelinesMatchTheWebApp() {
         val store = Store(rule.activity); val content = Content(rule.activity)
         val cases = web.getJSONArray("cases")
@@ -74,11 +86,12 @@ class TimelineTest {
     private fun setUp(store: Store, c: JSONObject) {
         store.reset()
         val hp = c.getJSONObject("hp")
-        store.changeGoals(steps = hp.getInt("stepGoal").toFloat())
+        store.changeGoals(steps = hp.getInt("stepGoal").toFloat(), water = hp.optInt("waterGoal", 2500).toFloat())
         for (k in hp.keys()) store.hpSet(k to hp.get(k))
         val days = c.getJSONArray("trainingDays")
         store.lifePut("cfg", obj("trainingDays" to JSONArray((0 until days.length()).map { days.getInt(it).let { d -> if (d == 0) 7 else d } }.sorted())))
         val life = c.getJSONObject("life")
         for (k in life.keys()) store.lifePut(k, life.getJSONObject(k))
+        c.optJSONObject("log")?.let { log -> for (k in log.keys()) store.set(k.substringBefore('|'), k.substringAfter('|'), log.getDouble(k).toFloat()) }   // fasting days
     }
 }

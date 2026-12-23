@@ -85,7 +85,7 @@ fun MizanApp(store: Store, content: Content, openTab: Int? = null, onOpened: () 
     var startWorkout by rememberSaveable { mutableStateOf(false) }
     remember { store.seedFoods(content.quickFoods) }
     remember { Toasts.clear() }   // a message left from an earlier launch must not cover the new screen
-    LaunchedEffect(openTab) { openTab?.let { tab = it; onOpened() } }   // a tapped reminder
+    LaunchedEffect(openTab) { openTab?.let { SharedReport.close(); tab = it; onOpened() } }   // a tapped reminder
 
     fun go(route: String) { val at = path.split("/"); path = (if (route in at) at.subList(0, at.indexOf(route) + 1) else at + route).joinToString("/") }
     // A screen opened straight from another tab (the journal from Today) goes back to that tab.
@@ -94,6 +94,7 @@ fun MizanApp(store: Store, content: Content, openTab: Int? = null, onOpened: () 
     fun pick(i: Int) {
         if (i == tab) again++                                      // back to the top of this section
         if (i == 5) path = "more"
+        SharedReport.close()
         tab = i
     }
 
@@ -154,7 +155,7 @@ fun MizanApp(store: Store, content: Content, openTab: Int? = null, onOpened: () 
                     Box(Modifier.fillMaxSize().graphicsLayer { alpha = rise.value; translationY = (1f - rise.value) * 12.dp.toPx() }) {
                         // A device that just signed in shows the page's shape until the account's data arrives, 8 s at most.
                         var waited by remember { mutableStateOf(false) }
-                        if (tab in listOf(0, 2, 4) && !waited && firstPull(store)) {
+                        if (SharedReport.active != null) SharedReportHost(store, content) else if (tab in listOf(0, 2, 4) && !waited && firstPull(store)) {
                             LaunchedEffect(Unit) { delay(8000); waited = true }
                             SkeletonPage()
                         } else when (tab) {

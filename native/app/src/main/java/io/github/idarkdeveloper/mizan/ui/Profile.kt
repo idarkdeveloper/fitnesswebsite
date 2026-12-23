@@ -74,6 +74,7 @@ internal fun ProfileScreen(store: Store, content: Content, back: () -> Unit, onA
         BackHandler { up() }
         MealPage {
             when (page) {
+                "room" -> RoomMeterScreen(store, up)
                 "you" -> YouPage(store, up, onAccount)
                 "routine" -> RoutinePicker(content.training(store), up)
                 "days" -> DaysPage(content.training(store), up)
@@ -173,6 +174,7 @@ internal fun ProfileScreen(store: Store, content: Content, back: () -> Unit, onA
         GroupLabel("Watch & health")
         RowGroup(listOf(
             { ListRow("Galaxy Watch & Samsung Health", healthLine(store, Health.available(context)), { page = "health" }) { Chevron() } },
+            { RoomMeterRow(store) { page = "room" } },
             { ListRow("Home screen widget", "My day and your water at a glance", { page = "widget" }) { Chevron() } },
         ))
 

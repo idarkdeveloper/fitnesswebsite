@@ -47,8 +47,15 @@ window.PF_LIFE = (() => {
       <div class="list-group">
         ${link('#/journal', 'edit', 'Journal', j.mood != null ? `Today: ${MOODS[j.mood]}` : 'How are you, really?')}
         ${link('#/calendar', 'calendar', 'Calendar', up ? `${up} coming up` : 'Appointments and plans, shown in your Routine')}
+        ${window.PF_PLUS ? link('#/fasting', 'moon', 'Ramadan and fasting', window.PF_PLUS.isFast(tk) ? 'Fasting today' : 'Suhoor, iftar and days to make up') : ''}
         ${btn('life-habits', 'check', 'My habits', hs ? `${hs} of your own in My day` : 'Add your own, like reading or calling family')}
       </div>
+      ${window.PF_PLUS ? `<h2 class="group-label">Your progress</h2>
+      <div class="list-group">
+        ${link('#/report', 'chart', 'Weekly report', 'Your week against the one before')}
+        ${link('#/records', 'award', 'Strength records', 'Best sets and weight moved')}
+        ${link('#/photos', 'user', 'Progress photos', 'Before and after, only on this device')}
+      </div>` : ''}
       <h2 class="group-label">Plan and reflect</h2>
       <div class="list-group">
         ${link('#/goals', 'trophy', 'Goals', 'What you are working towards')}

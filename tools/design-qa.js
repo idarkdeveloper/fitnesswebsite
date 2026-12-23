@@ -22,7 +22,7 @@ const BASE = (process.argv[2] || 'http://localhost:8765/').replace(/\/?$/, '/');
 const OUT = process.argv[3] || 'design-qa';
 const PHONES = [['Galaxy S24', devices['Galaxy S24']], ['Galaxy S8', devices['Galaxy S8']], ['Pixel 7', devices['Pixel 7']]];
 const TEXT_SIZES = [1, 1.3, 1.6, 2];                  // Android font size setting, up to the largest (200%)
-const SCREENS = ['', 'track', 'track/body', 'track/habits', 'movements', 'category/pushups', 'category/db-bench', 'exercise/wall-pushups', 'progress', 'profile', 'plan', 'exercises/progress', 'meals', 'meals/grocery', 'care/skin', 'care/cleaning', 'care/products', 'care/teeth', 'routine', 'more', 'journal', 'calendar', 'goals', 'library', 'money', 'vision', 'notes', 'reset', 'areas', 'breathe'];
+const SCREENS = ['', 'track', 'track/body', 'track/habits', 'movements', 'category/pushups', 'category/db-bench', 'exercise/wall-pushups', 'progress', 'profile', 'plan', 'exercises/progress', 'meals', 'meals/grocery', 'care/skin', 'care/cleaning', 'care/products', 'care/teeth', 'routine', 'more', 'journal', 'calendar', 'goals', 'library', 'money', 'vision', 'notes', 'reset', 'areas', 'breathe', 'report', 'fasting', 'records', 'photos'];
 // [name, button that opens it, screen it is on (default Today)]
 const SHEETS = [['Trends sheet', '[data-action="habit-history"]'], ['Add food sheet', '[data-action="track-food"]'],
   ["Foods you don't eat sheet", '[data-action="dislike-sheet"]', 'plan'], ['Body fat & muscle sheet', '[data-action="comp-log"]', 'track/body'],
@@ -45,8 +45,8 @@ async function check(p, label, scale) {
     // 2. targets
     for (const el of scope.querySelectorAll('button, a[href], input:not([type=hidden]), select, [role=tab], [role=switch]')) {
       if (!visible(el)) continue;
-      // A checkbox or radio inside its <label>: the whole label is the target.
-      const r = (el.matches('input[type=checkbox], input[type=radio]') && el.closest('label') ? el.closest('label') : el).getBoundingClientRect();
+      // A checkbox, radio or file field inside its <label>: the whole label is the target.
+      const r = (el.matches('input[type=checkbox], input[type=radio], input[type=file]') && el.closest('label') ? el.closest('label') : el).getBoundingClientRect();
       const inline = el.tagName === 'A' && getComputedStyle(el).display === 'inline';
       if (!inline && (r.width < 24 || r.height < 24)) out.push(['targets', `"${name(el)}" is ${Math.round(r.width)} x ${Math.round(r.height)} px`]);
     }

@@ -1,0 +1,66 @@
+/* Tests of plus.js (weekly report, fasting, records, photos) in the real website.
+   Run: python3 -m http.server 8765 &   then   node tools/test-plus.js */
+const { chromium } = require('playwright');
+const assert = require('assert');
+const BASE = process.env.BASE || 'http://localhost:8765/index.html';
+(async () => {
+  const b = await chromium.launch(); let n = 0;
+  const ok = (name, a, e) => { assert.deepStrictEqual(a, e, name); n++; };
+  const c = await b.newContext({ timezoneId: 'Europe/Berlin', viewport: { width: 412, height: 900 }, reducedMotion: 'reduce' });
+  const p = await c.newPage(), errs = []; p.on('pageerror', (e) => errs.push(e.message));
+  await p.clock.install({ time: new Date('2027-02-10T12:00:00') });       // a Wednesday in Ramadan
+  await p.goto(BASE); await p.clock.runFor(800);
+  const go = async (r) => { await p.evaluate(() => save()); await p.goto(`${BASE}#/${r}`); await p.reload(); await p.clock.runFor(600); };
+
+  // Dates: Umm al-Qura, with your own shift
+  ok('Ramadan 2027', await p.evaluate(() => PF_PLUS.ramadan('2026-12-24')), { start: '2027-02-08', end: '2027-03-08', days: 29 });
+  ok('off by default', await p.evaluate(() => PF_PLUS.isFast('2027-02-10')), false);
+  await p.evaluate(() => { state.hprofile.prayer = { on: true, method: 'mwl', asr: 'hanafi', lat: 52.52, lon: 13.405, place: 'Berlin' }; state.hprofile.ramadan = { on: true, shift: 1 }; save(); });
+  ok('a day later', await p.evaluate(() => [PF_PLUS.isFast('2027-02-08'), PF_PLUS.isFast('2027-02-09'), PF_PLUS.isFast('2027-03-09'), PF_PLUS.isFast('2027-03-10')]), [false, true, true, false]);
+  await p.evaluate(() => { state.hprofile.ramadan.shift = 0; save(); });
+
+  // Every fasting day: nothing to eat or drink between Fajr and Maghrib, meals all still there, iftar on time, work not moved
+  const bad = await p.evaluate(() => { const out = [];
+    for (let k = '2027-02-08'; k <= '2027-03-08'; k = keyAdd(k, 1)) for (const days of [[0, 1, 2, 3, 4, 5, 6], []]) { state.trainingDays = days;
+      const f = PF_PLUS.fastTimes(k), T = dayTimeline(k), at = (x) => T.find((i) => i.key === x), sh = shiftOn(k);
+      for (const i of T) if (i.meal && i.min >= f.fajr && i.min < f.maghrib) out.push(`${k} ${i.title} at ${rtClock(i.min)} during the fast`);
+      if (T.filter((i) => i.meal).length !== 4) out.push(`${k} meals missing`);
+      if (at('iftar').min !== f.maghrib) out.push(`${k} iftar at ${rtClock(at('iftar').min)}`);
+      if (sh && at('leave').min > at('work').min - 15) out.push(`${k} leaves too late, ${rtClock(at('leave').min)}`);
+      if (sh && rtClock(at('work').min) !== SHIFTS[sh].hours.split('–')[0]) out.push(`${k} work moved`);
+      const w = at('workout'); if (w && sh !== 'evening' && Math.abs(w.min + 35 - f.maghrib) > 60) out.push(`${k} workout far from iftar, ${rtClock(w.min)}`);
+      for (const c2 of T.filter((i) => i.cookFor)) if (c2.min >= at(c2.key.replace('cookm:', 'meal:')).min) out.push(`${k} cooks after eating`); }
+    return out; });
+  ok('29 fasting days, with and without training', bad, []);
+  ok('normal after Ramadan', await p.evaluate(() => dayTimeline('2027-03-09').some((i) => i.key === 'iftar')), false);
+  ok('no water reminder while fasting', await p.evaluate(() => ['05:00', '12:00', '17:30'].map((t) => PF_PLUS.dryAt('2027-02-10', toMin(t)))), [false, true, false]);
+
+  // Marking days
+  await go('today'); await p.click('[data-action="fast-mark"][data-v="2"]'); await p.clock.runFor(200);
+  ok('cannot fast today', await p.evaluate(() => [hget('2027-02-10', 'fast'), PF_PLUS.isFast('2027-02-10'), PF_PLUS.owed(), dayTimeline('2027-02-10').some((i) => i.key === 'iftar')]), [2, false, 1, false]);
+  await p.evaluate(() => { hset('2027-02-09', 'fast', 3); save(); }); ok('made up', await p.evaluate(() => PF_PLUS.owed()), 0);
+  await p.evaluate(() => { hset('2027-02-09', 'fast', null); hset('2027-02-10', 'fast', null); save(); });
+
+  // Weekly report
+  const rep = await p.evaluate(() => { for (let i = 0; i < 7; i++) { const d = keyAdd('2027-02-01', i); hset(d, 'steps', 4000 + i * 100); hset(d, 'sleep', 450); hset(d, 'weight', 100); hset(keyAdd(d, -7), 'weight', 101); } hset('2027-02-01', 'water', 2500); save();
+    const w = PF_PLUS.week('2027-02-01'); return { steps: w.steps, weight: w.weight, before: PF_PLUS.week('2027-01-25').weight, water: w.water, waterDays: w.logged.water, focus: PF_PLUS.focus({ ...w, planned: 0 }) }; });
+  ok('week numbers', rep, { steps: 4300, weight: 100, before: 101, water: 2500, waterDays: 1, focus: 'steps' });
+  await go('report'); const txt = await p.textContent('.page');
+  assert(/1\.0 kg down from the week before/.test(txt), 'weight sentence'); assert(/4,300/.test(txt), 'steps'); n += 2;
+
+  // Records
+  const rec = await p.evaluate(() => { const ids = Object.keys(PROG).filter((k) => PROG[k].p.weight === 10), id = ids[0]; const e = (v) => [{ progId: id, level: 1, values: v, passed: false }];
+    state.workouts = [{ id: 'a', at: '2027-02-01T10:00:00Z', routineName: 'x', entries: e([8, 8]) }, { id: 'b', at: '2027-02-08T10:00:00Z', routineName: 'x', entries: e([10, 9]) }]; save();
+    const r = PF_PLUS.records(), per = PROG[id].p.perSide ? 2 : 1; return { best: r.best[0].by[id].v, est: Math.round(r.best[0].est.v * 10) / 10, news: r.news.map((x) => [x.v, x.was]), beat: PF_PLUS.beats(id, 11), same: PF_PLUS.beats(id, 10), first: PF_PLUS.beats('wall-pushups', 50), vol: PF_PLUS.volume(2).map((x) => x.kg / per) }; });
+  ok('records', rec, { best: 10, est: 13.3, news: [[10, 8]], beat: 10, same: null, first: null, vol: [160, 190] });
+
+  // Photos: stored on the device, not in the saved state or a backup, and gone after a reset
+  await go('photos'); await p.waitForSelector('[data-ph-file]', { state: 'attached' });
+  const png = Buffer.from(await p.evaluate(() => { const x = document.createElement('canvas'); x.width = 600; x.height = 800; x.getContext('2d').fillRect(0, 0, 600, 800); return x.toDataURL('image/png').split(',')[1]; }), 'base64');
+  for (const i of [1, 2]) { await p.setInputFiles('[data-ph-file]', { name: 'a.png', mimeType: 'image/png', buffer: png }); await p.waitForFunction((k) => document.querySelectorAll('.ph-th').length === k, i); }
+  ok('compare shown', await p.$$eval('.ph-cmp', (e) => e.length), 2);
+  ok('photo not in saved data', await p.evaluate(() => /image\/jpeg|blob:/.test(JSON.stringify(state)) || Object.keys(localStorage).some((k) => /photo/i.test(k))), false);
+  await p.evaluate(() => PF_PLUS.wipePhotos()); await go('more'); await go('photos'); await p.waitForFunction(() => /No front photos yet/.test(document.body.textContent)); n++;
+  ok('page errors', errs, []);
+  await b.close(); console.log(`${n} passed`);
+})().catch((e) => { console.error('FAILED', e.message); process.exit(1); });

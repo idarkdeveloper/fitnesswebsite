@@ -61,6 +61,8 @@ dependencies {
     implementation("androidx.health.connect:connect-client:1.1.0")
     // Barcodes: Google's own scanner screen (no camera permission here); Play services installs its module.
     implementation("com.google.android.gms:play-services-code-scanner:16.1.0")
+    // "Share to Mizan": reading a scale report's text on the phone (the web-based app uses the same library).
+    implementation("com.google.mlkit:text-recognition:16.0.1")
 
     debugImplementation("androidx.compose.ui:ui-test-manifest")
     testImplementation("junit:junit:4.13.2")

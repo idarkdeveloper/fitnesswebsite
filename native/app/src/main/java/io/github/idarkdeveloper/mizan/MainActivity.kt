@@ -23,6 +23,7 @@ import io.github.idarkdeveloper.mizan.data.todayKey
 import io.github.idarkdeveloper.mizan.ui.Garden
 import io.github.idarkdeveloper.mizan.ui.MizanApp
 import io.github.idarkdeveloper.mizan.ui.MizanTheme
+import io.github.idarkdeveloper.mizan.ui.SharedReport
 import io.github.idarkdeveloper.mizan.ui.profileLink
 
 class MainActivity : ComponentActivity() {
@@ -37,7 +38,7 @@ class MainActivity : ComponentActivity() {
         store = shared ?: Store(applicationContext).also { shared = it }
         content = Content(applicationContext)
         io.github.idarkdeveloper.mizan.data.RoomMeter.load(applicationContext)
-        if (savedInstanceState == null) { openTab = tabOf(intent); signInFrom(intent); privacyFrom(intent) }
+        if (savedInstanceState == null) { openTab = tabOf(intent); signInFrom(intent); privacyFrom(intent); SharedReport.accept(this, intent) }
         content.plan?.let { g -> store.seedPlan(g.goalKg, (g.phase(g.weekOf(todayKey()).coerceIn(1, g.weeks)) ?: g.phases.first()).steps) }
         Reminders.schedule(this, store, content)
         // The meal plan reminder is on from the start, so ask once (Android 13 and newer need your permission)
@@ -84,6 +85,7 @@ class MainActivity : ComponentActivity() {
         tabOf(intent)?.let { openTab = it }
         signInFrom(intent)
         privacyFrom(intent)
+        SharedReport.accept(this, intent)
     }
 
     /** Health Connect asks why the app reads health data: show the privacy text. */

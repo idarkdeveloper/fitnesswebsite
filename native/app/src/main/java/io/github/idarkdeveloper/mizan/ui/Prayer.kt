@@ -32,7 +32,6 @@ import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.core.content.ContextCompat
@@ -78,7 +77,7 @@ internal fun PrayerView(store: Store, content: Content, back: () -> Unit) {
         (listOf("fajr" to "Fajr", "sunrise" to "Sunrise") + data.names.filter { it.first != "fajr" }).forEach { (k, name) ->
             Row(Modifier.fillMaxWidth().semantics(mergeDescendants = true) {}.padding(vertical = 4.dp)) {
                 Text(name, color = if (k == "sunrise") Garden.Muted else Garden.Text, modifier = Modifier.weight(1f))
-                Text(rtClock(today.getValue(k)), color = Garden.Text, fontFamily = FontFamily.Serif, fontSize = 17.sp)
+                Text(rtClock(today.getValue(k)), color = Garden.Text, fontFamily = Garden.Display, fontSize = 17.sp)
             }
         }
         Text(cfg.str("place").ifEmpty { "%.2f, %.2f".format(Locale.UK, cfg.optDouble("lat"), cfg.optDouble("lon")) }, color = Garden.Muted, fontSize = 14.sp)

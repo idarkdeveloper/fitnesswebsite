@@ -40,7 +40,7 @@ class ScreenshotTest {
     @Test fun app() {
         val day = todayKey()
         val store = Store(rule.activity)
-        store.rename("Affaf")
+        store.rename("Sam")
         store.set(day, "weight", 112.7f); store.changeGoalWeight(85f)
         store.set(day, "steps", 4200f); store.set(day, "mood", 3f)
         store.lifePut("g:g1", obj("title" to "Read 24 books", "why" to "Less scrolling", "target" to 24, "value" to 3, "unit" to "books", "at" to 1))
@@ -140,11 +140,11 @@ class ScreenshotTest {
         }
 
         // Account data: a document shaped like the web app's sync document is brought in, and nothing local is lost
-        val (logs, entries) = store.importCloud(org.json.JSONObject("""{"profile":{"name":"Affaf N","theme":"garden"},"hprofile":{"waterGoal":3000,"stepGoal":7000,"goalWeight":85},
+        val (logs, entries) = store.importCloud(org.json.JSONObject("""{"profile":{"name":"Sam R","theme":"garden"},"hprofile":{"waterGoal":3000,"stepGoal":7000,"goalWeight":85},
             "hlog":{"2026-12-01|weight":113.4,"2026-12-01|water":1500},"life":{"n:x1":{"title":"From the web","body":"hello","at":5}},
             "current":{"pushups":2},"levels":{"wall-pushups":3},"routineId":"full-body","trainingDays":[0,2,4]}"""))
         assertEquals(2 to 1, logs to entries)
-        assertEquals(3000f, store.waterGoal); assertEquals("Affaf N", store.name)
+        assertEquals(3000f, store.waterGoal); assertEquals("Sam R", store.name)
         assertEquals(113.4f, Store(rule.activity).get("2026-12-01", "weight"))
         assertEquals("From the web", Store(rule.activity).life("n:x1")!!.optString("title"))
         assertEquals(listOf(2, 4, 7), content.training(store).days)                  // the web's Sunday (0) becomes 7
@@ -155,7 +155,7 @@ class ScreenshotTest {
         rule.onNodeWithContentDescription("Back").performClick()
         rule.onNodeWithText("Profile & settings").performScrollTo().performClick()
         shot("profile")
-        rule.onNodeWithText("Affaf N").performScrollTo().performClick()           // the account card
+        rule.onNodeWithText("Sam R").performScrollTo().performClick()           // the account card
         rule.onNodeWithText("Sign in").performScrollTo().performClick()
         shot("account")
         rule.onNodeWithContentDescription("Back").performClick()

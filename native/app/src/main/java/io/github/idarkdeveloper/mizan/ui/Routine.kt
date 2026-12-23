@@ -45,7 +45,6 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
-import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextDecoration
@@ -212,7 +211,7 @@ fun RoutineScreen(store: Store, content: Content, onWorkout: (start: Boolean) ->
                                 .heightIn(min = 56.dp).padding(start = 2.dp, top = 8.dp, bottom = 8.dp),
                             verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp),
                         ) {
-                            Text(item.time, color = Garden.Lilac, fontFamily = FontFamily.Serif, fontSize = 16.sp, modifier = Modifier.width(46.dp))
+                            Text(item.time, color = Garden.Lilac, fontFamily = Garden.Display, fontSize = 16.sp, modifier = Modifier.width(46.dp))
                             Column(Modifier.weight(1f)) {
                                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
                                     Text(item.title, color = if (ok) Garden.Muted else Garden.Text, fontSize = 17.sp, textDecoration = if (ok) TextDecoration.LineThrough else null, modifier = Modifier.weight(1f, fill = false))

@@ -86,8 +86,8 @@ internal fun FormDialog(
                         }
                     }
                 }
-                error?.let { Text(it, color = Garden.Apricot) }
-                if (onDelete != null) TextButton(onClick = onDelete) { Text("Delete", color = Garden.Apricot) }
+                error?.let { Text(it, color = Garden.Warn) }
+                if (onDelete != null) TextButton(onClick = onDelete) { Text("Delete", color = Garden.Danger) }
             }
         },
         confirmButton = { Button(onClick = { val msg = validate(values); if (msg != null) error = msg else onSave(values.toMap()) }) { Text(confirm) } },

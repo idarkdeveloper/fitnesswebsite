@@ -2295,6 +2295,7 @@ a.list-item { text-decoration: none; color: inherit; }
 .tick svg { width: 16px; height: 16px; }
 .tick.on { background: var(--success); border-color: var(--success); }
 .is-done { color: var(--muted); text-decoration: line-through; }
+.money-grid > .card + .card { margin-top: 0; }
 .money-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: var(--space-3); }
 .board { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--space-3); }
 .pin { position: relative; margin: 0; border-radius: var(--r-sm); overflow: hidden; background: var(--surface); border: 1px solid var(--border); border-top: 4px solid var(--tone); }
@@ -2348,4 +2349,52 @@ a.list-item { text-decoration: none; color: inherit; }
   .today-main, .today-side { display: block; min-width: 0; }
   .today-side > .sec-head:first-child { margin-top: 0; }
   .today-side .q-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+
+/* Every other page on a laptop: cards flow down the left column, then the right. The heading, back row and tabs span both.
+   Tab and reading order stay the order of the page. Workout and Breathe keep one centred column: you follow them step by step. */
+@media (min-width: 1200px) {
+  body:is([data-route="exercises"], [data-route="progress"], [data-route="activity"], [data-route="challenges"], [data-route="movements"], [data-route="category"], [data-route="exercise"], [data-route="meals"], [data-route="plan"], [data-route="care"], [data-route="routine"], [data-route="track"], [data-route="profile"], [data-route="more"], [data-route="journal"], [data-route="calendar"], [data-route="goals"], [data-route="library"], [data-route="money"], [data-route="vision"], [data-route="notes"], [data-route="reset"], [data-route="areas"]) .page { max-width: 1180px; }
+  .page > .segmented:not(.theme-seg), .page > [role="tabpanel"] > .segmented { max-width: 560px; }
+  .page > .btn.block.lg { display: flex; width: fit-content; min-width: 260px; }
+
+  /* Two columns: of the page itself, or of the panel under its tabs */
+  body:is([data-route="profile"], [data-route="more"], [data-route="journal"], [data-route="calendar"], [data-route="goals"], [data-route="library"], [data-route="money"], [data-route="notes"], [data-route="reset"], [data-route="areas"]) .page, body:is([data-route="meals"], [data-route="plan"], [data-route="care"], [data-route="track"]) .page > [role="tabpanel"] { columns: 2; column-gap: var(--space-6); }
+  body:is([data-route="meals"], [data-route="plan"], [data-route="care"], [data-route="track"]) .page > [role="tabpanel"] { margin-top: var(--space-4); }
+  body:is([data-route="profile"], [data-route="more"], [data-route="journal"], [data-route="calendar"], [data-route="goals"], [data-route="library"], [data-route="money"], [data-route="notes"], [data-route="reset"], [data-route="areas"]) .page > :is(.topbar, h1, h1 + p, .btn.block.lg, .money-grid, .row-between) { column-span: all; }
+  body:is([data-route="profile"], [data-route="more"], [data-route="journal"], [data-route="calendar"], [data-route="goals"], [data-route="library"], [data-route="money"], [data-route="notes"], [data-route="reset"], [data-route="areas"]) .page > :is(h1 + p, .btn.block.lg, .money-grid, .row-between) { margin-bottom: var(--space-4); }
+  body:is([data-route="profile"], [data-route="more"], [data-route="journal"], [data-route="calendar"], [data-route="goals"], [data-route="library"], [data-route="money"], [data-route="notes"], [data-route="reset"], [data-route="areas"]) .page > :is(section, .card, .list-group, .theme-seg, .group-label), body:is([data-route="meals"], [data-route="plan"], [data-route="care"], [data-route="track"]) .page > [role="tabpanel"] > * { break-inside: avoid; margin-top: 0; margin-bottom: var(--space-4); }
+  body:is([data-route="profile"], [data-route="more"], [data-route="journal"], [data-route="calendar"], [data-route="goals"], [data-route="library"], [data-route="money"], [data-route="notes"], [data-route="reset"], [data-route="areas"]) .page > .group-label, body:is([data-route="meals"], [data-route="plan"], [data-route="care"], [data-route="track"]) .page > [role="tabpanel"] > :is(h2, .sec-head, .mv-h) { break-after: avoid; margin-bottom: var(--space-2_5); }
+  body:is([data-route="profile"], [data-route="more"], [data-route="journal"], [data-route="calendar"], [data-route="goals"], [data-route="library"], [data-route="money"], [data-route="notes"], [data-route="reset"], [data-route="areas"]) .page > :is(.btn.block.lg, .money-grid, .row-between) { margin-top: 0; }
+
+  /* Meal: the day you log on the left, the plan on the right. Notes: the open note, then the list. */
+  body[data-route="meals"] .page > [role="tabpanel"] > .hist-row + h2, body[data-route="notes"] .page > section + .group-label { break-before: column; }
+
+  /* Routine: the day's list reads down the left half, then the right */
+  body[data-route="routine"] .rt-list { columns: 2; column-gap: var(--space-6); }
+  body[data-route="routine"] .rt-list li { break-inside: avoid; }
+  body[data-route="routine"] .rt-list::before { display: none; }   /* one line per row instead, so both columns have it */
+  body[data-route="routine"] .rt-list li:not(:last-child)::before { content: ""; position: absolute; left: 21px; top: 22px; bottom: 0; width: 2px; background: var(--border-soft); }
+  body[data-route="routine"] .page > .btn.ghost.block { width: fit-content; min-width: 260px; margin-right: var(--space-2); }
+
+  .mv-grid { grid-template-columns: repeat(5, minmax(0, 1fr)); }
+  .board { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+  body[data-route="exercises"] .lad-list { columns: 2; column-gap: var(--space-8); }
+  .lad-row { break-inside: avoid; grid-template-columns: 12px 200px minmax(0, 1fr) 36px; }
+
+  /* Progress: Body, Steps and Workouts in two columns, so the charts keep a readable size (Strength is one wide card) */
+  .page > [role="tabpanel"] > [role="tabpanel"]:not(:has(.lad-list, > .empty)) { columns: 2; column-gap: var(--space-6); margin-top: var(--space-4); }
+  .page > [role="tabpanel"] > [role="tabpanel"]:not(:has(.lad-list, > .empty)) > * { break-inside: avoid; margin-top: 0; margin-bottom: var(--space-4); }
+
+  /* An exercise and its stages: picture on the left, text on the right */
+  body:is([data-route="category"], [data-route="exercise"]) .page { display: grid; column-gap: var(--space-8); align-items: start; }
+  body[data-route="category"] .page { grid-template-columns: minmax(0, 1fr) minmax(0, 1.2fr); grid-template-rows: auto auto auto 1fr; }
+  body[data-route="category"] .page > * { grid-column: 1; min-width: 0; }
+  body[data-route="category"] .page > .topbar { grid-column: 1 / -1; }
+  body[data-route="category"] .page > .cat-hero { width: 100%; }
+  body[data-route="category"] .page > .prog-list { grid-column: 2; grid-row: 2 / span 3; margin-top: 0; }
+  body[data-route="exercise"] .page { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
+  body[data-route="exercise"] .page > * { grid-column: 2; min-width: 0; }
+  body[data-route="exercise"] .page > .ex-hero2 { grid-column: 1; grid-row: 1 / span 20; height: min(560px, calc(100vh - 96px)); position: sticky; top: var(--space-10); }
+  body[data-route="exercise"] .page > .lvl-card { margin-top: 0; }
 }

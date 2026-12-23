@@ -64,6 +64,8 @@ class ScreenshotTest {
         // Exercise: train every day (so today has a session); "Start workout" on Today opens the workout
         val training = content.training(store)
         rule.runOnUiThread { (1..7).filter { it !in training.days }.forEach { training.toggleDay(it) } }
+        rule.onNodeWithText("TODAY'S WORKOUT").performScrollTo()
+        Thread.sleep(1200); shot("today-workout-card")
         rule.onNodeWithText("Start workout").performScrollTo()
         Thread.sleep(1200); shot("today-workout")
         rule.onNodeWithText("Breakfast").performScrollTo().performClick()            // tick a meal on Today

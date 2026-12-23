@@ -1,5 +1,15 @@
 package io.github.idarkdeveloper.mizan.ui
 
+import androidx.compose.material.icons.outlined.FitnessCenter
+import androidx.compose.material.icons.outlined.Check
+import androidx.compose.material.icons.outlined.ChevronRight
+import androidx.compose.material.icons.outlined.ExpandMore
+import androidx.compose.material.icons.outlined.PlayArrow
+import androidx.compose.material.icons.outlined.Timer
+import androidx.compose.ui.graphics.compositeOver
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.material3.ButtonDefaults
+import androidx.compose.foundation.BorderStroke
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
@@ -171,67 +181,89 @@ internal fun WorkoutCard(store: Store, content: Content, day: String, today: Str
     val name = t.plan.name.replace(Regex("\\s*Routine$", RegexOption.IGNORE_CASE), "")
     var all by rememberSaveable { mutableStateOf(false) }
     var rest by rememberSaveable { mutableStateOf(false) }
-    Panel {
-        @Composable fun head(title: String, sub: String) = Row(Modifier.padding(top = 10.dp), verticalAlignment = Alignment.CenterVertically) {
+    // The web app's "feature" card: plum in the Garden theme, green in the others, white ink on both.
+    val garden = Garden.palette.id == "garden"
+    val feature = if (garden) listOf(Color(0xFF6B4A9A), Color(0xFF543A7C), Color(0xFF402B60)) else listOf(Color(0xFF5F7D08), Color(0xFF4A6604), Color(0xFF3A5203))
+    val ink = Color.White; val soft = Color.White.copy(alpha = 0.86f)
+    val ctaInk = if (garden) Color(0xFF2A1F37) else Color(0xFF2C3D02)
+    val line = Color.White.copy(alpha = 0.7f); val fill = Color.White.copy(alpha = 0.12f)
+    Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(24.dp)).background(Brush.linearGradient(feature))) {
+        @Composable fun head(title: String, sub: String) = Row(verticalAlignment = Alignment.CenterVertically) {
             Column(Modifier.weight(1f)) {
-                Text(eyebrow, color = Garden.Lilac, fontWeight = FontWeight.Bold, fontSize = 13.sp)
-                Text(title, style = MaterialTheme.typography.headlineSmall, color = Garden.Text)
-                Text(sub, color = Garden.Muted, fontSize = 14.sp)
+                Text(eyebrow.uppercase(Locale.UK), color = ink, fontWeight = FontWeight.Bold, fontSize = 12.sp, letterSpacing = 1.4.sp)
+                Text(title, style = MaterialTheme.typography.headlineSmall, color = ink, modifier = Modifier.padding(top = 2.dp))
+                Text(sub, color = soft, fontSize = 14.sp)
             }
-            IconButton(onClick = onRoutine) { Icon(Icons.Outlined.Tune, contentDescription = "Adjust routine (${t.plan.name})", tint = Garden.Text) }
+            Box(Modifier.size(48.dp).clip(CircleShape).background(fill).border(1.5.dp, line, CircleShape).clickable(role = Role.Button, onClick = onRoutine)
+                .semantics { contentDescription = "Adjust routine (${t.plan.name})" }, contentAlignment = Alignment.Center) {
+                Icon(Icons.Outlined.Tune, contentDescription = null, tint = ink)
+            }
         }
         if (session.isEmpty()) {
-            head("Rest day", "A walk or some mobility work helps you recover.")
-            Row(Modifier.padding(top = 10.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                OutlinedButton(onClick = onWalk, modifier = Modifier.weight(1f).heightIn(min = 48.dp)) { Text("Log a walk") }
-                OutlinedButton(onClick = { onExercise("mobility") }, modifier = Modifier.weight(1f).heightIn(min = 48.dp)) { Text("10-min mobility") }
+            Column(Modifier.padding(16.dp)) {
+                head("Rest day", "A walk or some mobility work helps you recover.")
+                Row(Modifier.padding(top = 12.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    val outline = ButtonDefaults.outlinedButtonColors(containerColor = fill, contentColor = ink)
+                    OutlinedButton(onClick = onWalk, colors = outline, border = BorderStroke(1.dp, line), modifier = Modifier.weight(1f).heightIn(min = 48.dp)) { Text("Log a walk") }
+                    OutlinedButton(onClick = { onExercise("mobility") }, colors = outline, border = BorderStroke(1.dp, line), modifier = Modifier.weight(1f).heightIn(min = 48.dp)) { Text("10-min mobility") }
+                }
             }
-            return@Panel
+            return@Column
         }
         val steps = session.map { it to it.steps[t.current(it)] }
         val sets = steps.sumOf { t.target(it.second).first }
         Box {
-            Photo(content, listOf(steps[0].second.id, steps[0].first.id, steps[0].first.steps[0].id), Modifier.fillMaxWidth().height(170.dp))
-            Text("about ${t.minutes(session)} min", color = Color.White, fontSize = 13.sp, fontWeight = FontWeight.Bold,
-                modifier = Modifier.align(Alignment.TopEnd).padding(10.dp).clip(RoundedCornerShape(50)).background(Color(0xCC1B1424)).padding(horizontal = 12.dp, vertical = 6.dp))
-        }
-        head(name, "${count(session.size, "exercise")} · ${count(sets, "set")}${if (done) " · done ✓" else ""}")
-        Row(Modifier.padding(top = 10.dp).horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            steps.forEach { (l, s) ->
-                Box(Modifier.width(72.dp).height(52.dp).clip(RoundedCornerShape(12.dp)).clickable(role = Role.Button) { onExercise("step:${l.id}:${t.current(l)}") }.semantics { contentDescription = s.name }) {
-                    Photo(content, listOf(s.id, l.id, l.steps[0].id), Modifier.fillMaxWidth().height(52.dp))
-                }
+            Photo(content, listOf(steps[0].second.id, steps[0].first.id, steps[0].first.steps[0].id), Modifier.fillMaxWidth().height(180.dp), shape = androidx.compose.ui.graphics.RectangleShape)
+            Row(Modifier.align(Alignment.BottomStart).padding(12.dp).clip(RoundedCornerShape(50)).background(Color(0xD10E1116)).heightIn(min = 32.dp).padding(horizontal = 12.dp),
+                verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                Icon(Icons.Outlined.Timer, contentDescription = null, tint = Color(0xFFF2F4F7), modifier = Modifier.size(16.dp))
+                Text("about ${t.minutes(session)} min", color = Color(0xFFF2F4F7), fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
             }
         }
-        Button(onClick = onStart, enabled = done || !future, modifier = Modifier.padding(top = 12.dp).fillMaxWidth().heightIn(min = 52.dp)) {
-            Text(if (done) "Train again" else if (future) "Upcoming" else "Start workout", fontWeight = FontWeight.Bold, fontSize = 17.sp)
-        }
-        TextButton(onClick = { all = !all }, modifier = Modifier.heightIn(min = 48.dp)) { Text("${if (all) "Hide" else "See all"} ${count(session.size, "exercise")} · rest ${store.restSeconds} s") }
-        if (all) {
-            steps.forEach { (l, s) ->
-                val (n, target) = t.target(s); val level = t.workingLevel(s)
-                Row(
-                    Modifier.fillMaxWidth().heightIn(min = 56.dp).clickable(role = Role.Button) { onExercise("step:${l.id}:${t.current(l)}") }.semantics(mergeDescendants = true) {},
-                    verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp),
-                ) {
-                    Photo(content, listOf(s.id, l.id, l.steps[0].id), Modifier.width(56.dp).height(40.dp))
-                    Column(Modifier.weight(1f)) {
-                        Text(s.name, color = Garden.Text)
-                        Text("${l.name} · ${if (t.isMastered(s)) "Mastered" else "Level $level"} · $n × $target${if (s.hold) " s" else ""}", color = Garden.Muted, fontSize = 13.sp)
+        Column(Modifier.padding(16.dp)) {
+            head(name, "${count(session.size, "exercise")} · ${count(sets, "set")}${if (done) " · done ✓" else ""}")
+            Row(Modifier.padding(top = 16.dp).horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                steps.forEach { (l, s) ->
+                    Box(Modifier.size(56.dp).clip(RoundedCornerShape(14.dp)).clickable(role = Role.Button) { onExercise("step:${l.id}:${t.current(l)}") }.semantics { contentDescription = s.name }) {
+                        Photo(content, listOf(s.id, l.id, l.steps[0].id), Modifier.size(56.dp), shape = androidx.compose.ui.graphics.RectangleShape)
                     }
-                    Row(Modifier.clearAndSetSemantics { }, horizontalArrangement = Arrangement.spacedBy(3.dp)) {
-                        (0..2).forEach { i ->
-                            val filled = t.levelsDone(s) > i
-                            Box(Modifier.size(9.dp).clip(CircleShape).background(if (filled) Garden.Leaf else Color.Transparent).border(1.5.dp, if (filled) Garden.Leaf else if (i == level - 1) Garden.Apricot else Garden.Muted, CircleShape))
+                }
+            }
+            Button(onClick = onStart, enabled = done || !future, modifier = Modifier.padding(top = 16.dp).fillMaxWidth().heightIn(min = 56.dp),
+                colors = ButtonDefaults.buttonColors(containerColor = ink, contentColor = ctaInk, disabledContainerColor = Color.White.copy(alpha = 0.5f), disabledContentColor = ctaInk)) {
+                Icon(Icons.Outlined.PlayArrow, contentDescription = null, modifier = Modifier.size(22.dp))
+                Text(if (done) "Train again" else if (future) "Upcoming" else "Start workout", fontWeight = FontWeight.Bold, fontSize = 17.sp, modifier = Modifier.padding(start = 8.dp))
+            }
+            Row(Modifier.padding(top = 4.dp).fillMaxWidth().heightIn(min = 48.dp).clickable(role = Role.Button) { all = !all }, verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                Icon(if (all) Icons.Outlined.ExpandMore else Icons.Outlined.ChevronRight, contentDescription = null, tint = ink, modifier = Modifier.size(18.dp))
+                Text("${if (all) "Hide" else "See all"} ${count(session.size, "exercise")} · rest ${store.restSeconds} s", color = ink, fontWeight = FontWeight.SemiBold)
+            }
+            if (all) {
+                steps.forEach { (l, s) ->
+                    val (n, target) = t.target(s); val level = t.workingLevel(s)
+                    Row(
+                        Modifier.fillMaxWidth().heightIn(min = 56.dp).clickable(role = Role.Button) { onExercise("step:${l.id}:${t.current(l)}") }.semantics(mergeDescendants = true) {},
+                        verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp),
+                    ) {
+                        Photo(content, listOf(s.id, l.id, l.steps[0].id), Modifier.width(56.dp).height(40.dp))
+                        Column(Modifier.weight(1f)) {
+                            Text(s.name, color = ink)
+                            Text("${l.name} · ${if (t.isMastered(s)) "Mastered" else "Level $level"} · $n × $target${if (s.hold) " s" else ""}", color = soft, fontSize = 13.sp)
+                        }
+                        Row(Modifier.clearAndSetSemantics { }, horizontalArrangement = Arrangement.spacedBy(3.dp)) {
+                            (0..2).forEach { i ->
+                                val filled = t.levelsDone(s) > i
+                                Box(Modifier.size(9.dp).clip(CircleShape).background(if (filled) ink else Color.Transparent).border(1.5.dp, if (filled || i == level - 1) ink else line.copy(alpha = 0.45f), CircleShape))
+                            }
                         }
                     }
                 }
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Text("Rest timer ${store.restSeconds} s", color = soft, modifier = Modifier.weight(1f))
+                    TextButton(onClick = { rest = !rest }, modifier = Modifier.heightIn(min = 48.dp)) { Text("Change", color = ink, fontWeight = FontWeight.Bold) }
+                }
+                if (rest) RestChips(store.restSeconds) { store.changeRest(it); rest = false }
             }
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Text("Rest timer ${store.restSeconds} s", color = Garden.Muted, modifier = Modifier.weight(1f))
-                TextButton(onClick = { rest = !rest }, modifier = Modifier.heightIn(min = 48.dp)) { Text("Change") }
-            }
-            if (rest) RestChips(store.restSeconds) { store.changeRest(it); rest = false }
         }
     }
 }
@@ -243,17 +275,22 @@ internal fun WeekStrip(training: Training, today: String, selected: String, onPi
         (0..6).forEach { i ->
             val d = LocalDate.parse(today).plusDays(i - 5L); val k = d.toString(); val on = k == selected
             val trains = training.session(k).isNotEmpty(); val did = training.didWorkout(k)
+            val isToday = k == today
             Column(
-                Modifier.weight(1f).clip(RoundedCornerShape(14.dp)).background(if (on) Garden.Apricot else Garden.Surface)
-                    .border(1.5.dp, if (k == today && !on) Garden.Apricot else Color.Transparent, RoundedCornerShape(14.dp))
+                Modifier.weight(1f).clip(RoundedCornerShape(14.dp))
+                    .background(if (isToday || on) Garden.Surface2 else if (trains) Garden.Apricot.copy(alpha = 0.10f).compositeOver(Garden.Surface) else Garden.Surface)
+                    .border(if (isToday || on) 2.dp else 1.dp, if (isToday || on) Garden.Apricot else if (trains) Garden.Apricot.copy(alpha = 0.3f) else Garden.Border, RoundedCornerShape(14.dp))
                     .clickable(role = Role.RadioButton) { onPick(k) }
                     .semantics(mergeDescendants = true) { this.selected = on; contentDescription = "${d.dayOfWeek.getDisplayName(TextStyle.FULL, Locale.UK)} ${d.dayOfMonth}${if (k == today) ", today" else ""}: ${if (did) "workout done" else if (trains) "training day" else "rest day"}" }
-                    .heightIn(min = 56.dp).padding(vertical = 8.dp),
+                    .heightIn(min = 64.dp).padding(vertical = 8.dp),
                 horizontalAlignment = Alignment.CenterHorizontally,
             ) {
-                Text(d.dayOfWeek.getDisplayName(TextStyle.SHORT, Locale.UK), color = if (on) Garden.Ink else Garden.Muted, fontSize = 12.sp, maxLines = 1)
-                Text(d.dayOfMonth.toString(), color = if (on) Garden.Ink else Garden.Text, fontFamily = Garden.Display, fontSize = 17.sp)
-                Text(if (did) "✓" else if (trains && k >= today) "•" else " ", color = if (on) Garden.Ink else if (did) Garden.Leaf else Garden.Apricot, fontSize = 12.sp)
+                Text(d.dayOfWeek.getDisplayName(TextStyle.SHORT, Locale.UK), color = if (isToday) Garden.Apricot else Garden.Muted, fontSize = 12.sp, maxLines = 1)
+                Text(d.dayOfMonth.toString(), color = if (trains && !isToday) Garden.Apricot else Garden.Text, fontFamily = Garden.Display, fontSize = 17.sp)
+                Box(Modifier.height(16.dp), contentAlignment = Alignment.Center) {
+                    if (did) Icon(Icons.Outlined.Check, contentDescription = null, tint = Garden.Leaf, modifier = Modifier.size(14.dp))
+                    else if (trains && k >= today) Icon(Icons.Outlined.FitnessCenter, contentDescription = null, tint = Garden.Apricot, modifier = Modifier.size(14.dp))
+                }
             }
         }
     }

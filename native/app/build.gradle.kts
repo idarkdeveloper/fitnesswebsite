@@ -43,7 +43,9 @@ android {
             all { test ->
                 // Screenshot tests render the screens on the build machine (no phone needed).
                 test.systemProperty("robolectric.graphicsMode", "NATIVE")
-                System.getenv("ROBOLECTRIC_REPO")?.let { test.systemProperty("robolectric.dependency.repo.url", it) }
+                // Robolectric downloads its Android files while the tests run. Maven Central refuses some of those requests,
+                // so use Google's mirror of it unless told otherwise.
+                test.systemProperty("robolectric.dependency.repo.url", System.getenv("ROBOLECTRIC_REPO") ?: "https://maven-central.storage-download.googleapis.com/maven2")
                 System.getenv("ROBOLECTRIC_PROXY_PORT")?.let { test.systemProperty("robolectric.dependency.proxy.host", "127.0.0.1"); test.systemProperty("robolectric.dependency.proxy.port", it) }
             }
         }

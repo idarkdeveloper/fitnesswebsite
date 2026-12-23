@@ -345,7 +345,8 @@ class SyncTest {
         val suggested = one("suggested video again", reg("videos.wall-pushups")) { training(it).setVideo("wall-pushups", null) }
         assertFalse(data(suggested).getJSONObject("videos").has("wall-pushups"))
 
-        val joined = one("join a challenge", reg("joined.pullup-ladder")) { s -> training(s).let { t -> t.join(t.challenges.first { it.id == "pullup-ladder" }) } }
+        // joining also starts the exercise when it was not started (as the web app does)
+        val joined = one("join a challenge", reg("joined.pullup-ladder") + reg("current.pullups")) { s -> training(s).let { t -> t.join(t.challenges.first { it.id == "pullup-ladder" }) } }
         assertEquals(todayKey(), data(joined).getJSONObject("joined").getString("pullup-ladder"))
 
         val body = one("body fat", reg("hlog.$day|bodyfat")) { it.setByHand(day, "bodyfat", 30.9f) }

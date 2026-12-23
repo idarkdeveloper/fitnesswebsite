@@ -1,5 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- What FileProvider may hand to the share sheet: the sync backups in files/sync/. -->
+<!-- What FileProvider may hand out: the sync backups in files/sync/ (share sheet) and the one empty file the camera
+     writes a progress photo into (cache/capture/, deleted once it is re-encoded). The photos themselves are never shared. -->
 <paths>
     <files-path name="sync" path="sync/" />
+    <cache-path name="capture" path="capture/" />
 </paths>

@@ -125,6 +125,7 @@ fun TodayScreen(store: Store, content: Content, onRoutine: () -> Unit, onWorkout
     food?.let { route -> FoodPages(store, content, day, route) { food = it }; return }
     log?.let { route -> TrackScreen(store, content, route) { log = null }; return }
     val training = content.training(store)
+    if (inner == "report") { WeekReportScreen(store, content) { inner = null }; return }
     inner?.let { route ->
         val back = { inner = null }
         BackHandler { if (route.startsWith("care:")) inner = "care" else back() }
@@ -179,6 +180,7 @@ fun TodayScreen(store: Store, content: Content, onRoutine: () -> Unit, onWorkout
         planBanner(store, day)?.let { (text, week) ->
             Banner(Icons.Outlined.Notifications, text) { OutlinedButton(onClick = { inner = "grocery:$week" }, modifier = Modifier.heightIn(min = 48.dp)) { Text("Groceries") } }
         }
+        ReportBanner(store, training, day) { inner = "report" }
         MyDayCard(store, content, day, onRoutine)
         val written = journal.str("text").isNotBlank() || (journal.optJSONArray("good")?.let { a -> (0 until a.length()).any { a.optString(it).isNotBlank() } } == true)
         MoodCard(mood, if (written) "Today's entry" else "Write a few lines", onJournal) { m ->

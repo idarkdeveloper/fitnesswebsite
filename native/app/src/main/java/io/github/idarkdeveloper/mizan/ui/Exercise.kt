@@ -86,7 +86,7 @@ fun ExerciseScreen(t: Training, content: Content, autoStart: Boolean = false, on
     if (walk) FormDialog("Steps", listOf(Field("steps", "Steps today", Kind.NUMBER, t.store.get(day, "steps")?.toInt()?.toString().orEmpty(), max = 6)), "Save", { walk = false },
         validate = { if ((it["steps"]?.toIntOrNull() ?: 0) <= 0) "Enter your step count." else null },
     ) { v -> t.store.setByHand(day, "steps", v["steps"]!!.toFloat()); walk = false; Toasts.show("Steps saved") }
-    fun up() { inner = if (inner.startsWith("step:") || inner.startsWith("swap:")) "ladder:" + inner.split(":")[1] else "" }
+    fun up() { inner = if (inner.startsWith("step:") && inner.endsWith(":records")) "records" else if (inner.startsWith("step:") || inner.startsWith("swap:")) "ladder:" + inner.split(":")[1] else "" }
     BackHandler(enabled = inner.isNotEmpty()) { up() }
     LaunchedEffect(exerciseLink) { exerciseLink?.let { inner = it; exerciseLink = null } }   // a link on Today
     val session = t.session(day)
@@ -136,6 +136,7 @@ fun ExerciseScreen(t: Training, content: Content, autoStart: Boolean = false, on
         inner.startsWith("swap:") -> t.ladder(inner.substringAfter(":"))?.let { l -> SwapScreen(t, l, { inner = "step:${l.id}:$it" }) { up() } } ?: run { inner = "" }
         inner.startsWith("wo:") -> t.store.workouts().firstOrNull { it.id == inner.substringAfter(":") }?.let { w -> ExPage { WorkoutDetail(t, w) { inner = "" } } } ?: run { inner = "" }
         inner == "mobility" -> ExPage { Mobility(t, day) { inner = "" } }
+        inner == "records" -> RecordsScreen(t, { id -> t.find(id)?.let { inner = "step:${it.ladder.id}:${it.index}:records" } }) { inner = "" }
         else -> ExPage {
             ScreenHeader("Exercise", "${t.ladders.size} exercises · ${t.masteredCount()} mastered")
             Chips(listOf("list" to "Exercises", "progress" to "Progress"), section) { section = it }

@@ -89,6 +89,8 @@ import io.github.idarkdeveloper.mizan.data.Step
 import io.github.idarkdeveloper.mizan.data.Summary
 import io.github.idarkdeveloper.mizan.data.Training
 import io.github.idarkdeveloper.mizan.data.VoiceCoach
+import io.github.idarkdeveloper.mizan.data.beats
+import io.github.idarkdeveloper.mizan.data.bestSet
 import io.github.idarkdeveloper.mizan.data.obj
 import io.github.idarkdeveloper.mizan.data.workouts
 import kotlinx.coroutines.delay
@@ -225,8 +227,13 @@ internal fun WorkoutScreen(t: Training, content: Content, onSaved: (Summary?) ->
         fun recordSet(x: Draft, r: Draft.SetRef) {
             val marked = x.setDone(r, true).copy(cur = null)
             val next = marked.current()
-            if (next != null) { put(rest(marked)); say("Set done. Rest ${store.restSeconds} seconds.") }
-            else { put(marked.copy(restEnd = 0, holdStart = 0, holdMillis = 0)); say("Last set done. Great work. Tap finish to save your workout.") }
+            // A new record is said once per exercise, at the set that beats your best.
+            val e = x.entries[r.e]; val history = store.workouts()
+            val was = beats(history, e.progId, e.values[r.s])?.takeIf { e.values.indices.none { i -> i != r.s && e.done[i] && beats(history, e.progId, e.values[i]) != null } }
+            val news = if (was != null) "New record! " else ""
+            if (was != null) Toasts.show("New record: ${e.values[r.s]} ${if (t.find(e.progId)?.step?.hold == true) "sec" else "reps"}, was $was")
+            if (next != null) { put(rest(marked)); say("${news}Set done. Rest ${store.restSeconds} seconds.") }
+            else { put(marked.copy(restEnd = 0, holdStart = 0, holdMillis = 0)); say("${news}Last set done. Great work. Tap finish to save your workout.") }
         }
 
         // Top bar
@@ -278,7 +285,8 @@ internal fun WorkoutScreen(t: Training, content: Content, onSaved: (Summary?) ->
             if (cur != null) {
                 Text("Exercise ${ei + 1} of ${d.entries.size}", color = Garden.Lilac, fontWeight = FontWeight.Bold, fontSize = 13.sp)
                 Text("Set ${cur.s + 1} of ${entry.values.size}", style = MaterialTheme.typography.headlineSmall, color = Garden.Text)
-                Text("Target $target $unit${if (step.perSide) " per side" else ""} · ${if (mastered) "mastered" else "level $lvl"}", color = Garden.Muted)
+                val best = remember(step.id) { bestSet(store.workouts(), step.id) }
+                Text("Target $target $unit${if (step.perSide) " per side" else ""} · ${if (mastered) "mastered" else "level $lvl"}${best?.let { " · best $it" } ?: ""}", color = Garden.Muted)
                 val last = if (cur.s > 0 && entry.done[cur.s - 1]) entry.values[cur.s - 1] else {
                     val prev = store.workouts().asReversed().firstNotNullOfOrNull { w -> w.entries.firstOrNull { it.progId == step.id } }
                     prev?.values?.getOrNull(minOf(cur.s, prev.values.size - 1))
@@ -455,7 +463,7 @@ internal fun Chips(options: List<Pair<String, String>>, chosen: String, onPick: 
 /* ---------- The summary after saving ---------- */
 
 internal fun summaryJson(s: Summary): String = obj(
-    "results" to JSONArray().also { a -> s.results.forEach { r -> a.put(obj("p" to r.progId, "l" to r.outcome.level, "v" to JSONArray(r.outcome.values), "ok" to r.outcome.passed, "up" to r.outcome.leveledUp, "next" to r.unlocked)) } },
+    "results" to JSONArray().also { a -> s.results.forEach { r -> a.put(obj("p" to r.progId, "rec" to r.record?.let { JSONArray(listOf(it.first, it.second)) }, "l" to r.outcome.level, "v" to JSONArray(r.outcome.values), "ok" to r.outcome.passed, "up" to r.outcome.leveledUp, "next" to r.unlocked)) } },
     "badges" to JSONArray(s.newBadges.map { it.id }),
 ).toString()
 
@@ -464,7 +472,8 @@ internal fun summaryFrom(t: Training, text: String): Summary? = runCatching {
     Summary((0 until res.length()).map { i ->
         val r = res.getJSONObject(i); val v = r.getJSONArray("v")
         val next = r.optString("next").takeIf { it.isNotEmpty() }
-        Result(r.getString("p"), Outcome(r.getInt("l"), (0 until v.length()).map { v.getInt(it) }, r.getBoolean("ok"), r.getBoolean("up"), next != null), next)
+        Result(r.getString("p"), Outcome(r.getInt("l"), (0 until v.length()).map { v.getInt(it) }, r.getBoolean("ok"), r.getBoolean("up"), next != null), next,
+            r.optJSONArray("rec")?.let { it.getInt(0) to it.getInt(1) })
     }, t.badges().filter { it.id in ids })
 }.getOrNull()
 
@@ -496,7 +505,8 @@ internal fun SummaryScreen(t: Training, s: Summary, done: () -> Unit) {
         RowGroup(s.results.map { r ->
             {
                 val step = t.find(r.progId)!!.step
-                var msg = if (r.outcome.passed) (if (r.outcome.leveledUp) "Level ${r.outcome.level} complete!" else "Target hit.") else "Logged, keep at it."
+                var msg = if (r.outcome.passed) (if (r.outcome.leveledUp) "Level ${r.outcome.level} complete!" else "Target hit") else "Logged, keep at it"
+                msg += r.record?.let { " · New record: ${it.first} ${if (step.hold) "sec" else "reps"}, was ${it.second}." } ?: if (r.outcome.leveledUp) "" else "."
                 r.unlocked?.let { msg += " Unlocked ${t.find(it)!!.step.name}." }
                 ListRow(step.name, "${r.outcome.values.joinToString(" · ")} ${if (step.hold) "sec" else "reps"}. $msg", leading = { Tick(r.outcome.passed) })
             }

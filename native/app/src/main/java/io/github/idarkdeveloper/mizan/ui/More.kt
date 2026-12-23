@@ -1,5 +1,8 @@
 package io.github.idarkdeveloper.mizan.ui
 
+import androidx.compose.material.icons.automirrored.outlined.ShowChart
+import androidx.compose.material.icons.outlined.MilitaryTech
+import androidx.compose.material.icons.outlined.Person
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
@@ -140,8 +143,11 @@ private fun Page(scroll: ScrollState = rememberScrollState(), content: @Composab
  * [go] opens a screen on top of this one and [back] returns to the one before.
  */
 @Composable
-fun MoreSection(store: Store, content: Content, route: String, go: (String) -> Unit, back: () -> Unit) {
+fun MoreSection(store: Store, content: Content, route: String, go: (String) -> Unit, back: () -> Unit, openExercise: (String) -> Unit = {}) {
     when (route) {
+        "report" -> WeekReportScreen(store, content, back)
+        "records" -> content.training(store).let { t -> RecordsScreen(t, { id -> t.find(id)?.let { openExercise("step:${it.ladder.id}:${it.index}:records") } }, back) }
+        "photos" -> PhotosScreen(store, back)
         "journal" -> JournalScreen(store, back)
         "calendar" -> CalendarScreen(store, back)
         "habits" -> HabitsScreen(store, back)
@@ -177,6 +183,12 @@ private fun MoreMenu(store: Store, go: (String) -> Unit) {
             { ListRow("Journal", mood?.let { "Today: ${MOODS[it]}" } ?: "How are you, really?", { go("journal") }, leading = { IconBadge(Icons.Outlined.Edit) }) { Chevron() } },
             { ListRow("Calendar", if (coming > 0) "$coming coming up" else "Appointments and plans, shown in your Routine", { go("calendar") }, leading = { IconBadge(Icons.Outlined.CalendarMonth) }) { Chevron() } },
             { ListRow("My habits", if (habits > 0) "$habits of your own in My day" else "Add your own, like reading or calling family", { go("habits") }, leading = { IconBadge(Icons.Outlined.CheckCircle) }) { Chevron() } },
+        ))
+        GroupLabel("Your progress")
+        RowGroup(listOf(
+            { ListRow("Weekly report", "Your week against the one before", { go("report") }, leading = { IconBadge(Icons.AutoMirrored.Outlined.ShowChart) }) { Chevron() } },
+            { ListRow("Strength records", "Best sets and weight moved", { go("records") }, leading = { IconBadge(Icons.Outlined.MilitaryTech) }) { Chevron() } },
+            { ListRow("Progress photos", "Before and after, only on this device", { go("photos") }, leading = { IconBadge(Icons.Outlined.Person) }) { Chevron() } },
         ))
         GroupLabel("Plan and reflect")
         RowGroup(listOf(

@@ -44,6 +44,7 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import java.time.LocalDate
@@ -73,7 +74,7 @@ internal fun greeting(name: String, hour: Int): String {
 }
 
 @Composable
-internal fun GardenHero(name: String, plants: List<Pair<String, Float>>, streak: Int, onName: () -> Unit, onStreak: () -> Unit, climate: String = "") {
+internal fun GardenHero(name: String, plants: List<Pair<String, Float>>, streak: Int, onName: () -> Unit, onStreak: () -> Unit, climate: String = "", onCare: () -> Unit = {}) {
     val hour = LocalTime.now().hour
     val sky = skyAt(hour)
     val grown = plants.map { (_, p) -> animateFloatAsState(p.coerceIn(0f, 1f), spring(Spring.DampingRatioMediumBouncy, Spring.StiffnessLow), label = "plant").value }
@@ -104,7 +105,13 @@ internal fun GardenHero(name: String, plants: List<Pair<String, Float>>, streak:
             contentAlignment = Alignment.Center,
         ) { Text("🔥 $streak", color = Color.White, fontWeight = FontWeight.Bold, modifier = Modifier.clearAndSetSemantics { }) }
         Row(Modifier.align(Alignment.BottomCenter).fillMaxWidth().padding(bottom = 10.dp)) {
-            plants.forEach { (label, _) -> Text(label, Modifier.weight(1f), color = Color.White, fontSize = if (plants.size > 6) 11.sp else 13.sp, fontWeight = FontWeight.SemiBold, textAlign = TextAlign.Center, maxLines = 1) }
+            plants.forEach { (label, _) ->
+                // the Care plant opens "Self-care & home" (underlined, so it reads as a link)
+                val care = label == "Care"
+                Box(Modifier.weight(1f).heightIn(min = 48.dp).then(if (care) Modifier.clickable(onClickLabel = "Open Self-care & home", role = Role.Button, onClick = onCare) else Modifier), contentAlignment = Alignment.BottomCenter) {
+                    Text(label, color = Color.White, fontSize = if (plants.size > 6) 11.sp else 13.sp, fontWeight = FontWeight.SemiBold, textAlign = TextAlign.Center, maxLines = 1, textDecoration = if (care) TextDecoration.Underline else null)
+                }
+            }
         }
     }
 }

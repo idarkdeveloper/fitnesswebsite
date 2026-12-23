@@ -257,7 +257,11 @@ class Training(val store: Store, private val json: JSONObject) {
     val challenges: List<Challenge> = json.optJSONArray("challenges")?.objects()?.map { Challenge(it.getString("id"), it.getString("cat"), it.getString("name")) }?.filter { it.ladder in byId } ?: emptyList()
     fun challengeSteps(c: Challenge): List<Step> = byId.getValue(c.ladder).steps.take(5)
     fun joined(c: Challenge) = store.life("joined")?.has(c.id) == true
-    fun join(c: Challenge) = store.lifePut("joined", (store.life("joined") ?: JSONObject()).with(c.id to todayKey()))
+    /** Join, and put the exercise on your progress board at its first step if you had not started it (the web app's join). */
+    fun join(c: Challenge) {
+        store.lifePut("joined", (store.life("joined") ?: JSONObject()).with(c.id to todayKey()))
+        byId[c.ladder]?.let { if (!isStarted(it)) setCurrent(it, 0) }
+    }
 
     fun badges(today: LocalDate = LocalDate.now()): List<Badge> {
         val best = streak(maxOf(today, LocalDate.now())).best

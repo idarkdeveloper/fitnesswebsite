@@ -1,5 +1,10 @@
 package io.github.idarkdeveloper.mizan.ui
 
+import androidx.compose.ui.semantics.liveRegion
+import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.foundation.gestures.detectHorizontalDragGestures
+import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -152,7 +157,7 @@ private fun Strength(t: Training, workouts: List<Workout>, open: (String) -> Uni
             Text(if (done >= total) "Completed. Every badge earned." else "Next badge: master ${next?.name.orEmpty()}", color = Garden.Muted, fontSize = 14.sp, modifier = Modifier.padding(top = 8.dp))
             if (done < total) {
                 if (joined) OutlinedButton(onClick = { open("ladder:${c.ladder}") }, modifier = Modifier.padding(top = 8.dp).heightIn(min = 48.dp).semantics { contentDescription = "Continue ${c.name}" }) { Text("Continue") }
-                else OutlinedButton(onClick = { t.join(c) }, modifier = Modifier.padding(top = 8.dp).heightIn(min = 48.dp).semantics { contentDescription = "Join ${c.name}" }) { Text("Join") }
+                else OutlinedButton(onClick = { t.join(c); Toasts.show("Joined! ${t.ladder(c.ladder)?.name ?: c.name} is now on your progress board.") }, modifier = Modifier.padding(top = 8.dp).heightIn(min = 48.dp).semantics { contentDescription = "Join ${c.name}" }) { Text("Join") }
             }
         }
     }
@@ -278,7 +283,15 @@ internal fun WeightChart(weights: Map<LocalDate, Float>, today: LocalDate, goal:
     val style = TextStyle(color = Garden.Muted, fontSize = 11.sp)
     val grid = Garden.Border; val trend = Garden.Apricot; val dot = Garden.Text; val goalColor = Garden.Leaf
     val summary = "Weight over the last 30 days: ${one(dots.first().second)} kg on ${DAY_MONTH.format(days[dots.first().first])}, ${one(dots.last().second)} kg on ${DAY_MONTH.format(days[dots.last().first])}."
-    Canvas(Modifier.fillMaxWidth().height(170.dp).padding(top = 10.dp).clearAndSetSemantics { }) {
+    // tap or drag across the chart to read one day
+    var at by remember(today) { mutableStateOf<Int?>(null) }
+    at?.let { i -> Text(chartReadout(weights, days[i]), color = Garden.Text, fontWeight = FontWeight.Bold, fontSize = 14.sp, modifier = Modifier.padding(top = 8.dp).semantics { liveRegion = LiveRegionMode.Polite }) }
+    Canvas(
+        Modifier.fillMaxWidth().height(170.dp).padding(top = 10.dp).semantics {
+            contentDescription = "30-day weight chart. Tap or drag to read one day."
+        }.pointerInput(today) { detectTapGestures { at = chartDay(it.x, size.width.toFloat(), 40.dp.toPx(), 6.dp.toPx()) } }
+            .pointerInput(today) { detectHorizontalDragGestures { change, _ -> change.consume(); at = chartDay(change.position.x, size.width.toFloat(), 40.dp.toPx(), 6.dp.toPx()) } },
+    ) {
         val left = 40.dp.toPx(); val bottom = size.height - 18.dp.toPx(); val top = 8.dp.toPx(); val right = size.width - 6.dp.toPx()
         fun x(i: Int) = left + i / 29f * (right - left)
         fun y(v: Float) = top + (hi - v) / (hi - lo) * (bottom - top)
@@ -296,6 +309,10 @@ internal fun WeightChart(weights: Map<LocalDate, Float>, today: LocalDate, goal:
         line.forEachIndexed { j, (i, v) -> if (j == 0) path.moveTo(x(i), y(v)) else path.lineTo(x(i), y(v)) }
         drawPath(path, trend, style = Stroke(2.5.dp.toPx(), cap = StrokeCap.Round))
         dots.forEach { (i, v) -> drawCircle(dot, 2.5.dp.toPx(), Offset(x(i), y(v))) }
+        at?.let { i ->
+            drawLine(dot, Offset(x(i), top), Offset(x(i), bottom), 1.dp.toPx())
+            weights[days[i]]?.let { drawCircle(trend, 5.dp.toPx(), Offset(x(i), y(it))) }
+        }
         drawText(measure.measure(DAY_MONTH.format(days.first()), style), topLeft = Offset(left, bottom + 4.dp.toPx()))
         val now = measure.measure(if (today.toString() == todayKey()) "Today" else DAY_MONTH.format(today), style)
         drawText(now, topLeft = Offset(right - now.size.width, bottom + 4.dp.toPx()))
@@ -305,6 +322,14 @@ internal fun WeightChart(weights: Map<LocalDate, Float>, today: LocalDate, goal:
 }
 
 /* ---------- Steps, sleep and water ---------- */
+
+/** Which of the chart's 30 days a touch at [x] falls on. */
+internal fun chartDay(x: Float, width: Float, left: Float, right: Float): Int =
+    Math.round((x - left) / (width - left - right).coerceAtLeast(1f) * 29f).coerceIn(0, 29)
+
+/** "Wed 16 Dec · 92.4 kg · avg 92.1", the web app's chart tooltip. */
+internal fun chartReadout(weights: Map<LocalDate, Float>, day: LocalDate): String =
+    shortDate(day.toString()) + " · " + (weights[day]?.let { "${one(it)} kg" } ?: "no weigh-in") + (average7(weights, day)?.let { " · avg ${one(it)}" }.orEmpty())
 
 /** Bars for the last days, oldest first, with the goal dashed; a day with nothing logged is a stub. */
 @Composable

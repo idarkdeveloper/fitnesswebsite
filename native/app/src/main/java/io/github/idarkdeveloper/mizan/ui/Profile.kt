@@ -1,5 +1,11 @@
 package io.github.idarkdeveloper.mizan.ui
 
+import androidx.lifecycle.LifecycleEventObserver
+import androidx.lifecycle.Lifecycle
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.DisposableEffect
+import androidx.activity.ComponentActivity
+import android.app.NotificationManager
 import android.Manifest
 import android.content.pm.PackageManager
 import android.os.Build
@@ -29,7 +35,6 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -43,7 +48,6 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import androidx.health.connect.client.PermissionController
 import io.github.idarkdeveloper.mizan.data.Content
 import io.github.idarkdeveloper.mizan.data.Health
 import io.github.idarkdeveloper.mizan.data.ReminderSettings
@@ -52,7 +56,6 @@ import io.github.idarkdeveloper.mizan.data.Store
 import io.github.idarkdeveloper.mizan.data.latestOn
 import io.github.idarkdeveloper.mizan.data.targets
 import io.github.idarkdeveloper.mizan.data.todayKey
-import kotlinx.coroutines.launch
 import java.time.DayOfWeek
 import java.time.format.TextStyle
 import java.util.Locale
@@ -60,7 +63,7 @@ import java.util.Locale
 /** A Profile screen to open from outside (Health Connect asks why the app reads health data: "privacy"). */
 var profileLink by mutableStateOf<String?>(null)
 
-/** Profile and settings, in the web app's order. Inner screens: you, routine, days, targets, widget, data, help, faq, privacy, reset. */
+/** Profile and settings, in the web app's order. Inner screens: you, routine, days, targets, health, widget, data, help, faq, privacy, reset. */
 @Composable
 internal fun ProfileScreen(store: Store, content: Content, back: () -> Unit, onAccount: () -> Unit) {
     var page by rememberSaveable { mutableStateOf("") }
@@ -76,6 +79,7 @@ internal fun ProfileScreen(store: Store, content: Content, back: () -> Unit, onA
                 "days" -> DaysPage(content.training(store), up)
                 "targets" -> TargetsView(store, content, up)
                 "widget" -> WidgetPage(up)
+                "health" -> HealthPage(store, content, up)
                 "data" -> DataPage(store, up)
                 "help" -> HelpPage(up) { page = it }
                 "faq" -> FaqPage(content, up)
@@ -89,18 +93,21 @@ internal fun ProfileScreen(store: Store, content: Content, back: () -> Unit, onA
 
     var editing by remember { mutableStateOf("") }
     val context = LocalContext.current
-    val scope = rememberCoroutineScope()
-    var healthNote by remember { mutableStateOf("") }
-    val askNotifications = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { }
+    // whether Android lets Mizan notify: looked at again after the permission question and on coming back from Settings
+    var asked by remember { mutableIntStateOf(0) }
+    val askNotifications = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { asked++ }
+    val lifecycle = (context as? ComponentActivity)?.lifecycle
+    DisposableEffect(lifecycle) {
+        val observer = LifecycleEventObserver { _, event -> if (event == Lifecycle.Event.ON_RESUME) asked++ }
+        lifecycle?.addObserver(observer)
+        onDispose { lifecycle?.removeObserver(observer) }
+    }
     var restOpen by remember { mutableStateOf(false) }
     val r = store.reminders
     fun set(value: ReminderSettings) {
         val turnedOn = (value.daily.enabled && !r.daily.enabled) || (value.plan.enabled && !r.plan.enabled) || (value.water.enabled && !r.water.enabled)
         store.changeReminders(value); Reminders.schedule(context, store)
         if (turnedOn && Build.VERSION.SDK_INT >= 33) askNotifications.launch(Manifest.permission.POST_NOTIFICATIONS)
-    }
-    val askHealth = rememberLauncherForActivityResult(PermissionController.createRequestPermissionResultContract()) { granted ->
-        if (granted.isNotEmpty()) { store.changeHealth(true); scope.launch { healthNote = Health.read(context, store)?.let { "Connected. Today: $it" } ?: "Connected. Nothing recorded for today yet." } }
     }
     val training = content.training(store)
 
@@ -140,7 +147,7 @@ internal fun ProfileScreen(store: Store, content: Content, back: () -> Unit, onA
                 "${(store.sleepGoal / 60).toInt()}h ${"%02d".format((store.sleepGoal % 60).toInt())}m", "${trim(store.waterGoal / 1000f)} L").joinToString(" · "), { page = "targets" }) { Chevron() } },
             { ReminderRow("Meal plan reminder", if (r.plan.enabled) "${WEEKDAYS[r.plan.day.mod(7)]}s at ${r.plan.time} · plan & groceries" else "Off", r.plan.enabled, "Weekly meal plan reminder", { editing = "remPlan" }) { set(r.copy(plan = r.plan.copy(enabled = it))) } },
             { ReminderRow("Water reminder", if (r.water.enabled) "Every ${hours(r.water.every)} h, ${r.water.from}–${r.water.to}" else "Off", r.water.enabled, "Water reminder", { editing = "remWater" }) { set(r.copy(water = r.water.copy(enabled = it))) } },
-            { ListRow("Send a test notification", "Phone notifications arrive even when Mizan is closed. Android may deliver them a few minutes late to save battery.", {
+            { ListRow("Send a test notification", notificationLine(remember(asked) { context.getSystemService(NotificationManager::class.java).areNotificationsEnabled() }, remember(asked) { Reminders.exactAllowed(context) }, r), {
                 if (Build.VERSION.SDK_INT >= 33 && context.checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED) askNotifications.launch(Manifest.permission.POST_NOTIFICATIONS)
                 else Reminders.test(context)
             }) { Chevron() } },
@@ -165,9 +172,7 @@ internal fun ProfileScreen(store: Store, content: Content, back: () -> Unit, onA
 
         GroupLabel("Watch & health")
         RowGroup(listOf(
-            { ListRow("Galaxy Watch & Samsung Health", when { !Health.available(context) -> "Health Connect is not available on this phone"; store.healthConnected -> healthNote.ifEmpty { "Health Connect · connected, read when you open the app" }; else -> "Not connected" }, {
-                if (Health.available(context)) { if (store.healthConnected) { store.changeHealth(false); healthNote = "" } else askHealth.launch(Health.permissions) }
-            }, leading = { Tick(store.healthConnected) }) },
+            { ListRow("Galaxy Watch & Samsung Health", healthLine(store, Health.available(context)), { page = "health" }) { Chevron() } },
             { ListRow("Home screen widget", "My day and your water at a glance", { page = "widget" }) { Chevron() } },
         ))
 
@@ -191,6 +196,13 @@ internal fun ProfileScreen(store: Store, content: Content, back: () -> Unit, onA
             Field("from", "From", Kind.TIME, r.water.from), Field("to", "Until", Kind.TIME, r.water.to),
         ), "Save", close) { v -> set(r.copy(water = r.water.copy(every = v.getValue("every").toDouble(), from = v.getValue("from"), to = v.getValue("to")))); close() }
     }
+}
+
+/** Whether phone notifications can arrive (the web app's nativeNotifLine). */
+internal fun notificationLine(allowed: Boolean, exact: Boolean, r: ReminderSettings): String = when {
+    allowed -> "Phone notifications are on. They arrive even when Mizan is closed." + if (exact) " They arrive on time." else " Android may deliver them a few minutes late to save battery."
+    r.daily.enabled || r.plan.enabled || r.water.enabled -> "Notifications are turned off for Mizan. Turn them on in Android Settings → Apps → Mizan → Notifications → Allow notifications."
+    else -> "Turning a reminder on asks Android to allow notifications."
 }
 
 private val WEEKDAYS = listOf("Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday")

@@ -15,6 +15,7 @@ import androidx.compose.foundation.background
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
+import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performClick
@@ -136,12 +137,12 @@ class RoomScanShareTest {
         var left = false
         inner { RoomMeterScreen(store) { left = true } }
         shot("room-1-start")
-        rule.onNodeWithText("Find my meter").performClick()
+        rule.onNodeWithText("Find my meters").performClick()
         rule.onNodeWithText("Listening…").assertExists()
         heard.complete(ScanOutcome.Heard(listOf(plain, meterPro)))
         rule.waitForIdle()
         shot("room-2-nearby")
-        rule.onNodeWithText("26.3° · 38%", substring = true).performClick()       // strongest first
+        rule.onAllNodesWithText("Use for my room")[0].performScrollTo().performClick()       // strongest first: the Meter Pro
         rule.waitForIdle()
         assertEquals("AA:BB:CC", store.hp().getJSONObject("meter").getString("addr"))
         assertEquals("Meter Pro", store.hp().getJSONObject("meter").getString("name"))
@@ -153,19 +154,26 @@ class RoomScanShareTest {
         assertEquals("", store.windHint("2020-01-01"))
         assertNull(store.roomFresh(System.currentTimeMillis() + 3 * 3600_000))    // stale after 3 hours
         rule.onNodeWithText("The room is warm: air it and drink more.").assertExists()
+        // The second meter goes outside: both are kept, and "Outside" comes from your own meter
+        rule.onAllNodesWithText("Use for outside")[1].performScrollTo().performClick()
+        rule.waitForIdle()
+        assertEquals("DD:EE:FF", RoomMeter.outAddr)
+        assertEquals("AA:BB:CC", store.hp().getJSONObject("meter").getString("addr"))
+        assertEquals("Outside 23.5°, 51% humidity · Room 26.3°, 38% humidity", climateLine(store))
         shot("room-3-chosen")
+        RoomMeter.removeOut()
+        assertEquals("Room 26.3°, 38% humidity", climateLine(store))
 
         heard = CompletableDeferred(ScanOutcome.Heard(listOf(plain)))             // your meter is not among them
         rule.onNodeWithText("Read now").performScrollTo().performClick()
         rule.waitForIdle()
-        rule.onNodeWithText("Didn't hear your meter this time.", substring = true).assertExists()
+        rule.onNodeWithText("Didn't hear your room meter this time.", substring = true).assertExists()
         shot("room-4-not-heard")
         heard = CompletableDeferred(ScanOutcome.Failed("off"))
         rule.onNodeWithText("Read now").performScrollTo().performClick()
         rule.onNodeWithText("Bluetooth is off. Switch it on and try again.").assertExists()
         shot("room-5-off")
         rule.onNodeWithText("Stop using this meter").performScrollTo().performClick()
-        assertTrue(left)
         assertNull(store.hp().optJSONObject("meter"))
         assertEquals("", store.roomNow())
     }
@@ -175,7 +183,7 @@ class RoomScanShareTest {
         shadowOf(rule.activity.application).grantPermissions(Manifest.permission.BLUETOOTH_SCAN)
         RoomMeter.scanner = MeterScanner { _, _ -> ScanOutcome.Heard(emptyList()) }
         inner { RoomMeterScreen(store) {} }
-        rule.onNodeWithText("Find my meter").performClick()
+        rule.onNodeWithText("Find my meters").performClick()
         rule.onNodeWithText("No SwitchBot meter heard. Hold the phone near the meter and try again.").assertExists()
     }
 

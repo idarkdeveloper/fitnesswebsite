@@ -37,22 +37,29 @@ object AppUpdate {
     /** True when a newer build than this one is published. A build made on a computer (number 1) never asks. */
     fun newer(context: Context): Boolean = installed(context).let { it > 1 && latest > it }
 
-    /** Blocking: call off the main thread. */
-    fun check(context: Context, now: Long = System.currentTimeMillis()) {
-        if (installed(context) <= 1) return
+    /** Blocking: call off the main thread. [force] asks now ("Check for updates"). False when the answer could not be fetched. */
+    fun check(context: Context, now: Long = System.currentTimeMillis(), force: Boolean = false): Boolean {
+        if (installed(context) <= 1) return false
         val prefs = context.getSharedPreferences("mizan-update", Context.MODE_PRIVATE)
-        latest = prefs.getLong("latest", 0L)
-        if (now - prefs.getLong("at", 0L) < EVERY) return
-        runCatching {
-            val c = URL(RELEASE_API).openConnection() as HttpURLConnection
-            try {
-                c.connectTimeout = 10_000; c.readTimeout = 10_000
-                c.setRequestProperty("Accept", "application/vnd.github+json")
-                if (c.responseCode != 200) return
-                val build = buildOf(c.inputStream.bufferedReader().use { it.readText() }) ?: return
-                latest = build
-                prefs.edit().putLong("latest", build).putLong("at", now).apply()
-            } finally { c.disconnect() }
-        }
+        if (latest == 0L) latest = prefs.getLong("latest", 0L)
+        if (!force && now - prefs.getLong("at", 0L) < EVERY) return true
+        return runCatching {
+            val build = buildOf(fetch()) ?: return false
+            latest = build
+            prefs.edit().putLong("latest", build).putLong("at", now).apply()
+            true
+        }.getOrDefault(false)
     }
+
+    internal var fetch: () -> String = {
+        val c = URL(RELEASE_API).openConnection() as HttpURLConnection
+        try {
+            c.connectTimeout = 10_000; c.readTimeout = 10_000
+            c.setRequestProperty("Accept", "application/vnd.github+json")
+            if (c.responseCode != 200) error("HTTP ${c.responseCode}")
+            c.inputStream.bufferedReader().use { it.readText() }
+        } finally { c.disconnect() }
+    }
+
+    internal fun forget() { latest = 0L }
 }

@@ -104,7 +104,15 @@ const videos = window.PF_VIDEOS || {}, clips = window.PF_CLIPS || {};
 // Focus routines: the body parts and the exercises each one draws from (the builder itself is ported to Training.kt).
 const focusParts = literal('FOCUS_PARTS'), focusPool = literal('FOCUS_POOL');
 
-const out = { body, help, prayer, shifts, cut, recipeNames, recipeStyles, keep, gen, quickFoods, activity, rates, halal, warmups, warmupFor, challenges, streakBadges, videos, clips, focusParts, focusPool, sync, goalPlan, cook, care, products: window.PF_PRODUCTS, sections: M.SECTIONS, ing, dishes, pantryNote: M.PANTRY_NOTE, categories, routines };
+// The stick figure and colour of each exercise (CAT_HUE, POSES in app.js): shown while its photo loads, and as its dot in Progress.
+const artOf = new Function(`${[...appJs.matchAll(/^(?:const (?:CAT_HUE|POSES) = \{|Object\.assign\(POSES, \{)[\s\S]*?^\}\)?;/gm)].map((m) => m[0]).join('\n')}\nreturn (id) => ({ hue: CAT_HUE[id], ...POSES[id] });`)();
+const art = Object.fromEntries(categories.map((c) => {
+  const a = artOf(c.id);
+  if (!Number.isFinite(a.hue) || !a.head || !a.lines) throw new Error(`export-native: no figure or colour for ${c.id}`);
+  return [c.id, a];
+}));
+
+const out = { art, body, help, prayer, shifts, cut, recipeNames, recipeStyles, keep, gen, quickFoods, activity, rates, halal, warmups, warmupFor, challenges, streakBadges, videos, clips, focusParts, focusPool, sync, goalPlan, cook, care, products: window.PF_PRODUCTS, sections: M.SECTIONS, ing, dishes, pantryNote: M.PANTRY_NOTE, categories, routines };
 const file = path.join(__dirname, '..', 'native', 'app', 'src', 'main', 'assets', 'content.json');
 fs.mkdirSync(path.dirname(file), { recursive: true });
 fs.writeFileSync(file, JSON.stringify(out));

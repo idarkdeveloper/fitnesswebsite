@@ -7,6 +7,7 @@ import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
+import androidx.compose.foundation.layout.Box
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
@@ -21,6 +22,7 @@ import io.github.idarkdeveloper.mizan.data.Reminders
 import kotlinx.coroutines.launch
 import io.github.idarkdeveloper.mizan.data.Store
 import io.github.idarkdeveloper.mizan.data.todayKey
+import io.github.idarkdeveloper.mizan.ui.BootScreen
 import io.github.idarkdeveloper.mizan.ui.Garden
 import io.github.idarkdeveloper.mizan.ui.MizanApp
 import io.github.idarkdeveloper.mizan.ui.MizanTheme
@@ -31,6 +33,7 @@ class MainActivity : ComponentActivity() {
     private lateinit var store: Store
     private lateinit var content: Content
     private var open by mutableStateOf<String?>(null)     // "today", "plan" or "account": set by a tapped reminder or sign-in link
+    private var booting by mutableStateOf(false)          // the launch screen is drawing itself
     private var firstResume = false                       // the app was just opened
 
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -48,7 +51,8 @@ class MainActivity : ComponentActivity() {
         val r = store.reminders
         if (Build.VERSION.SDK_INT >= 33 && (r.daily.enabled || r.plan.enabled || r.water.enabled) && store.firstNotificationAsk())
             requestPermissions(arrayOf(Manifest.permission.POST_NOTIFICATIONS), 1)
-        setContent { Garden.use(store.theme); MizanTheme { MizanApp(store, content, open) { open = null } } }
+        booting = savedInstanceState == null && !AppLock.needed(this)      // a locked app starts with the lock screen instead
+        setContent { Garden.use(store.theme); MizanTheme { Box { MizanApp(store, content, open) { open = null }; if (booting) BootScreen { booting = false } } } }
         guard()
         firstResume = savedInstanceState == null
         if (savedInstanceState == null) sync(2000)     // a little later: the first screen adds the starter foods

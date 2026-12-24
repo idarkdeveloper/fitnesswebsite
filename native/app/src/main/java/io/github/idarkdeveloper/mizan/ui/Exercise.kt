@@ -140,7 +140,7 @@ fun ExerciseScreen(t: Training, content: Content, autoStart: Boolean = false, on
         else -> ExPage {
             ScreenHeader("Exercise", "${t.ladders.size} exercises · ${t.masteredCount()} mastered")
             Chips(listOf("list" to "Exercises", "progress" to "Progress"), section) { section = it }
-            if (section == "progress") ProgressPanel(t, { inner = it }) { section = "list" }
+            if (section == "progress") ProgressPanel(t, content, { inner = it }) { section = "list" }
             else {
             Panel {
                 Text("Today's workout", color = Garden.Lilac, fontWeight = FontWeight.Bold, fontSize = 13.sp)
@@ -238,12 +238,13 @@ internal fun RoutinePicker(t: Training, back: () -> Unit) {
     })
 }
 
-/** A photo from the web app's exercise pictures: the first of [ids] that has one. Shows a plain panel while loading or when there is none. */
+/** A photo from the web app's exercise pictures: the first of [ids] that has one. While it loads, or without one, the exercise's figure in the theme's colour. */
 @Composable
 internal fun Photo(content: Content, ids: List<String>, modifier: Modifier, shape: Shape = RoundedCornerShape(18.dp)) {
     val id = ids.firstOrNull { content.hasPicture(it) }
     val bitmap by produceState<ImageBitmap?>(null, id) { value = id?.let { withContext(Dispatchers.IO) { content.picture(it)?.asImageBitmap() } } }
-    Box(modifier.clip(shape).background(Garden.Surface2)) {
+    Box(modifier.clip(shape)) {
+        if (bitmap == null) Figure(remember(ids) { ids.firstNotNullOfOrNull { content.art(it) } }, Modifier.fillMaxSize())
         bitmap?.let { Image(it, contentDescription = null, contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize()) }
     }
 }

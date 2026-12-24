@@ -290,7 +290,9 @@ class TodayParityTest {
         tap("Sync backups"); shot("sync-backups")
         rule.onNodeWithText("This phone").assertExists(); rule.onNodeWithText("Your account").assertExists()
         rule.onNodeWithText("· 4 KB", substring = true).assertExists()
-        tap("This phone")                                              // the share sheet, through the FileProvider
+        tap("This phone"); shot("sync-backup-open")
+        tap("Bring back"); rule.onNodeWithText("This copy can't be read.").assertExists()     // this one is not a backup at all
+        tap("This phone"); tap("Save or share this copy")                                              // the share sheet, through the FileProvider
         val chooser = org.robolectric.Shadows.shadowOf(rule.activity).nextStartedActivity
         assertEquals(android.content.Intent.ACTION_CHOOSER, chooser.action)
     }

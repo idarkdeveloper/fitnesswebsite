@@ -27,12 +27,6 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicText
 import androidx.compose.foundation.text.TextAutoSize
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.outlined.KeyboardArrowLeft
-import androidx.compose.material.icons.automirrored.outlined.KeyboardArrowRight
-import androidx.compose.material.icons.outlined.Check
-import androidx.compose.material.icons.outlined.Mosque
-import androidx.compose.material.icons.outlined.Remove
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.FilterChipDefaults
 import androidx.compose.material3.HorizontalDivider
@@ -117,7 +111,7 @@ internal fun PrayerCard(store: Store, content: Content, day: String, onOpen: () 
         FlowRow(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, itemVerticalAlignment = Alignment.CenterVertically) {
             Row(Modifier.clip(RoundedCornerShape(12.dp)).clickable(onClickLabel = "Daily prayers", role = Role.Button, onClick = onOpen).heightIn(min = 48.dp),
                 verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                Icon(Icons.Outlined.Mosque, contentDescription = null, tint = Garden.Lilac)
+                Icon(Sym.Prayer, contentDescription = null, tint = Garden.Lilac)
                 Text("Prayers", color = Garden.Text, style = MaterialTheme.typography.titleMedium)
             }
             Text(store.nextPrayer(content, day, time.hour * 60 + time.minute, zone), color = Garden.Muted, fontSize = 14.sp)
@@ -135,8 +129,8 @@ internal fun PrayerCard(store: Store, content: Content, day: String, onOpen: () 
                 ) {
                     Box(Modifier.popOnChange(on, on).size(40.dp).clip(CircleShape).background(if (on) Garden.Leaf else Color.Transparent)
                         .border(2.dp, if (on) Garden.Leaf else Garden.Muted, CircleShape), contentAlignment = Alignment.Center) {
-                        if (on) Icon(Icons.Outlined.Check, contentDescription = null, tint = Garden.SuccessInk)
-                        else if (v == MISSED) Icon(Icons.Outlined.Remove, contentDescription = null, tint = Garden.Text)
+                        if (on) Icon(Sym.Check, contentDescription = null, tint = Garden.SuccessInk)
+                        else if (v == MISSED) Icon(Sym.Minus, contentDescription = null, tint = Garden.Text)
                     }
                     BasicText(name, style = LocalTextStyle.current.copy(color = Garden.Text, fontWeight = FontWeight.Bold, lineHeight = 16.sp), maxLines = 1, softWrap = false, autoSize = TextAutoSize.StepBased(7.sp, 12.sp, 0.5.sp))
                     if (at != null) Text(at, color = Garden.Muted, fontSize = 12.sp, lineHeight = 16.sp, maxLines = 1)
@@ -191,9 +185,9 @@ internal fun PrayersScreen(store: Store, content: Content, back: () -> Unit, tod
         val first = LocalDate.parse(today).withDayOfMonth(1).plusMonths(month.toLong())
         val all = (0 until first.lengthOfMonth()).map { first.plusDays(it.toLong()).toString() }
         Row(verticalAlignment = Alignment.CenterVertically) {
-            IconButton(onClick = { month-- }, modifier = Modifier.size(48.dp)) { Icon(Icons.AutoMirrored.Outlined.KeyboardArrowLeft, "Month before", tint = Garden.Text) }
+            IconButton(onClick = { month-- }, modifier = Modifier.size(48.dp)) { Icon(Sym.Back, "Month before", tint = Garden.Text) }
             Text(first.format(DateTimeFormatter.ofPattern("MMMM yyyy", Locale.UK)), color = Garden.Text, style = MaterialTheme.typography.titleMedium, textAlign = TextAlign.Center, modifier = Modifier.weight(1f))
-            IconButton(onClick = { month++ }, enabled = month < 0, modifier = Modifier.size(48.dp)) { Icon(Icons.AutoMirrored.Outlined.KeyboardArrowRight, "Month after", tint = if (month < 0) Garden.Text else Garden.Border) }
+            IconButton(onClick = { month++ }, enabled = month < 0, modifier = Modifier.size(48.dp)) { Icon(Sym.Next, "Month after", tint = if (month < 0) Garden.Text else Garden.Border) }
         }
         Text("${days(all.count { store.prayerCount(it) == 5 })}. Tap a day to change it.", color = Garden.Muted, fontSize = 14.sp, textAlign = TextAlign.Center, modifier = Modifier.fillMaxWidth().padding(bottom = 8.dp))
         Row(Modifier.clearAndSetSemantics { }) { listOf("M", "T", "W", "T", "F", "S", "S").forEach { Text(it, color = Garden.Muted, fontSize = 12.sp, textAlign = TextAlign.Center, modifier = Modifier.weight(1f)) } }
@@ -297,7 +291,7 @@ private fun MonthDay(store: Store, day: String, picked: Boolean, future: Boolean
             },
         horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center,
     ) {
-        if (full) Icon(Icons.Outlined.Check, contentDescription = null, tint = Garden.SuccessInk)
+        if (full) Icon(Sym.Check, contentDescription = null, tint = Garden.SuccessInk)
         else {
             Text("${LocalDate.parse(day).dayOfMonth}", color = Garden.Text, fontSize = 15.sp, lineHeight = 18.sp)
             if (n + missed > 0) Text("$n/5", color = Garden.Muted, fontSize = 12.sp, lineHeight = 14.sp)

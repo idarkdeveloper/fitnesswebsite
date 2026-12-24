@@ -1,5 +1,24 @@
 package io.github.idarkdeveloper.mizan.ui
 
+import androidx.compose.foundation.border
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.navigationBars
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.layout.windowInsetsPadding
+import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.selection.selectableGroup
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.BasicText
+import androidx.compose.foundation.text.TextAutoSize
+import androidx.compose.material3.LocalTextStyle
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.shadow
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.sp
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.FastOutSlowInEasing
@@ -18,18 +37,8 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.outlined.CalendarMonth
-import androidx.compose.material.icons.outlined.DirectionsRun
-import androidx.compose.material.icons.outlined.Home
-import androidx.compose.material.icons.outlined.MoreHoriz
-import androidx.compose.material.icons.outlined.Restaurant
-import androidx.compose.material.icons.outlined.WaterDrop
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.NavigationBar
-import androidx.compose.material3.NavigationBarItem
-import androidx.compose.material3.NavigationBarItemDefaults
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -62,12 +71,12 @@ import io.github.idarkdeveloper.mizan.data.Store
 private data class Tab(val label: String, val icon: ImageVector)
 
 private val tabs = listOf(
-    Tab("Today", Icons.Outlined.Home),
-    Tab("Exercise", Icons.Outlined.DirectionsRun),
-    Tab("Meal", Icons.Outlined.Restaurant),
-    Tab("Care", Icons.Outlined.WaterDrop),
-    Tab("Routine", Icons.Outlined.CalendarMonth),
-    Tab("More", Icons.Outlined.MoreHoriz),
+    Tab("Today", Sym.Home),
+    Tab("Exercise", Sym.Run),
+    Tab("Meal", Sym.Meal),
+    Tab("Care", Sym.Care),
+    Tab("Routine", Sym.Calendar),
+    Tab("More", Sym.More),
 )
 
 /** Wide screens get a rail at the side instead of the bar at the bottom (the web app's sidebar, same width). */
@@ -117,21 +126,7 @@ fun MizanApp(store: Store, content: Content, open: String? = null, onOpened: () 
     Scaffold(
         containerColor = Garden.Bg,
         bottomBar = {
-            if (bars && !wide) NavigationBar(containerColor = Garden.Surface) {
-                tabs.forEachIndexed { i, t ->
-                    NavigationBarItem(
-                        selected = tab == i,
-                        onClick = { pick(i) },
-                        icon = { Icon(t.icon, contentDescription = null) },
-                        label = { Text(t.label, maxLines = 1) },
-                        colors = NavigationBarItemDefaults.colors(
-                            selectedIconColor = Garden.Apricot, selectedTextColor = Garden.Apricot,
-                            indicatorColor = Garden.Surface2,
-                            unselectedIconColor = Garden.Muted, unselectedTextColor = Garden.Muted,
-                        ),
-                    )
-                }
-            }
+            if (bars && !wide) TabBar(tab, ::pick)
         },
     ) { pad ->
         val bar = Garden.palette.bar; val glow = Garden.palette.id == "garden"
@@ -182,6 +177,30 @@ fun MizanApp(store: Store, content: Content, open: String? = null, onOpened: () 
                     }
                 }
                 ToastHost(Modifier.align(Alignment.BottomCenter).padding(12.dp))
+            }
+        }
+    }
+}
+
+/** The website's floating menu: a rounded bar with a pill behind the active icon. */
+@Composable
+private fun TabBar(active: Int, onPick: (Int) -> Unit) {
+    val shape = RoundedCornerShape(24.dp)
+    Row(
+        Modifier.windowInsetsPadding(WindowInsets.navigationBars).padding(start = 12.dp, end = 12.dp, bottom = 12.dp).fillMaxWidth()
+            .shadow(12.dp, shape).background(Garden.Surface, shape).border(1.dp, Garden.Border, shape).padding(6.dp).selectableGroup(),
+    ) {
+        tabs.forEachIndexed { i, t ->
+            val on = i == active; val tint = if (on) Garden.Apricot else Garden.Muted
+            Column(
+                Modifier.weight(1f).clip(RoundedCornerShape(18.dp)).selectable(selected = on, role = Role.Tab) { onPick(i) }.heightIn(min = 56.dp),
+                horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center,
+            ) {
+                Box(Modifier.widthIn(max = 56.dp).fillMaxWidth().background(if (on) Garden.Apricot.copy(alpha = 0.2f) else Color.Transparent, CircleShape).padding(vertical = 3.dp), contentAlignment = Alignment.Center) {
+                    Icon(t.icon, contentDescription = null, tint = tint)
+                }
+                BasicText(t.label, style = LocalTextStyle.current.copy(color = tint, fontWeight = if (on) FontWeight.SemiBold else FontWeight.Medium, lineHeight = 16.sp),
+                    maxLines = 1, softWrap = false, autoSize = TextAutoSize.StepBased(8.sp, 12.sp, 0.5.sp), modifier = Modifier.padding(top = 2.dp))
             }
         }
     }

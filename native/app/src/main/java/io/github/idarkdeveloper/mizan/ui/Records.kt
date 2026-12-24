@@ -7,8 +7,6 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.outlined.EmojiEvents
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
@@ -45,7 +43,7 @@ internal fun RecordsScreen(t: Training, openExercise: (String) -> Unit, back: ()
         }
         if (page.news.isNotEmpty()) {
             GroupLabel("Latest records")
-            RowGroup(page.news.map { n -> { ListRow(n.name, n.sub, leading = { IconBadge(Icons.Outlined.EmojiEvents) }) { Text(n.big, color = Garden.Text, fontWeight = FontWeight.Bold) } } })
+            RowGroup(page.news.map { n -> { ListRow(n.name, n.sub, leading = { IconBadge(Sym.Trophy) }) { Text(n.big, color = Garden.Text, fontWeight = FontWeight.Bold) } } })
         }
         page.moved?.let { m ->
             FigureCard(m.title, m.big, m.sub) {

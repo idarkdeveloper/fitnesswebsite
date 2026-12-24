@@ -19,9 +19,6 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.outlined.Add
-import androidx.compose.material.icons.outlined.Delete
 import androidx.compose.material3.Button
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -179,7 +176,7 @@ internal fun FoodCard(store: Store, content: Content, day: String, planTicks: Bo
             Text("Food", color = Garden.Lilac, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f))
             if (planTicks) {
                 TextButton(onClick = { onOpen("barcode") }) { Text("Barcode") }
-                IconButton(onClick = { onOpen("add") }) { Icon(Icons.Outlined.Add, contentDescription = "Add food", tint = Garden.Apricot) }
+                IconButton(onClick = { onOpen("add") }) { Icon(Sym.Plus, contentDescription = "Add food", tint = Garden.Apricot) }
             }
         }
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(16.dp)) {
@@ -227,7 +224,7 @@ private fun FoodRow(store: Store, content: Content, m: JSONObject) {
     val protein = m.optDouble("protein", 0.0)
     val name = shownFood(store, content, m.str("day"), m.str("name"))
     ListRow(name, "${thousands(m.optDouble("kcal", 0.0))} kcal" + (if (protein > 0) " · ${thousands(protein)} g protein" else "") + (time?.let { " · $it" } ?: "")) {
-        IconButton(onClick = { deleteFood(store, m) }, modifier = Modifier.semantics { contentDescription = "Delete $name" }) { Icon(Icons.Outlined.Delete, contentDescription = null, tint = Garden.Muted) }
+        IconButton(onClick = { deleteFood(store, m) }, modifier = Modifier.semantics { contentDescription = "Delete $name" }) { Icon(Sym.Trash, contentDescription = null, tint = Garden.Muted) }
     }
 }
 

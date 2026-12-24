@@ -18,10 +18,6 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.outlined.Check
-import androidx.compose.material.icons.outlined.DarkMode
-import androidx.compose.material.icons.outlined.Remove
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -127,7 +123,7 @@ internal fun FastCard(store: Store, content: Content, day: String, onFasting: ()
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Row(Modifier.weight(1f).clip(RoundedCornerShape(12.dp)).clickable(onClickLabel = "Ramadan and fasting", role = Role.Button, onClick = onFasting).heightIn(min = 48.dp),
                         verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        Icon(Icons.Outlined.DarkMode, contentDescription = null, tint = Garden.Lilac)
+                        Icon(Sym.Moon, contentDescription = null, tint = Garden.Lilac)
                         Text(head, color = Garden.Text, style = MaterialTheme.typography.titleMedium)
                     }
                     Text(t.countdown(time.hour * 60 + time.minute), color = Garden.Muted, fontSize = 14.sp)
@@ -136,7 +132,7 @@ internal fun FastCard(store: Store, content: Content, day: String, onFasting: ()
                 if (v != 3) FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     listOf(1 to "I fasted", 2 to "I can't fast today").forEach { (n, label) ->
                         FilterChip(selected = v == n, onClick = { mark(n) }, label = { Text(label) }, modifier = Modifier.heightIn(min = 48.dp),
-                            leadingIcon = if (v == n) ({ Icon(Icons.Outlined.Check, contentDescription = null, Modifier.size(16.dp)) }) else null)
+                            leadingIcon = if (v == n) ({ Icon(Sym.Check, contentDescription = null, Modifier.size(16.dp)) }) else null)
                     }
                 }
             }
@@ -158,7 +154,7 @@ internal fun FastCard(store: Store, content: Content, day: String, onFasting: ()
     val n = ChronoUnit.DAYS.between(LocalDate.parse(day), LocalDate.parse(store.ramadan(day).start))
     if (store.ramadanCfg() == null && n in 0..14) {
         val starts = if (n == 0L) "today" else if (n == 1L) "tomorrow" else "in $n days"
-        Banner(Icons.Outlined.DarkMode, "Ramadan starts $starts. Mizan can move your meals, water and workouts to suhoor and iftar.") {
+        Banner(Sym.Moon, "Ramadan starts $starts. Mizan can move your meals, water and workouts to suhoor and iftar.") {
             OutlinedButton(onClick = onFasting, modifier = Modifier.heightIn(min = 48.dp)) { Text("Set up") }
         }
     }
@@ -203,7 +199,7 @@ internal fun FastingScreen(store: Store, content: Content, back: () -> Unit, tod
         FlowRow(Modifier.padding(top = 4.dp).semantics { contentDescription = "Start of Ramadan" }, horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             SHIFT_CHOICES.forEach { (n, label) ->
                 FilterChip(selected = shift == n, onClick = { store.setRamadan("shift" to n) }, label = { Text(label) }, modifier = Modifier.heightIn(min = 48.dp),
-                    leadingIcon = if (shift == n) ({ Icon(Icons.Outlined.Check, contentDescription = null, Modifier.size(16.dp)) }) else null)
+                    leadingIcon = if (shift == n) ({ Icon(Sym.Check, contentDescription = null, Modifier.size(16.dp)) }) else null)
             }
         }
     }
@@ -249,7 +245,7 @@ internal fun FastingScreen(store: Store, content: Content, back: () -> Unit, tod
                         store.setFast(k, if (added) null else 3)
                         Toasts.show(if (added) "Fast removed" else "Fast added. Routine follows it.")
                     }, modifier = Modifier.heightIn(min = 48.dp).semantics { selected = added }) {
-                        if (added) Icon(Icons.Outlined.Check, contentDescription = null, Modifier.padding(end = 6.dp).size(16.dp))
+                        if (added) Icon(Sym.Check, contentDescription = null, Modifier.padding(end = 6.dp).size(16.dp))
                         Text(if (added) "Fasting ${word.lowercase()}" else "Fast ${word.lowercase()}")
                     }
                 }
@@ -278,8 +274,8 @@ private fun DayCell(n: Int, mark: Int?, isToday: Boolean, future: Boolean, label
         contentAlignment = Alignment.Center,
     ) {
         when {
-            ok -> Icon(Icons.Outlined.Check, contentDescription = null, tint = Garden.SuccessInk)
-            mark == 2 -> Icon(Icons.Outlined.Remove, contentDescription = null, tint = Garden.Text)
+            ok -> Icon(Sym.Check, contentDescription = null, tint = Garden.SuccessInk)
+            mark == 2 -> Icon(Sym.Minus, contentDescription = null, tint = Garden.Text)
             else -> Text("$n", color = Garden.Text, fontSize = 15.sp)
         }
     }

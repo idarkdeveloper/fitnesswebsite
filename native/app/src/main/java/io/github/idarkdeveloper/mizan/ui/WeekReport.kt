@@ -11,10 +11,6 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.outlined.KeyboardArrowLeft
-import androidx.compose.material.icons.automirrored.outlined.KeyboardArrowRight
-import androidx.compose.material.icons.automirrored.outlined.ShowChart
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -93,7 +89,7 @@ internal fun FigureCard(title: String, big: String, sub: String, extra: @Composa
 @Composable
 internal fun ReportBanner(store: Store, training: Training, day: String, open: () -> Unit) {
     if (!reportReady(store, day) { training.session(it).isNotEmpty() }) return
-    RowGroup(listOf({ ListRow("Your weekly report is ready", onClick = open, leading = { IconBadge(Icons.AutoMirrored.Outlined.ShowChart) }) { Chevron() } }))
+    RowGroup(listOf({ ListRow("Your weekly report is ready", onClick = open, leading = { IconBadge(Sym.Chart) }) { Chevron() } }))
 }
 
 @Composable
@@ -109,12 +105,12 @@ internal fun WeekReportScreen(store: Store, content: Content, today: String, bac
         ScreenHeader(r.heading, "", back, "Weekly report")
         Panel {
             Row(verticalAlignment = Alignment.CenterVertically) {
-                IconButton(onClick = { off-- }) { Icon(Icons.AutoMirrored.Outlined.KeyboardArrowLeft, "Week before", tint = Garden.Text) }
+                IconButton(onClick = { off-- }) { Icon(Sym.Back, "Week before", tint = Garden.Text) }
                 Column(Modifier.weight(1f), horizontalAlignment = Alignment.CenterHorizontally) {
                     Text(r.range, color = Garden.Text, fontWeight = FontWeight.Bold)
                     Text(r.rangeNote, color = Garden.Muted, fontSize = 13.sp)
                 }
-                IconButton(onClick = { off++ }, enabled = off < 0) { Icon(Icons.AutoMirrored.Outlined.KeyboardArrowRight, "Week after", tint = if (off < 0) Garden.Text else Garden.Border) }
+                IconButton(onClick = { off++ }, enabled = off < 0) { Icon(Sym.Next, "Week after", tint = if (off < 0) Garden.Text else Garden.Border) }
             }
         }
         if (!r.any) EmptyNote("Nothing logged in this week.")

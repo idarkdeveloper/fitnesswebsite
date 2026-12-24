@@ -21,8 +21,6 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.outlined.KeyboardArrowLeft
-import androidx.compose.material.icons.automirrored.outlined.KeyboardArrowRight
 import androidx.compose.material.icons.outlined.KeyboardArrowDown
 import androidx.compose.material.icons.outlined.KeyboardArrowUp
 import androidx.compose.material3.Icon
@@ -284,13 +282,13 @@ private fun TickButton(on: Boolean, label: String, onClick: (() -> Unit)?) {
 private fun DayPicker(day: String, today: String, onDay: (String) -> Unit) {
     Surface(shape = RoundedCornerShape(22.dp), color = Garden.Surface, border = BorderStroke(1.dp, Garden.Border), modifier = Modifier.fillMaxWidth()) {
         Row(Modifier.padding(4.dp), verticalAlignment = Alignment.CenterVertically) {
-            IconButton(onClick = { onDay(LocalDate.parse(day).minusDays(1).toString()) }) { Icon(Icons.AutoMirrored.Outlined.KeyboardArrowLeft, contentDescription = "Previous day", tint = Garden.Text) }
+            IconButton(onClick = { onDay(LocalDate.parse(day).minusDays(1).toString()) }) { Icon(Sym.Back, contentDescription = "Previous day", tint = Garden.Text) }
             Column(Modifier.weight(1f), horizontalAlignment = Alignment.CenterHorizontally) {
                 Text(if (day == today) "Today" else shortDate(day), color = Garden.Text, fontWeight = FontWeight.Bold, textAlign = TextAlign.Center)
                 if (day == today) Text(shortDate(day), color = Garden.Muted, fontSize = 14.sp)
                 else TextButton(onClick = { onDay(today) }) { Text("Back to today") }
             }
-            IconButton(onClick = { onDay(LocalDate.parse(day).plusDays(1).toString()) }) { Icon(Icons.AutoMirrored.Outlined.KeyboardArrowRight, contentDescription = "Next day", tint = Garden.Text) }
+            IconButton(onClick = { onDay(LocalDate.parse(day).plusDays(1).toString()) }) { Icon(Sym.Next, contentDescription = "Next day", tint = Garden.Text) }
         }
     }
 }

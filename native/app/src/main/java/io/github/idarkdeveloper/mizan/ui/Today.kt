@@ -1,6 +1,5 @@
 package io.github.idarkdeveloper.mizan.ui
 
-import androidx.compose.material.icons.Icons
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.Spring
@@ -72,7 +71,6 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.activity.compose.BackHandler
-import androidx.compose.material.icons.outlined.Notifications
 import io.github.idarkdeveloper.mizan.data.average7
 import io.github.idarkdeveloper.mizan.data.firstOf
 import io.github.idarkdeveloper.mizan.data.latestOn
@@ -179,7 +177,7 @@ fun TodayScreen(store: Store, content: Content, onRoutine: () -> Unit, onWorkout
         }
         TodayBanners(store, content)          // a new build, and a workout still waiting
         planBanner(store, day)?.let { (text, week) ->
-            Banner(Icons.Outlined.Notifications, text) { OutlinedButton(onClick = { inner = "grocery:$week" }, modifier = Modifier.heightIn(min = 48.dp)) { Text("Groceries") } }
+            Banner(Sym.Bell, text) { OutlinedButton(onClick = { inner = "grocery:$week" }, modifier = Modifier.heightIn(min = 48.dp)) { Text("Groceries") } }
         }
         ReportBanner(store, training, day) { inner = "report" }
         FastCard(store, content, day, onFasting = { inner = "fasting" }, onCity = { inner = "city" })

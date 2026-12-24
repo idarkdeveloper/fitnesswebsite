@@ -25,6 +25,8 @@ import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
+import io.github.idarkdeveloper.mizan.data.DayWidget
+import io.github.idarkdeveloper.mizan.data.bringBack
 import io.github.idarkdeveloper.mizan.data.Cloud
 import io.github.idarkdeveloper.mizan.data.Store
 import kotlinx.coroutines.launch
@@ -89,19 +91,39 @@ internal fun backupFiles(store: Store): List<File> {
     return (state.backups("backup") + state.backups("phone")).sortedByDescending { it.lastModified() }
 }
 
-/** Every backup with its date and size; tap one to share or save it. Export only: nothing is restored from here. */
+private fun backupTitle(f: File) = if (f.name.startsWith("phone-")) "This phone" else "Your account"
+private fun backupDate(f: File): String = DateFormat.getDateTimeInstance(DateFormat.MEDIUM, DateFormat.SHORT).format(Date(f.lastModified()))
+
+/** Every backup with its date and size; tap one to bring back what is missing here, or to share it. */
 @Composable
 private fun SyncBackups(store: Store, back: () -> Unit) {
     val context = LocalContext.current
     val files = backupFiles(store)
-    ScreenHeader("Sync backups", "Copies made before syncing changed anything. Tap one to save it or send it somewhere.", back)
+    var picked by rememberSaveable { mutableStateOf("") }
+    var note by rememberSaveable { mutableStateOf("") }
+    val file = files.firstOrNull { it.name == picked }
+    if (file != null) {
+        BackHandler { picked = "" }
+        ScreenHeader(backupTitle(file), backupDate(file), { picked = "" }, "Sync backups")
+        Panel {
+            Text("Bring back what is missing?", style = MaterialTheme.typography.titleMedium, color = Garden.Text)
+            Text("Adds entries from this copy that are not on this phone, such as journal pages, weights and workouts. Nothing you have now is removed or changed. Workouts and meals you deleted stay deleted.",
+                color = Garden.Muted, modifier = Modifier.padding(vertical = 8.dp))
+            BigButton("Bring back") {
+                val n = runCatching { store.bringBack(file.readText()) }.getOrNull()
+                note = when (n) { null -> "This copy can't be read."; 0 -> "Nothing was missing."; 1 -> "1 entry is back."; else -> "$n entries are back." }
+                if (n != null) { Reminders.schedule(context, store); DayWidget.refresh(context) }
+                picked = ""
+            }
+        }
+        OutlinedButton(onClick = { shareBackup(context, file) }, modifier = Modifier.fillMaxWidth().heightIn(min = 52.dp)) { Text("Save or share this copy") }
+        return
+    }
+    ScreenHeader("Sync backups", "Copies made before syncing changed anything. Tap one to bring back what is missing, or to save it.", back)
+    if (note.isNotEmpty()) Text(note, color = Garden.Text, modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite })
     if (files.isEmpty()) EmptyNote("No backups yet. One is made before every upload.")
     else RowGroup(files.map { f ->
-        {
-            val title = if (f.name.startsWith("phone-")) "This phone" else "Your account"
-            val sub = "${DateFormat.getDateTimeInstance(DateFormat.MEDIUM, DateFormat.SHORT).format(Date(f.lastModified()))} · ${"%,d".format(Locale.UK, maxOf(1, (f.length() + 512) / 1024))} KB"
-            ListRow(title, sub, { shareBackup(context, f) }) { Text("Share", color = Garden.Apricot, fontWeight = FontWeight.Bold) }
-        }
+        { ListRow(backupTitle(f), "${backupDate(f)} · ${"%,d".format(Locale.UK, maxOf(1, (f.length() + 512) / 1024))} KB", { picked = f.name; note = "" }) { Chevron() } }
     })
 }
 

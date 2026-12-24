@@ -1,11 +1,6 @@
 package io.github.idarkdeveloper.mizan.ui
 
-import androidx.compose.material.icons.outlined.FitnessCenter
-import androidx.compose.material.icons.outlined.Check
-import androidx.compose.material.icons.outlined.ChevronRight
 import androidx.compose.material.icons.outlined.ExpandMore
-import androidx.compose.material.icons.outlined.PlayArrow
-import androidx.compose.material.icons.outlined.Timer
 import androidx.compose.ui.graphics.compositeOver
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.material3.ButtonDefaults
@@ -30,8 +25,6 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.outlined.Close
-import androidx.compose.material.icons.outlined.Tune
 import androidx.compose.material3.Button
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -196,7 +189,7 @@ internal fun WorkoutCard(store: Store, content: Content, day: String, today: Str
             }
             Box(Modifier.size(48.dp).clip(CircleShape).background(fill).border(1.5.dp, line, CircleShape).clickable(role = Role.Button, onClick = onRoutine)
                 .semantics { contentDescription = "Adjust routine (${t.plan.name})" }, contentAlignment = Alignment.Center) {
-                Icon(Icons.Outlined.Tune, contentDescription = null, tint = ink)
+                Icon(Sym.Sliders, contentDescription = null, tint = ink)
             }
         }
         if (session.isEmpty()) {
@@ -216,7 +209,7 @@ internal fun WorkoutCard(store: Store, content: Content, day: String, today: Str
             Photo(content, listOf(steps[0].second.id, steps[0].first.id, steps[0].first.steps[0].id), Modifier.fillMaxWidth().height(180.dp), shape = androidx.compose.ui.graphics.RectangleShape)
             Row(Modifier.align(Alignment.BottomStart).padding(12.dp).clip(RoundedCornerShape(50)).background(Color(0xD10E1116)).heightIn(min = 32.dp).padding(horizontal = 12.dp),
                 verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                Icon(Icons.Outlined.Timer, contentDescription = null, tint = Color(0xFFF2F4F7), modifier = Modifier.size(16.dp))
+                Icon(Sym.Timer, contentDescription = null, tint = Color(0xFFF2F4F7), modifier = Modifier.size(16.dp))
                 Text("about ${t.minutes(session)} min", color = Color(0xFFF2F4F7), fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
             }
         }
@@ -231,11 +224,11 @@ internal fun WorkoutCard(store: Store, content: Content, day: String, today: Str
             }
             Button(onClick = onStart, enabled = done || !future, modifier = Modifier.padding(top = 16.dp).fillMaxWidth().heightIn(min = 56.dp),
                 colors = ButtonDefaults.buttonColors(containerColor = ink, contentColor = ctaInk, disabledContainerColor = Color.White.copy(alpha = 0.5f), disabledContentColor = ctaInk)) {
-                Icon(Icons.Outlined.PlayArrow, contentDescription = null, modifier = Modifier.size(22.dp))
+                Icon(Sym.Play, contentDescription = null, modifier = Modifier.size(22.dp))
                 Text(if (done) "Train again" else if (future) "Upcoming" else "Start workout", fontWeight = FontWeight.Bold, fontSize = 17.sp, modifier = Modifier.padding(start = 8.dp))
             }
             Row(Modifier.padding(top = 4.dp).fillMaxWidth().heightIn(min = 48.dp).clickable(role = Role.Button) { all = !all }, verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                Icon(if (all) Icons.Outlined.ExpandMore else Icons.Outlined.ChevronRight, contentDescription = null, tint = ink, modifier = Modifier.size(18.dp))
+                Icon(if (all) Icons.Outlined.ExpandMore else Sym.Next, contentDescription = null, tint = ink, modifier = Modifier.size(18.dp))
                 Text("${if (all) "Hide" else "See all"} ${count(session.size, "exercise")} · rest ${store.restSeconds} s", color = ink, fontWeight = FontWeight.SemiBold)
             }
             if (all) {
@@ -288,8 +281,8 @@ internal fun WeekStrip(training: Training, today: String, selected: String, onPi
                 Text(d.dayOfWeek.getDisplayName(TextStyle.SHORT, Locale.UK), color = if (isToday) Garden.Apricot else Garden.Muted, fontSize = 12.sp, maxLines = 1)
                 Text(d.dayOfMonth.toString(), color = if (trains && !isToday) Garden.Apricot else Garden.Text, fontFamily = Garden.Display, fontSize = 17.sp)
                 Box(Modifier.height(16.dp), contentAlignment = Alignment.Center) {
-                    if (did) Icon(Icons.Outlined.Check, contentDescription = null, tint = Garden.Leaf, modifier = Modifier.size(14.dp))
-                    else if (trains && k >= today) Icon(Icons.Outlined.FitnessCenter, contentDescription = null, tint = Garden.Apricot, modifier = Modifier.size(14.dp))
+                    if (did) Icon(Sym.Check, contentDescription = null, tint = Garden.Leaf, modifier = Modifier.size(14.dp))
+                    else if (trains && k >= today) Icon(Sym.Dumbbell, contentDescription = null, tint = Garden.Apricot, modifier = Modifier.size(14.dp))
                 }
             }
         }
@@ -362,7 +355,7 @@ internal fun IntroRow(store: Store, onOpen: () -> Unit) {
     if (store.seenIntro || store.workouts().isNotEmpty()) return
     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
         Box(Modifier.weight(1f)) { RowGroup(listOf({ ListRow("New here? How levels work", onClick = onOpen) { Chevron() } })) }
-        IconButton(onClick = { store.dismissIntro() }) { Icon(Icons.Outlined.Close, contentDescription = "Hide this tip", tint = Garden.Muted) }
+        IconButton(onClick = { store.dismissIntro() }) { Icon(Sym.Close, contentDescription = "Hide this tip", tint = Garden.Muted) }
     }
 }
 

@@ -16,9 +16,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.outlined.KeyboardArrowLeft
-import androidx.compose.material.icons.automirrored.outlined.KeyboardArrowRight
 import androidx.compose.material3.DatePicker
 import androidx.compose.material3.DatePickerDialog
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -132,14 +129,14 @@ internal fun TrackScreen(store: Store, content: Content, start: String, close: (
             ScreenHeader("Daily log", "", ::pop)
             Panel {
                 Row(verticalAlignment = Alignment.CenterVertically) {
-                    IconButton(onClick = { picked = back(day, 1) }) { Icon(Icons.AutoMirrored.Outlined.KeyboardArrowLeft, contentDescription = "Previous day", tint = Garden.Text) }
+                    IconButton(onClick = { picked = back(day, 1) }) { Icon(Sym.Back, contentDescription = "Previous day", tint = Garden.Text) }
                     Column(Modifier.weight(1f), horizontalAlignment = Alignment.CenterHorizontally) {
                         Text(if (day == today) "Today" else shortDate(day), color = Garden.Text, fontWeight = FontWeight.Bold, fontSize = 17.sp)
                         if (day == today) Text(shortDate(day), color = Garden.Muted, fontSize = 14.sp)
                         else TextButton(onClick = { picked = null }) { Text("Back to today") }
                     }
                     IconButton(enabled = day < today, onClick = { picked = back(day, -1).takeIf { it < today } }) {
-                        Icon(Icons.AutoMirrored.Outlined.KeyboardArrowRight, contentDescription = "Next day", tint = if (day < today) Garden.Text else Garden.Border)
+                        Icon(Sym.Next, contentDescription = "Next day", tint = if (day < today) Garden.Text else Garden.Border)
                     }
                 }
             }
@@ -453,9 +450,9 @@ private fun DateRow(day: String, onDay: (String) -> Unit) {
     Column {
         Text("Date", color = Garden.Muted, fontSize = 13.sp)
         Row(verticalAlignment = Alignment.CenterVertically) {
-            IconButton(onClick = { onDay(back(day, 1)) }) { Icon(Icons.AutoMirrored.Outlined.KeyboardArrowLeft, contentDescription = "Earlier date", tint = Garden.Text) }
+            IconButton(onClick = { onDay(back(day, 1)) }) { Icon(Sym.Back, contentDescription = "Earlier date", tint = Garden.Text) }
             OutlinedButton(onClick = { picking = true }, modifier = Modifier.weight(1f).heightIn(min = 48.dp)) { Text(if (day == today) "Today · ${shortDate(day)}" else yearToo(day)) }
-            IconButton(enabled = day < today, onClick = { onDay(back(day, -1)) }) { Icon(Icons.AutoMirrored.Outlined.KeyboardArrowRight, contentDescription = "Later date", tint = if (day < today) Garden.Text else Garden.Border) }
+            IconButton(enabled = day < today, onClick = { onDay(back(day, -1)) }) { Icon(Sym.Next, contentDescription = "Later date", tint = if (day < today) Garden.Text else Garden.Border) }
         }
     }
     if (picking) {

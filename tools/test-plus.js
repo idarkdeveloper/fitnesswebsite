@@ -50,6 +50,25 @@ const BASE = process.env.BASE || 'http://localhost:8765/index.html';
   ok('normal after Ramadan', await p.evaluate(() => dayTimeline('2027-03-09').some((i) => i.key === 'iftar')), false);
   ok('no water reminder while fasting', await p.evaluate(() => ['05:00', '12:00', '17:30'].map((t) => PF_PLUS.dryAt('2027-02-10', toMin(t)))), [false, true, false]);
 
+  // Prayers during a shift, every work day of a year: "in your break" only when the break is inside the prayer's own time
+  const pray = await p.evaluate(() => { const out = []; let n = 0, brk = 0; const M = (hm) => toMin(hm); state.hprofile.ramadan.on = false;
+    for (let k = '2027-01-01'; k <= '2027-12-31'; k = keyAdd(k, 1)) { const sh = shiftOn(k); if (!sh) continue; const t = prayerFor(fromKey(k)), T = dayTimeline(k), [b0, b1] = SHIFTS[sh].pause.split('–').map(M), [w0, w1x] = SHIFTS[sh].hours.split('–').map(M), w1 = w1x < w0 ? w1x + 1440 : w1x;
+      for (const [q, nx] of [['fajr', 'sunrise'], ['dhuhr', 'asr'], ['asr', 'maghrib'], ['maghrib', 'isha'], ['isha', null]]) { const it = T.find((i) => i.key === `pray:${q}`), s = it.min; let e = nx ? t[nx] : 9999; while (e < s) e += 1440;
+        const inBreak = Math.min(b1, e) - Math.max(b0, s) >= 10, says = /in your break/.test(it.sub), during = s >= w0 && s < w1;
+        if (during !== /during your shift/i.test(it.sub)) out.push(`${k} ${q} during`); if (!during) continue; n++; if (says) brk++;
+        if (says !== inBreak) out.push(`${k} ${q}: ${it.sub}`);
+        if (!says && /between/.test(it.sub) && !it.sub.endsWith(`between ${rtClock(s)} and ${rtClock(e)}`)) out.push(`${k} ${q}: ${it.sub}`);
+        if (/when you are home/.test(it.sub) && e - w1 < 10) out.push(`${k} ${q}: ${it.sub}`); } }
+    state.hprofile.ramadan.on = true; return [out.slice(0, 5), n > 300, brk > 0 && brk < n]; });
+  ok('prayer advice on every shift day', pray, [[], true, true]);
+  // Meal, Daily log and Care show the times Routine shows, on every kind of day, also while Routine previews another day
+  const same = await p.evaluate(() => { const out = []; state.hprofile.ramadan.on = false;
+    for (let k = '2027-01-01'; k <= '2027-06-30'; k = keyAdd(k, 1)) for (const pv of [null, 'off']) { rtPreview = null; const T = dayTimeline(k), clock = (key) => rtClock(T.find((i) => i.key === key).min); rtPreview = pv;
+      if (shiftOn(k)) shownMeals(k, dayInfo(planIdx(k), weekStart(k)).meals).forEach((x) => { if (!x.when.startsWith(clock(`meal:${x.m.label}`))) out.push(`${k} ${x.name} ${x.when}`); });
+      const ct = careTimes(k); if (Object.keys(ct).sort().join() !== careIds(k).sort().join()) out.push(`${k} care ids`); for (const id in ct) if (ct[id] !== clock(`care:${id}`)) out.push(`${k} ${id}`); }
+    rtPreview = null; state.hprofile.ramadan.on = true; return out.slice(0, 5); });
+  ok('one time for each meal and routine', same, []);
+
   // Marking days
   await go('today'); await p.click('[data-action="fast-mark"][data-v="2"]'); await p.clock.runFor(200);
   ok('cannot fast today', await p.evaluate(() => [hget('2027-02-10', 'fast'), PF_PLUS.isFast('2027-02-10'), PF_PLUS.owed(), dayTimeline('2027-02-10').some((i) => i.key === 'iftar')]), [2, false, 1, false]);
@@ -125,7 +144,31 @@ const BASE = process.env.BASE || 'http://localhost:8765/index.html';
   for (const i of [1, 2]) { await p.setInputFiles('[data-ph-file]', { name: 'a.png', mimeType: 'image/png', buffer: png }); await p.waitForFunction((k) => document.querySelectorAll('.ph-th').length === k, i); }
   ok('compare shown', await p.$$eval('.ph-cmp', (e) => e.length), 2);
   ok('photo not in saved data', await p.evaluate(() => /image\/jpeg|blob:/.test(JSON.stringify(state)) || Object.keys(localStorage).some((k) => /photo/i.test(k))), false);
+  // The lock, with a made-up fingerprint reader: closed until it says yes, closed again after leaving the page or the app
+  const cdp = await c.newCDPSession(p); await cdp.send('WebAuthn.enable');
+  const { authenticatorId } = await cdp.send('WebAuthn.addVirtualAuthenticator', { options: { protocol: 'ctap2', transport: 'internal', hasResidentKey: true, hasUserVerification: true, isUserVerified: true, automaticPresenceSimulation: true } });
+  const locked = () => p.waitForFunction(() => /photos are locked/.test(document.body.textContent) && !document.querySelector('.ph-th, .ph-cmp, [data-ph-file]'));
+  const opened = () => p.waitForFunction(() => document.querySelectorAll('.ph-th').length === 2);
+  await go('photos'); await locked(); n++;
+  await p.click('[data-action="ph-unlock"]'); await opened(); n++;                                            // the first time: sets it up
+  await p.evaluate(() => { location.hash = '#/more'; }); await p.clock.runFor(300); await p.evaluate(() => { location.hash = '#/photos'; }); await p.clock.runFor(300); await locked(); n++;
+  await cdp.send('WebAuthn.setUserVerified', { authenticatorId, isUserVerified: false });                      // the wrong finger
+  await p.click('[data-action="ph-unlock"]'); await p.waitForFunction(() => /Not unlocked/.test(document.body.textContent)); await locked(); n++;
+  await cdp.send('WebAuthn.setUserVerified', { authenticatorId, isUserVerified: true });
+  await p.click('[data-action="ph-unlock"]'); await opened(); n++;
+  const away = (on) => p.evaluate((h) => { Object.defineProperty(document, 'hidden', { configurable: true, get: () => h }); document.dispatchEvent(new Event('visibilitychange')); }, on);
+  p.on('filechooser', () => {});                                                                                // a picker that stays open
+  await p.evaluate(() => document.querySelector('[data-ph-file]').dispatchEvent(new MouseEvent('click', { bubbles: true, cancelable: true })));
+  await away(true); await away(false); await opened(); n++;                                                    // the camera does not lock it
+  await away(true); await away(false); await locked(); n++;
+  await cdp.send('WebAuthn.clearCredentials', { authenticatorId });                                            // the passkey is gone: set it up again
+  await p.click('[data-action="ph-relock"]'); await opened(); n++;
+  await cdp.send('WebAuthn.removeVirtualAuthenticator', { authenticatorId }); await cdp.send('WebAuthn.disable');
   await p.evaluate(() => PF_PLUS.wipePhotos()); await go('more'); await go('photos'); await p.waitForFunction(() => /No front photos yet/.test(document.body.textContent)); n++;
+  // Nothing is rated until you rate it, and letting go where the slider stands counts
+  await go('areas'); ok('areas not rated', await p.evaluate(() => [document.querySelectorAll('.range.unset').length === document.querySelectorAll('[data-life-a]').length, document.getElementById('arv0').textContent, document.querySelectorAll('.wheel-svg circle').length]), [true, 'not rated', 0]);
+  await p.dispatchEvent('#ar0', 'pointerup'); ok('rated 5', await p.evaluate(() => [document.getElementById('arv0').textContent, Object.values(state.life.areas), document.querySelectorAll('.wheel-svg circle').length]), ['5 of 10', [5], 1]);
+  await go('journal'); ok('energy not set', await p.evaluate(() => document.getElementById('jEv').textContent), 'not set');
   ok('page errors', errs, []);
   await b.close(); console.log(`${n} passed`);
 })().catch((e) => { console.error('FAILED', e.message); process.exit(1); });

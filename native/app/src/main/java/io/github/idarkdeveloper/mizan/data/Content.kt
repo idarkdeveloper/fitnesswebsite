@@ -36,7 +36,8 @@ data class PlannedMeal(val slot: String, val dishes: List<Pair<Dish, Double>>, v
     val title get() = dishes.joinToString(" + ") { (d, n) -> qtyName(n, d.name) }
 
     /** "09:30 · break · last night's dinner · lunchbox" on a shift day, empty otherwise. */
-    val whenText get() = at?.let { it + (if (note.isEmpty()) "" else " · $note") + (if (pack) " · lunchbox" else "") }.orEmpty()
+    val whenText get() = whenAt(at)
+    fun whenAt(time: String?) = time?.let { it + (if (note.isEmpty()) "" else " · $note") + (if (pack) " · lunchbox" else "") }.orEmpty()
 
     /** What the meal adds up to beyond kcal and protein. */
     fun nutrients(): JSONObject? {

@@ -98,10 +98,12 @@ internal fun WeekReportScreen(store: Store, content: Content, back: () -> Unit) 
 @Composable
 internal fun WeekReportScreen(store: Store, content: Content, today: String, back: () -> Unit) {
     var off by rememberSaveable { mutableStateOf(reportDefault(today)) }
+    var log by rememberSaveable { mutableStateOf(false) }
+    if (log) { TrackScreen(store, content, "tab:habits") { log = false }; return }
     val training = content.training(store)
     val r = weekReport(store, today, off) { training.session(it).isNotEmpty() }
     BackHandler(onBack = back)
-    Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
+    Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).pagePadding(), verticalArrangement = Arrangement.spacedBy(14.dp)) {
         ScreenHeader(r.heading, "", back, "Weekly report")
         Panel {
             Row(verticalAlignment = Alignment.CenterVertically) {
@@ -113,8 +115,10 @@ internal fun WeekReportScreen(store: Store, content: Content, today: String, bac
                 IconButton(onClick = { off++ }, enabled = off < 0) { Icon(Sym.Next, "Week after", tint = if (off < 0) Garden.Text else Garden.Border) }
             }
         }
-        if (!r.any) EmptyNote("Nothing logged in this week.")
-        else {
+        if (!r.any) {
+            EmptyNote("Nothing logged in this week.")
+            BigButton("Open daily log") { log = true }
+        } else {
             Panel {
                 Text(r.focusTitle, style = MaterialTheme.typography.titleMedium, color = Garden.Apricot)
                 Text(r.focusText, color = Garden.Text, modifier = Modifier.padding(top = 4.dp))

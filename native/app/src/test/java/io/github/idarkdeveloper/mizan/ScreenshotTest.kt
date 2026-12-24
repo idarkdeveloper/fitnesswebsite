@@ -8,7 +8,6 @@ import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performClick
-import androidx.compose.ui.test.performScrollTo
 import com.github.takahirom.roborazzi.captureRoboImage
 import io.github.idarkdeveloper.mizan.data.Content
 import io.github.idarkdeveloper.mizan.data.Store
@@ -107,7 +106,7 @@ class ScreenshotTest {
 
         // Care: pick a shift and tick the first routine of the day
         rule.onNodeWithText("Care").performClick()
-        rule.onNodeWithText("Morning shift").performClick()
+        rule.onNodeWithText("Early shift").performClick()
         val first = content.care(store).forDay(day).first()
         rule.onNodeWithContentDescription("${first.title}, not done").performScrollTo().performClick()
         shot("care")

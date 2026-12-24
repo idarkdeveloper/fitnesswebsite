@@ -21,13 +21,13 @@ function grab(name) {
   throw new Error('not found in app.js: ' + name);
 }
 
-const ctx = { window: {}, console, document: { addEventListener() {} }, setInterval() {} };
+const ctx = { window: { addEventListener() {} }, console, document: { addEventListener() {} }, setInterval() {} };
 vm.createContext(ctx);
 for (const f of ['data.js', 'dumbbells.js']) vm.runInContext(fs.readFileSync(path.join(root, f), 'utf8'), ctx, { filename: f });
 const names = ['pad', 'DAY_MS', 'dayKey', 'fromKey', 'addDays', 'keyAdd', 'mondayIndex', 'WEEKDAY_LONG', 'MONTHS', 'fmtShort', 'hk', 'hget', 'hp', 'HDEF', 'nf', 'fmtSleep', 'L1', 'waterGoal',
   'planIdx', 'weekStart', 'ROUTINES', 'ROUTINE', 'focusOf', 'routine', 'isTrainingDay', 'sessionFor', 'workoutsOn'];
 const src = `const state = { hprofile: {}, hlog: {}, meals: [], life: {}, workouts: [], routineId: 'dumbbell-full', trainingDays: [2, 4, 6] };
-let TODAY = '2027-02-10';
+let TODAY = '2027-02-10', selectedDay = null;
 const todayKey = () => TODAY;
 const CATS = window.PF_DATA.categories;
 const CAT = Object.fromEntries(CATS.map((c) => [c.id, c]));

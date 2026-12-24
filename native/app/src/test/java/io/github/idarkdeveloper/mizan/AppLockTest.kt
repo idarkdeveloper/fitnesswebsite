@@ -4,12 +4,15 @@ import android.app.KeyguardManager
 import android.content.Context
 import android.view.View
 import androidx.activity.ComponentActivity
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performClick
 import com.github.takahirom.roborazzi.captureRoboImage
 import io.github.idarkdeveloper.mizan.data.AppLock
+import io.github.idarkdeveloper.mizan.data.PhotoLock
 import io.github.idarkdeveloper.mizan.data.Store
 import io.github.idarkdeveloper.mizan.ui.LockPage
 import io.github.idarkdeveloper.mizan.ui.LockView
@@ -38,7 +41,7 @@ class AppLockTest {
     private var now = 1_000_000L
     private val context: Context get() = rule.activity
 
-    @Before fun fresh() { AppLock.restart(); AppLock.clock = { now }; phoneLock(true) }
+    @Before fun fresh() { AppLock.restart(); AppLock.clock = { now }; PhotoLock.lock(); phoneLock(true) }
     @After fun tidy() { context.getSharedPreferences("lock", Context.MODE_PRIVATE).edit().clear().commit(); AppLock.restart(); AppLock.clock = android.os.SystemClock::elapsedRealtime }
     private fun phoneLock(on: Boolean) = shadowOf(context.getSystemService(KeyguardManager::class.java)).setIsDeviceSecure(on)
     private fun shot(name: String) { rule.mainClock.advanceTimeBy(600); rule.onRoot().captureRoboImage("build/outputs/roborazzi/$name.png") }
@@ -95,6 +98,39 @@ class AppLockTest {
         assertEquals(View.VISIBLE, c.get().window.decorView.visibility)
         assertNull(generateSequence { shadowOf(c.get()).nextStartedActivity }.firstOrNull { it.component?.className == LockActivity::class.java.name })
         c.stop().destroy()
+    }
+
+    private fun secure() = rule.activity.window.attributes.flags and android.view.WindowManager.LayoutParams.FLAG_SECURE != 0
+
+    @Test fun photosAskEachTimeAndRefuseScreenshots() {
+        val store = Store(context); var page by androidx.compose.runtime.mutableStateOf(true)
+        rule.setContent { MizanTheme { if (page) io.github.idarkdeveloper.mizan.ui.PhotosScreen(store) { page = false } else androidx.compose.material3.Text("elsewhere") } }
+        fun asked() = generateSequence { shadowOf(rule.activity).nextStartedActivity }.count { it.component?.className == LockActivity::class.java.name }
+        rule.waitForIdle(); assertEquals("asks by itself on opening", 1, asked())
+        rule.onNodeWithText("Your photos are locked").assertExists(); rule.onNodeWithText("Take a front photo").assertDoesNotExist()
+        assertTrue("no screenshots, also while locked", secure()); shot("photos-locked")
+        rule.runOnIdle { PhotoLock.unlocked() }
+        rule.onNodeWithText("Take a front photo").assertExists(); assertTrue(secure()); shot("photos-unlocked")
+        // The app leaves the screen: locked again, and it waits for a tap instead of asking a second time by itself
+        rule.activityRule.scenario.moveToState(androidx.lifecycle.Lifecycle.State.CREATED); rule.activityRule.scenario.moveToState(androidx.lifecycle.Lifecycle.State.RESUMED)
+        rule.onNodeWithText("Your photos are locked").assertExists(); assertEquals(0, asked())
+        rule.onNodeWithText("Unlock").performClick(); rule.waitForIdle(); assertEquals(1, asked())
+        rule.runOnIdle { PhotoLock.unlocked() }
+        // Another page: locked, and screenshots work there
+        rule.runOnIdle { page = false }; rule.waitForIdle(); assertFalse(PhotoLock.open); assertFalse(secure())
+        rule.runOnIdle { page = true }; rule.onNodeWithText("Your photos are locked").assertExists(); assertTrue(secure())
+    }
+
+    @Test fun theCameraDoesNotLockThePhotos() {
+        PhotoLock.unlocked(); PhotoLock.expectReturn(); PhotoLock.left(); now += 60_000; PhotoLock.returned(); assertTrue(PhotoLock.open)
+        PhotoLock.left(covered = true); assertTrue("App lock's own screen", PhotoLock.open)
+        PhotoLock.expectReturn(); PhotoLock.left(); now += 301_000; PhotoLock.returned(); assertFalse("away too long", PhotoLock.open)
+        PhotoLock.unlocked(); PhotoLock.left(); assertFalse(PhotoLock.open)
+    }
+
+    @Test fun photosOpenOnAPhoneWithoutAScreenLock() {
+        phoneLock(false); rule.setContent { MizanTheme { io.github.idarkdeveloper.mizan.ui.PhotosScreen(Store(context)) { } } }
+        rule.onNodeWithText("Take a front photo").assertExists(); assertTrue(secure())
     }
 
     @Test fun screens() {

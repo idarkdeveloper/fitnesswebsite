@@ -310,3 +310,13 @@ Every interactive component has: a visible focus (global `:focus-visible`, 2px),
 
 ### 14b. Step 2 (done)
 Goals, Library, Money, Vision board, Notes, Sunday reset, Life areas and Breathe are now app screens (`#/goals` … `#/breathe`), listed on More. Data: `g:`, `b:`, `m:`, `v:`, `n:`, `r:<monday>`, `areas`, `cfg` in `state.life` (synced). Planner data on the device is copied in once (`lifeImported2`). `/planner/` forwards to the matching app screen. Not carried over: the level tree on Today.
+
+### 14c. Rules from the December 2026 audit
+- **Stage and level.** An exercise has stages, easiest first; each stage has three levels. Never "progression" on screen. A level is shown only once the stage is started.
+- **Shift names** are Early shift and Late shift, so they never clash with the Morning and Evening prayers or routines.
+- **One time for one thing.** Meal, Daily log, Care and Today take times from the Routine timeline (`realTimeline`, `careTimes`).
+- **Prayer advice** says "in your break" only when the break overlaps the prayer's own time by ten minutes or more. Otherwise it gives the hours to pray in.
+- **Prayed is filled, Missed is an outline.** The two never look alike.
+- **No made-up values.** A slider nobody has touched is grey and reads "not rated" or "not set".
+- **Empty pages** end in a button that leads out of them.
+- **Progress photos are locked** with the device's fingerprint or face (WebAuthn, checked on the device) each time the page opens. A browser cannot block screenshots, and the page says so.

@@ -42,6 +42,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.saveable.rememberSaveable
+import io.github.idarkdeveloper.mizan.data.careTimes
 import io.github.idarkdeveloper.mizan.data.dayTotals
 import io.github.idarkdeveloper.mizan.data.targets
 import androidx.compose.ui.Alignment
@@ -144,7 +145,7 @@ fun TodayScreen(store: Store, content: Content, onRoutine: () -> Unit, onWorkout
     }
 
     Column(
-        Modifier.fillMaxSize().verticalScroll(scroll).padding(16.dp),
+        Modifier.fillMaxSize().verticalScroll(scroll).pagePadding(),
         verticalArrangement = Arrangement.spacedBy(16.dp),
     ) {
         val session = training.session(day)
@@ -270,7 +271,7 @@ private fun WatchLine(store: Store, day: String, onOpen: () -> Unit) {
 /** "Self-care & home" (the web app's careCard): today's routines with their ticks, opened from the Care plant. */
 @Composable
 internal fun SelfCarePage(store: Store, content: Content, day: String, back: () -> Unit, onOpen: (String) -> Unit) {
-    val list = content.care(store).forDay(day)
+    val times = careTimes(store, content, day); val care = content.care(store); val list = times.keys.mapNotNull { care.routine(it) }
     val shift = content.shifts[store.shiftOn(day)]
     val weekend = LocalDate.parse(day).dayOfWeek.value >= 6
     ScreenHeader("Self-care & home", shift?.let { "${it.name} · timed around it" } ?: if (weekend) "Weekend: deeper care, laundry and cleaning" else "Day off", back)
@@ -287,7 +288,7 @@ internal fun SelfCarePage(store: Store, content: Content, day: String, back: () 
                 ) { Tick(on) }
                 Row(Modifier.weight(1f).clickable(role = Role.Button) { onOpen(r.id) }.heightIn(min = 56.dp).padding(start = 6.dp, top = 10.dp, bottom = 10.dp), verticalAlignment = Alignment.CenterVertically) {
                     Column(Modifier.weight(1f)) {
-                        Text(r.at, color = Garden.Lilac, fontFamily = FontFamily.Serif, fontSize = 14.sp)
+                        Text(r.whenText(times), color = Garden.Lilac, fontFamily = FontFamily.Serif, fontSize = 14.sp)
                         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                             Text(r.title, color = if (on) Garden.Muted else Garden.Text, fontSize = 17.sp, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f, fill = false))
                             if (!r.title.startsWith(kind)) Text(kind, color = Garden.Text, fontSize = 12.sp, modifier = Modifier.clip(CircleShape).background(Garden.Surface2).padding(horizontal = 8.dp, vertical = 2.dp))

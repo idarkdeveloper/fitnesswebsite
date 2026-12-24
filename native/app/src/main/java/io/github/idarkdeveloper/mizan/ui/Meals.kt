@@ -80,7 +80,7 @@ internal fun thousands(v: Number): String = "%,d".format(Locale.UK, Math.round(v
 
 @Composable
 internal fun MealPage(scroll: ScrollState = rememberScrollState(), content: @Composable () -> Unit) {
-    Column(Modifier.fillMaxSize().verticalScroll(scroll).padding(16.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) { content() }
+    Column(Modifier.fillMaxSize().verticalScroll(scroll).pagePadding(), verticalArrangement = Arrangement.spacedBy(14.dp)) { content() }
 }
 
 /** The Meal tab: this week's and next week's plan day by day with recipes, and the grocery list for each week. */
@@ -225,8 +225,8 @@ private fun WeekPlan(store: Store, content: Content, today: String, start: Strin
                 Text("${thousands(plans[i].sumOf { it.kcal })} kcal · ${thousands(plans[i].sumOf { it.protein })} g", color = Garden.Muted, fontSize = 14.sp)
             }
             shifts[i]?.let { Text("${it.name}, ${it.hours}", color = Garden.Muted, fontSize = 14.sp) }
-            shownMeals(store, content, days[i].toString(), plans[i]).forEach { (m, name, whenText) ->
-                Text(name + ((m.at?.takeIf { whenText.startsWith(it) } ?: whenText).let { if (it.isEmpty()) "" else " · $it" }), color = Garden.Apricot, fontSize = 13.sp, fontWeight = FontWeight.Bold, modifier = Modifier.padding(top = 8.dp))
+            shownMeals(store, content, days[i].toString(), plans[i]).forEach { (m, name, _, time) ->
+                Text(name + (if (time.isEmpty()) "" else " · $time"), color = Garden.Apricot, fontSize = 13.sp, fontWeight = FontWeight.Bold, modifier = Modifier.padding(top = 8.dp))
                 Text(m.title, color = Garden.Text, fontSize = 14.sp)
             }
         }

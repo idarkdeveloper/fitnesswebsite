@@ -91,7 +91,7 @@ window.PF_LIFE = (() => {
         <div class="row-between"><div><div class="small muted">${isToday ? 'Today' : 'Earlier'}</div><h2 class="h3 m-0" id="jH">${esc(fmtLong(d0))}</h2></div>
           <span class="row gap-2"><button class="icon-btn round" data-action="life-jday" data-n="-1" aria-label="Previous day">${icon('chevL')}</button><button class="icon-btn round" data-action="life-jday" data-n="1" aria-label="Next day" ${isToday ? 'disabled' : ''}>${icon('chevR')}</button></span></div>
         ${moodRow(jDay)}
-        <div class="field"><label for="jE">Energy: <span id="jEv">${j.energy ?? 5}</span> of 10</label><input type="range" class="range" id="jE" min="1" max="10" value="${j.energy ?? 5}" data-life-j="energy"></div>
+        <div class="field"><label for="jE">Energy: <span id="jEv">${of10(j.energy, 'not set')}</span></label><input type="range" class="range${j.energy == null ? ' unset" aria-valuetext="Not set' : ''}" id="jE" min="1" max="10" value="${j.energy ?? 5}" data-life-j="energy"></div>
         <div class="field"><label for="jG0">Three good things</label>${['Something small that made you smile', 'Someone you appreciate', 'Something you did well'].map((ph, i) => `<input class="input ${i ? 'mt-2' : ''}" id="jG${i}" data-life-j="good" data-i="${i}" maxlength="140" value="${esc((j.good || [])[i] || '')}" placeholder="${ph}" ${i ? `aria-label="Good thing ${i + 1}"` : ''}>`).join('')}</div>
         <div class="field"><label for="jT">On your mind</label><textarea class="input j-text" id="jT" data-life-j="text" placeholder="Write freely.">${esc(j.text || '')}</textarea></div>
         <p class="small muted m-0 mt-2">Saved as you type.</p>
@@ -317,20 +317,21 @@ window.PF_LIFE = (() => {
   }
 
   /* ---------- Life areas (#/areas) ---------- */
-  const areaVal = (a) => ((L().areas || {})[a]) ?? 5;
+  const areaVal = (a) => (L().areas || {})[a] ?? null;                 // null = not rated yet
+  const of10 = (v, none) => (v == null ? none : `${v} of 10`);
   function wheel() {
     const cx = 150, cy = 150, R = 110, pt = (i, v) => { const a = (Math.PI * 2 * i) / AREAS.length - Math.PI / 2, r = (R * v) / 10; return [(cx + Math.cos(a) * r).toFixed(1), (cy + Math.sin(a) * r).toFixed(1)]; };
-    return `<svg class="wheel-svg" viewBox="0 0 300 300" role="img" aria-label="Life areas: ${AREAS.map((a) => `${a} ${areaVal(a)} of 10`).join(', ')}">
+    return `<svg class="wheel-svg" viewBox="0 0 300 300" role="img" aria-label="Life areas: ${AREAS.map((a) => `${a} ${of10(areaVal(a), 'not rated')}`).join(', ')}">
       ${[2.5, 5, 7.5, 10].map((v) => `<polygon points="${AREAS.map((_, i) => pt(i, v).join(',')).join(' ')}" fill="none" style="stroke:var(--border)"/>`).join('')}
       ${AREAS.map((_, i) => `<line x1="${cx}" y1="${cy}" x2="${pt(i, 10)[0]}" y2="${pt(i, 10)[1]}" style="stroke:var(--border)"/>`).join('')}
-      <polygon points="${AREAS.map((a, i) => pt(i, areaVal(a)).join(',')).join(' ')}" style="fill:var(--accent);fill-opacity:.3;stroke:var(--accent)" stroke-width="2.5" stroke-linejoin="round"/>
-      ${AREAS.map((a, i) => `<circle cx="${pt(i, areaVal(a))[0]}" cy="${pt(i, areaVal(a))[1]}" r="4.5" fill="${TONES[i]}"/>`).join('')}</svg>`;
+      <polygon points="${AREAS.map((a, i) => pt(i, areaVal(a) ?? 0).join(',')).join(' ')}" style="fill:var(--accent);fill-opacity:.3;stroke:var(--accent)" stroke-width="2.5" stroke-linejoin="round"/>
+      ${AREAS.map((a, i) => areaVal(a) == null ? '' : `<circle cx="${pt(i, areaVal(a))[0]}" cy="${pt(i, areaVal(a))[1]}" r="4.5" fill="${TONES[i]}"/>`).join('')}</svg>`;
   }
   function viewAreas() {
     return `${back('Life areas')}
       <h1 class="h1 m-0">Life areas</h1>
       <p class="muted m-0 mt-1">Rate each area from 1 to 10. A round wheel rolls best.</p>
-      <section class="card mt-4" aria-label="Your ratings">${AREAS.map((a, i) => { const gs = goals().filter((g) => g.area === a); return `<div class="field" ${i ? '' : 'style="margin-top:0"'}><label for="ar${i}"><span style="color:${TONES[i]}" aria-hidden="true">●</span> ${esc(a)}: <span id="arv${i}">${areaVal(a)}</span> of 10</label><input type="range" class="range" id="ar${i}" min="1" max="10" value="${areaVal(a)}" data-life-a="${i}">${gs.length ? `<p class="small muted m-0">Goals: ${gs.map((g) => esc(g.title)).join(', ')}</p>` : ''}</div>`; }).join('')}
+      <section class="card mt-4" aria-label="Your ratings">${AREAS.map((a, i) => { const gs = goals().filter((g) => g.area === a); return `<div class="field" ${i ? '' : 'style="margin-top:0"'}><label for="ar${i}"><span style="color:${TONES[i]}" aria-hidden="true">●</span> ${esc(a)}: <span id="arv${i}">${of10(areaVal(a), 'not rated')}</span></label><input type="range" class="range${areaVal(a) == null ? ' unset" aria-valuetext="Not rated' : ''}" id="ar${i}" min="1" max="10" value="${areaVal(a) ?? 5}" data-life-a="${i}">${gs.length ? `<p class="small muted m-0">Goals: ${gs.map((g) => esc(g.title)).join(', ')}</p>` : ''}</div>`; }).join('')}
         <p class="small muted m-0 mt-3">Tie a goal to an area when you <a class="link-btn" href="#/goals">add a goal</a>.</p></section>
       <section class="card mt-4" aria-label="Wheel"><h2 class="h3 m-0">Your wheel</h2><div id="lifeWheel" class="wheel" role="presentation">${wheel()}</div></section>`;
   }
@@ -452,13 +453,16 @@ window.PF_LIFE = (() => {
 
   // Journal fields save as you type, without redrawing the page (so the cursor stays where it is).
   let noteT;
+  // A slider nobody has moved has no value yet. Letting go of it where it stands counts as choosing that number.
+  document.addEventListener('pointerup', (e) => { if (e.target.matches && e.target.matches('.range.unset')) e.target.dispatchEvent(new Event('input', { bubbles: true })); });
   document.addEventListener('input', (e) => {
     const d = e.target.dataset || {};
+    if (e.target.classList && e.target.classList.contains('unset')) { e.target.classList.remove('unset'); e.target.removeAttribute('aria-valuetext'); }
     if (d.lifeN && noteId && L()[`n:${noteId}`]) { L()[`n:${noteId}`] = { ...L()[`n:${noteId}`], [d.lifeN]: e.target.value, at: Date.now() }; clearTimeout(noteT); noteT = setTimeout(save, 500); return; }
     if (d.lifeR != null && d.lifeR !== '') { const r = resetGet(), top = [...(r.top || ['', '', ''])]; top[Number(d.lifeR)] = e.target.value; L()[`r:${weekKey()}`] = { ...r, top }; clearTimeout(noteT); noteT = setTimeout(save, 500); return; }
-    if (d.lifeA != null && d.lifeA !== '') { const a = AREAS[Number(d.lifeA)]; L().areas = { ...(L().areas || {}), [a]: Number(e.target.value) }; const o = document.getElementById(`arv${d.lifeA}`); if (o) o.textContent = e.target.value; const w = document.getElementById('lifeWheel'); if (w) w.innerHTML = wheel(); clearTimeout(noteT); noteT = setTimeout(save, 500); return; }
+    if (d.lifeA != null && d.lifeA !== '') { const a = AREAS[Number(d.lifeA)]; L().areas = { ...(L().areas || {}), [a]: Number(e.target.value) }; const o = document.getElementById(`arv${d.lifeA}`); if (o) o.textContent = of10(e.target.value); const w = document.getElementById('lifeWheel'); if (w) w.innerHTML = wheel(); clearTimeout(noteT); noteT = setTimeout(save, 500); return; }
     const f = d.lifeJ; if (!f || !jDay) return;
-    if (f === 'energy') { jSet(jDay, { energy: Number(e.target.value) }); const o = document.getElementById('jEv'); if (o) o.textContent = e.target.value; }
+    if (f === 'energy') { jSet(jDay, { energy: Number(e.target.value) }); const o = document.getElementById('jEv'); if (o) o.textContent = of10(e.target.value); }
     else if (f === 'good') { const good = [...(jGet(jDay).good || ['', '', ''])]; good[Number(e.target.dataset.i)] = e.target.value; jSet(jDay, { good }); }
     else jSet(jDay, { text: e.target.value });
   });

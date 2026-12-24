@@ -68,7 +68,7 @@ import java.util.Locale
 
 @Composable
 private fun ExPage(content: @Composable () -> Unit) {
-    Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) { content() }
+    Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).pagePadding(), verticalArrangement = Arrangement.spacedBy(14.dp)) { content() }
 }
 
 private fun targetText(t: Training, s: Step): String = levelText(s, t.workingLevel(s))
@@ -112,18 +112,19 @@ fun ExerciseScreen(t: Training, content: Content, autoStart: Boolean = false, on
                 l.steps.forEachIndexed { i, s ->
                     val mastered = t.levelsDone(s) >= 3
                     val here = t.isStarted(l) && i == cur
+                    val begun = here || t.levelsDone(s) > 0      // a level only says something once you have started it
                     Row(
                         Modifier.fillMaxWidth().clip(RoundedCornerShape(18.dp)).clickable(role = Role.Button) { inner = "step:${l.id}:$i" }
-                            .semantics(mergeDescendants = true) { contentDescription = "Progression ${i + 1}: ${s.name}. ${if (here) "Current. " else ""}${if (mastered) "Mastered" else "Level ${t.workingLevel(s)}"}" },
+                            .semantics(mergeDescendants = true) { contentDescription = "Stage ${i + 1} of ${l.steps.size}: ${s.name}. ${if (here) "Current. " else ""}${if (mastered) "Mastered" else if (begun) "Level ${t.workingLevel(s)} of 3" else ""}".trim() },
                         verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(14.dp),
                     ) {
                         Photo(content, listOf(s.id, l.id, l.steps[0].id), Modifier.weight(0.46f).aspectRatio(16f / 9f))
                         Column(Modifier.weight(0.54f)) {
-                            Text("Progression ${i + 1}${if (here) " · Current" else ""}", color = if (here) Garden.Apricot else Garden.Muted, fontSize = 14.sp)
+                            Text("Stage ${i + 1} of ${l.steps.size}${if (here) " · Current" else ""}", color = if (here) Garden.Apricot else Garden.Muted, fontSize = 14.sp)
                             Text(s.name, style = MaterialTheme.typography.titleMedium, color = Garden.Text)
-                            Row(Modifier.padding(top = 4.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            if (begun) Row(Modifier.padding(top = 4.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                                 LevelRing(t.levelsDone(s))
-                                Text(if (mastered) "Mastered" else "Level ${t.workingLevel(s)}", color = Garden.Text)
+                                Text(if (mastered) "Mastered" else "Level ${t.workingLevel(s)} of 3", color = Garden.Text)
                             }
                         }
                     }
@@ -136,7 +137,7 @@ fun ExerciseScreen(t: Training, content: Content, autoStart: Boolean = false, on
         inner.startsWith("swap:") -> t.ladder(inner.substringAfter(":"))?.let { l -> SwapScreen(t, l, { inner = "step:${l.id}:$it" }) { up() } } ?: run { inner = "" }
         inner.startsWith("wo:") -> t.store.workouts().firstOrNull { it.id == inner.substringAfter(":") }?.let { w -> ExPage { WorkoutDetail(t, w) { inner = "" } } } ?: run { inner = "" }
         inner == "mobility" -> ExPage { Mobility(t, day) { inner = "" } }
-        inner == "records" -> RecordsScreen(t, { id -> t.find(id)?.let { inner = "step:${it.ladder.id}:${it.index}:records" } }) { inner = "" }
+        inner == "records" -> RecordsScreen(t, { id -> t.find(id)?.let { inner = "step:${it.ladder.id}:${it.index}:records" } }, { now -> inner = ""; if (now) t.start(day) }) { inner = "" }
         else -> ExPage {
             ScreenHeader("Exercise", "${t.ladders.size} exercises · ${t.masteredCount()} mastered")
             Chips(listOf("list" to "Exercises", "progress" to "Progress"), section) { section = it }
@@ -178,7 +179,7 @@ fun ExerciseScreen(t: Training, content: Content, autoStart: Boolean = false, on
             Text("${t.totalSteps} stages in all, easiest first", color = Garden.Muted, fontSize = 14.sp)
             Chips(listOf("all" to "All", "progress" to "In progress", "new" to "Not started"), filter) { filter = it }
             val shown = t.ladders.filter { filter == "all" || t.isStarted(it) == (filter == "progress") }
-            if (shown.isEmpty()) Text(if (filter == "progress") "Nothing in progress yet. Pick an exercise and start with progression 1." else "You have started every exercise.", color = Garden.Muted)
+            if (shown.isEmpty()) Text(if (filter == "progress") "Nothing in progress yet. Pick an exercise and start with stage 1." else "You have started every exercise.", color = Garden.Muted)
             listOf("With dumbbells" to shown.filter { it.id.startsWith("db-") }, "Bodyweight" to shown.filter { !it.id.startsWith("db-") }).forEach { (title, list) ->
                 if (list.isNotEmpty()) {
                     Row(verticalAlignment = Alignment.Bottom, modifier = Modifier.padding(top = 8.dp)) {

@@ -63,3 +63,41 @@ object AppLock {
     /** For tests: as after a fresh start of the process. */
     internal fun restart() { loaded = false; open = false; leftAt = null; on = false; after = 1 }
 }
+
+/**
+ * The lock on Progress photos, whether App lock is on or not: the page opens with the fingerprint (or face or phone PIN) every
+ * time, and closes again when you leave it or the app. Only a phone without any screen lock opens it straight away: there is
+ * nothing to ask for. Nothing is saved, so a fresh start of the app is always locked.
+ */
+object PhotoLock {
+    var open by mutableStateOf(false); private set
+    private var awayUntil = 0L           // in the camera or the picture picker, which hide the app too
+
+    fun unlocked() { open = true }
+    fun lock() { open = false; awayUntil = 0 }
+
+    /** The camera or the picture picker opens over the page: coming back within five minutes does not ask again. */
+    fun expectReturn() { awayUntil = AppLock.clock() + 5 * 60_000 }
+
+    /** The app left the screen. When it is only App lock's own screen over it ([covered]), one fingerprint is enough for both. */
+    fun left(covered: Boolean = false) { if (awayUntil == 0L && !covered) lock() }
+
+    /** And is back. */
+    fun returned() { if (awayUntil != 0L && AppLock.clock() > awayUntil) lock(); awayUntil = 0 }
+}
+
+/**
+ * No screenshots, no screen recording and an empty picture in the list of recent apps (Android's FLAG_SECURE), for as long as
+ * something asks for it: the photos page, and before Android 13 also App lock, which has no other way to hide that picture.
+ */
+object Privacy {
+    private var pages = 0
+
+    fun apply(activity: android.app.Activity) {
+        val flag = android.view.WindowManager.LayoutParams.FLAG_SECURE
+        if (pages > 0 || (AppLock.on && android.os.Build.VERSION.SDK_INT < 33)) activity.window.addFlags(flag) else activity.window.clearFlags(flag)
+    }
+
+    fun enter(activity: android.app.Activity) { pages++; apply(activity) }
+    fun leave(activity: android.app.Activity) { pages = (pages - 1).coerceAtLeast(0); apply(activity) }
+}

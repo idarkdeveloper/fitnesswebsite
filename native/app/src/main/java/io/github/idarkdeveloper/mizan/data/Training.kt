@@ -177,7 +177,7 @@ class Training(val store: Store, private val json: JSONObject) {
     val totalSteps get() = found.size
     fun masteredCount() = found.values.count { levelsDone(it.step) >= 3 }
 
-    /** Make [step] the one you are on ("Make this my current progression"). */
+    /** Make [step] the one you are on ("Make this my current stage"). */
     fun setCurrent(ladder: Ladder, step: Int) = store.lifePut("cur", (store.life("cur") ?: JSONObject()).with(ladder.id to step))
 
     /* ---------- Warm-up ---------- */
@@ -278,7 +278,7 @@ class Training(val store: Store, private val json: JSONObject) {
             Badge("w1", "First Rep", "Log your first workout", null, trained >= 1),
             Badge("w10", "Ten Down", "Train on 10 different days", 10, trained >= 10),
             Badge("w50", "Half Century", "Train on 50 different days", 50, trained >= 50),
-            Badge("m1", "First Mastery", "Complete level 3 of any progression", null, mastered >= 1),
+            Badge("m1", "First Mastery", "Complete level 3 of any exercise", null, mastered >= 1),
             Badge("m5", "Five Mastered", "Master 5 stages", 5, mastered >= 5),
             Badge("m20", "Twenty Mastered", "Master 20 stages", 20, mastered >= 20),
             Badge("x6", "Explorer", "Start 6 exercises", 6, started >= 6),

@@ -22,7 +22,7 @@ import io.github.idarkdeveloper.mizan.data.workouts
 
 /** The web app's "Strength records". [openExercise] is given the step's id. */
 @Composable
-internal fun RecordsScreen(t: Training, openExercise: (String) -> Unit, back: () -> Unit) {
+internal fun RecordsScreen(t: Training, openExercise: (String) -> Unit, train: (Boolean) -> Unit, back: () -> Unit) {
     val page = recordsPage(t.store.workouts(), t::find, todayKey())
     BackHandler(onBack = back)
     fun rows(list: List<RecordLine>): List<@Composable () -> Unit> = list.map { l ->
@@ -35,10 +35,12 @@ internal fun RecordsScreen(t: Training, openExercise: (String) -> Unit, back: ()
             }
         }
     }
-    Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
+    Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).pagePadding(), verticalArrangement = Arrangement.spacedBy(14.dp)) {
         ScreenHeader("Strength records", "Your best set of the hardest version of each exercise.", back, "Records")
         if (page.empty) {
             EmptyNote("Finish a workout and your best sets appear here.")
+            val now = t.session(todayKey()).isNotEmpty()      // a rest day has no workout to start
+            BigButton(if (now) "Start workout" else "Choose an exercise") { train(now) }
             return@Column
         }
         if (page.news.isNotEmpty()) {

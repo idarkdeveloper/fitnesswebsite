@@ -21,7 +21,7 @@ function grab(name) {
   throw new Error('not found in app.js: ' + name);
 }
 
-const ctx = { window: {}, console, document: { addEventListener() {} }, setInterval: () => 0 };   // life.js and plus.js listen and tick
+const ctx = { window: { addEventListener() {} }, console, document: { addEventListener() {} }, setInterval: () => 0 };   // life.js and plus.js listen and tick
 vm.createContext(ctx);
 for (const f of ['mealplan.js', 'recipes.js', 'care.js', 'prayer.js', 'life.js', 'data.js', 'dumbbells.js', 'moves.js', 'plus.js']) vm.runInContext(fs.readFileSync(path.join(root, f), 'utf8'), ctx, { filename: f });
 const names = ['pad', 'DAY_MS', 'dayKey', 'fromKey', 'addDays', 'keyAdd', 'mondayIndex', 'WEEKDAY_LONG', 'hk', 'hget', 'hp', 'dislikes', 'HDEF', 'nf', 'fmtSleep',

@@ -102,8 +102,8 @@ internal fun ProgressionScreen(t: Training, content: Content, l: Ladder, index: 
     SideEffect { Chrome.overPhoto = !past }
     Box(Modifier.fillMaxSize()) {
     Column(Modifier.fillMaxSize().verticalScroll(scroll)) {
-    Hero(content, l, index, if (isCurrent) "Current progression" else "Progression ${index + 1}", height, statusTop, clipOpen, watch, back)
-    Column(Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
+    Hero(content, l, index, if (isCurrent) "Current stage" else "Stage ${index + 1}", height, statusTop, clipOpen, watch, back)
+    Column(Modifier.fillMaxWidth().pagePadding(), verticalArrangement = Arrangement.spacedBy(14.dp)) {
         VideoSection(t, s, clipOpen)
 
         Panel {
@@ -122,11 +122,11 @@ internal fun ProgressionScreen(t: Training, content: Content, l: Ladder, index: 
                     }
                 }
             }
-            Text(if (mastered) "You have mastered this progression." else "Hit ${levelText(s, lvl)} in one workout to complete this level.", color = Garden.Muted, fontSize = 14.sp, modifier = Modifier.padding(top = 10.dp))
+            Text(if (mastered) "You have mastered this stage." else "Hit ${levelText(s, lvl)} in one workout to complete this level.", color = Garden.Muted, fontSize = 14.sp, modifier = Modifier.padding(top = 10.dp))
             if (!isCurrent) TextButton(onClick = {
                 t.setCurrent(l, index)
-                Toast.makeText(context, "${s.name} is now your current ${l.name.lowercase()} progression", Toast.LENGTH_SHORT).show()
-            }, modifier = Modifier.heightIn(min = 48.dp)) { Text("Make this my current progression") }
+                Toast.makeText(context, "${s.name} is now your current ${l.name.lowercase()} stage", Toast.LENGTH_SHORT).show()
+            }, modifier = Modifier.heightIn(min = 48.dp)) { Text("Make this my current stage") }
         }
 
         Text(s.overview, color = Garden.Text)
@@ -151,7 +151,7 @@ internal fun ProgressionScreen(t: Training, content: Content, l: Ladder, index: 
             }
         }
         BigButton("Log sets") { t.startQuick(todayKey(), s.id) }
-        OutlinedButton(onClick = swap, modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp).semantics { contentDescription = "Swap to another ${l.name} progression" }) { Text("Swap") }
+        OutlinedButton(onClick = swap, modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp).semantics { contentDescription = "Swap to another ${l.name} stage" }) { Text("Swap") }
     }
     }
     if (past) Box(Modifier.fillMaxWidth().height(statusTop).background(Garden.palette.bar))
@@ -273,8 +273,8 @@ private fun Muscles(primary: List<String>, secondary: List<String>) {
 @Composable
 internal fun SwapScreen(t: Training, l: Ladder, picked: (Int) -> Unit, back: () -> Unit) {
     val cur = t.current(l)
-    Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
-        ScreenHeader("${l.name} progression", "Pick the progression you can do comfortably with good form.", back)
+    Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).pagePadding(), verticalArrangement = Arrangement.spacedBy(14.dp)) {
+        ScreenHeader("${l.name} stages", "Pick the stage you can do comfortably with good form.", back)
         RowGroup(l.steps.mapIndexed { i, s ->
             {
                 Row(

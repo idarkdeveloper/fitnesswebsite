@@ -52,6 +52,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -229,3 +230,10 @@ internal fun SkeletonPage() {
         Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) { block(Modifier.weight(1f).height(100.dp)); block(Modifier.weight(1f).height(100.dp)) }
     }
 }
+
+/** How much of the page's end the floating menu covers. Set by the app frame; 0 where there is no menu. */
+internal val LocalUnder = compositionLocalOf { 0.dp }
+
+/** The padding of a scrolling page, with room at the end so the last row can scroll clear of the floating menu. */
+@Composable
+internal fun Modifier.pagePadding(): Modifier = padding(start = 16.dp, top = 16.dp, end = 16.dp, bottom = 16.dp + LocalUnder.current)

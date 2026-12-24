@@ -140,7 +140,7 @@ private fun Strength(t: Training, content: Content, workouts: List<Workout>, ope
         t.ladders.forEach { l ->
             val cur = t.current(l); val started = t.isStarted(l); val m = l.steps.count { t.isMastered(it) }
             Row(
-                Modifier.fillMaxWidth().clickable(role = Role.Button) { open("ladder:${l.id}") }.semantics(mergeDescendants = true) { contentDescription = "${l.name}: $m of ${l.steps.size} progressions mastered" }.heightIn(min = 48.dp),
+                Modifier.fillMaxWidth().clickable(role = Role.Button) { open("ladder:${l.id}") }.semantics(mergeDescendants = true) { contentDescription = "${l.name}: $m of ${l.steps.size} stages mastered" }.heightIn(min = 48.dp),
                 verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp),
             ) {
                 content.art(l.id)?.let { Box(Modifier.size(10.dp).clip(CircleShape).background(artDot(it.hue))) }

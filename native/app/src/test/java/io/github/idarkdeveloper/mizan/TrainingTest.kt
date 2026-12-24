@@ -9,7 +9,6 @@ import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performClick
-import androidx.compose.ui.test.performScrollTo
 import com.github.takahirom.roborazzi.captureRoboImage
 import io.github.idarkdeveloper.mizan.data.Content
 import io.github.idarkdeveloper.mizan.data.Draft
@@ -208,9 +207,9 @@ class TrainingTest {
         rule.onNodeWithText("Exercise").performClick()
         rule.onNodeWithTag("ladder-pushups").performScrollTo().performClick()
         shot("ladder-stages")
-        rule.onNodeWithContentDescription("Progression 4", substring = true).performScrollTo().performClick()
+        rule.onNodeWithContentDescription("Stage 4 of", substring = true).performScrollTo().performClick()
         shot("progression")
-        rule.onNodeWithText("Make this my current progression").performScrollTo().performClick()
+        rule.onNodeWithText("Make this my current stage").performScrollTo().performClick()
         assertEquals(3, store.life("cur")!!.optInt("pushups"))
         rule.onNodeWithText("Form cues").performScrollTo().performClick()
         shot("progression-cues")

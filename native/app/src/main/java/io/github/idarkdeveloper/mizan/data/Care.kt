@@ -7,7 +7,11 @@ import java.time.LocalDate
 data class CareRoutine(val id: String, val at: String, val title: String, val sub: String, val kind: String, val steps: List<Pair<String, String>>,
     /** Ids of the products one run of this routine uses (care-products.js PF_PRODUCT_USES). */ val uses: List<String>,
     /** The web app's note box under the steps, or empty. */ val note: String = "",
+    /** In words, for a day it is not on: "Before work". Empty when [at] already is one. */ val word: String = "",
     /** The kind the day timeline and the Care tabs go by (teeth, hair, cleaning or skin): the web app's CARE_KIND. */ val timelineKind: String = "skin") {
+    /** What to show for it: its time in [times] (see careTimes), or in words when it is for another kind of day. */
+    fun whenText(times: Map<String, String>): String = times[id] ?: word.ifEmpty { at }
+
     /** The step mask with every step ticked. */
     val full: Int get() = (1 shl steps.size) - 1
 }
@@ -25,7 +29,7 @@ class Care(private val store: Store, json: JSONObject) {
             val r = o.getJSONObject(id); val steps = r.getJSONArray("steps"); val uses = r.getJSONArray("uses")
             CareRoutine(id, r.optString("at"), r.getString("title"), r.optString("sub"), r.optString("kind"),
                 (0 until steps.length()).map { steps.getJSONArray(it).let { s -> s.getString(0) to s.optString(1) } }, (0 until uses.length()).map { uses.getString(it) },
-                r.optString("note"), r.optString("timelineKind", "skin"))
+                r.optString("note"), r.optString("when"), r.optString("timelineKind", "skin"))
         }
     }
 

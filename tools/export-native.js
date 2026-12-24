@@ -44,7 +44,7 @@ require('../care.js'); require('../care-products.js');
 const careKind = eval(APP.match(/const CARE_KIND = (.*);$/m)[1]);   // the kind the day timeline goes by
 const care = {};
 for (const [id, r] of Object.entries(window.PF_CARE.R)) {
-  care[id] = { at: r.at, title: r.title, sub: r.sub || '', kind: window.PF_CARE.kindOf(id), timelineKind: careKind(id), steps: r.steps,
+  care[id] = { at: r.at, when: r.when || '', title: r.title, sub: r.sub || '', kind: window.PF_CARE.kindOf(id), timelineKind: careKind(id), steps: r.steps,
     note: r.note || '', uses: window.PF_PRODUCT_USES[id] || [] };
 }
 

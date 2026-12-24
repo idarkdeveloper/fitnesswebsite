@@ -43,13 +43,13 @@ import io.github.idarkdeveloper.mizan.data.AppLock
 
 /** What LockActivity shows behind Android's fingerprint panel. */
 @Composable
-internal fun LockView(message: String, confirm: Boolean, onUnlock: () -> Unit) {
+internal fun LockView(message: String, confirm: Boolean, title: String? = null, onUnlock: () -> Unit) {
     Column(
         Modifier.fillMaxSize().background(Brush.verticalGradient(listOf(Garden.BgTop, Garden.Bg))).safeDrawingPadding().padding(24.dp),
         horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center,
     ) {
         Icon(Sym.Lock, contentDescription = null, tint = Garden.Apricot, modifier = Modifier.size(44.dp))
-        Text(if (confirm) "Confirm it is you" else "Mizan is locked", style = MaterialTheme.typography.headlineMedium, color = Garden.Text, modifier = Modifier.padding(top = 16.dp))
+        Text(title ?: if (confirm) "Confirm it is you" else "Mizan is locked", style = MaterialTheme.typography.headlineMedium, color = Garden.Text, modifier = Modifier.padding(top = 16.dp))
         Text("Use your fingerprint, face or phone PIN.", color = Garden.Muted, textAlign = TextAlign.Center, modifier = Modifier.padding(top = 6.dp))
         if (message.isNotEmpty()) Text(message, color = Garden.Text, textAlign = TextAlign.Center, modifier = Modifier.padding(top = 16.dp).semantics { liveRegion = LiveRegionMode.Polite })
         Button(onClick = onUnlock, modifier = Modifier.padding(top = 24.dp).fillMaxWidth().heightIn(min = 52.dp)) {

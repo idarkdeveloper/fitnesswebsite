@@ -7,7 +7,6 @@ import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performClick
-import androidx.compose.ui.test.performScrollTo
 import com.github.takahirom.roborazzi.captureRoboImage
 import io.github.idarkdeveloper.mizan.data.Content
 import io.github.idarkdeveloper.mizan.data.Store
@@ -83,7 +82,7 @@ class RoutineTest {
 
         // Another kind of day is read-only
         rule.onNodeWithText("Early").performScrollTo().performClick()
-        rule.onNodeWithText("Morning shift: wake 03:00, sleep 20:30 · preview").assertExists()
+        rule.onNodeWithText("Early shift: wake 03:00, sleep 20:30 · preview").assertExists()
         rule.onNodeWithContentDescription("Log breakfast").assertDoesNotExist()
         shot("routine-preview")
         rule.onNodeWithText("This day").performClick()
@@ -95,7 +94,7 @@ class RoutineTest {
     @Test fun morningShift() {
         show("morning")
         shot("routine-morning")
-        rule.onNodeWithText("Morning shift: wake 03:00, sleep 20:30", substring = true).assertExists()
+        rule.onNodeWithText("Early shift: wake 03:00, sleep 20:30", substring = true).assertExists()
         rule.onNodeWithText("Get tomorrow ready").performScrollTo()
         shot("routine-morning-end")
     }

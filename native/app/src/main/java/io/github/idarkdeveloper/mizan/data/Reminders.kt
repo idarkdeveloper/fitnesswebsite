@@ -118,10 +118,10 @@ private const val PLAN = "io.github.idarkdeveloper.mizan.REMIND_PLAN"
 private const val WATER = "io.github.idarkdeveloper.mizan.WATER_TICK"
 private const val GLASS = "io.github.idarkdeveloper.mizan.WATER_GLASS"
 
-private enum class Channel(val id: String, val title: String, val about: String, val high: Boolean, val note: Int, val tab: Int) {
-    WORKOUT_C("workout", "Workout reminders", "On your training days, at the time you chose", true, 1000, 0),
-    WATER_C("water", "Water reminders", "Every few hours until you reach your water goal", false, 3000, 0),
-    PLAN_C("mealplan", "Meal plan reminder", "Once a week, to plan meals and groceries", false, 2000, 2),
+private enum class Channel(val id: String, val title: String, val about: String, val high: Boolean, val note: Int, val opens: String) {
+    WORKOUT_C("workout", "Workout reminders", "On your training days, at the time you chose", true, 1000, "today"),
+    WATER_C("water", "Water reminders", "Every few hours until you reach your water goal", false, 3000, "today"),
+    PLAN_C("mealplan", "Meal plan reminder", "Once a week, to plan meals and groceries", false, 2000, "plan"),
 }
 
 /**
@@ -131,7 +131,7 @@ private enum class Channel(val id: String, val title: String, val about: String,
  */
 object Reminders {
     /** The extra on the notification's intent that says which tab to open. */
-    const val TAB = "tab"
+    const val OPEN = "open"      // what a tapped reminder opens: "today" or "plan"
 
     private fun broadcast(context: Context, action: String, code: Int) = PendingIntent.getBroadcast(
         context, code, Intent(context, ReminderReceiver::class.java).setAction(action), PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE)
@@ -181,7 +181,7 @@ object Reminders {
         channels(context)
         val manager = context.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
         val open = PendingIntent.getActivity(context, c.note,
-            Intent(context, MainActivity::class.java).putExtra(TAB, c.tab).addFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP or Intent.FLAG_ACTIVITY_CLEAR_TOP),
+            Intent(context, MainActivity::class.java).putExtra(OPEN, c.opens).addFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP or Intent.FLAG_ACTIVITY_CLEAR_TOP),
             PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE)
         @Suppress("DEPRECATION")
         val builder = if (Build.VERSION.SDK_INT >= 26) Notification.Builder(context, c.id) else Notification.Builder(context)

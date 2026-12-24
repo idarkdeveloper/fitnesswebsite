@@ -149,7 +149,7 @@ fun RoutineScreen(store: Store, content: Content, onWorkout: (start: Boolean) ->
 
     if (editTimes) {
         val (wake, sleep) = store.dayTimes(day, "off")
-        FormDialog("Wake & sleep", listOf(Field("wake", "Wake up", Kind.TIME, wake), Field("sleep", "Sleep", Kind.TIME, sleep)), "Save", { editTimes = false }) { v ->
+        FormSheet("Wake & sleep", listOf(Field("wake", "Wake up", Kind.TIME, wake), Field("sleep", "Sleep", Kind.TIME, sleep)), "Save", { editTimes = false }) { v ->
             store.hpSet("wake" to v.getValue("wake"), "sleepAt" to v.getValue("sleep"))
             editTimes = false
             Toasts.show("Wake ${v["wake"]}, sleep ${v["sleep"]}")
@@ -171,7 +171,7 @@ fun RoutineScreen(store: Store, content: Content, onWorkout: (start: Boolean) ->
             if (kind != null) " · preview" else " · ${items.count { done(it) }} of ${items.count { !it.info }} done" +
             ((io.github.idarkdeveloper.mizan.data.outNow().takeIf { it.isNotEmpty() } ?: store.weatherNow()).takeIf { day == today && it.isNotEmpty() }?.let { " · outside $it" } ?: "") +
             (store.roomNow().takeIf { day == today && it.isNotEmpty() }?.let { " · room $it" } ?: ""))
-        Segmented(PREVIEWS.map { it.second }, PREVIEWS.indexOfFirst { it.first == preview }, Role.RadioButton) { preview = PREVIEWS[it].first }
+        SlidingSegmented(PREVIEWS.map { it.second }, PREVIEWS.indexOfFirst { it.first == preview }, Role.RadioButton) { preview = PREVIEWS[it].first }
         if (kind != null) Column {
             Text("How ${if (kind == "off") "a day off" else "an ${if (kind == "morning") "early" else "late"}-shift day"} goes. Tap \"This day\" to tick things off.", color = Garden.Muted, fontSize = 14.sp)
             TextButton(onClick = { inner = "shift" }) { Text("Set my shifts") }

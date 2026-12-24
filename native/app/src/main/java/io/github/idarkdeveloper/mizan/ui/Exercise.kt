@@ -83,7 +83,7 @@ fun ExerciseScreen(t: Training, content: Content, autoStart: Boolean = false, on
     var filter by rememberSaveable { mutableStateOf("all") }
     var inner by rememberSaveable { mutableStateOf("") }     // "", "plans", "workout", "ladder:<id>", "step:<ladder>:<index>"
     var walk by remember { mutableStateOf(false) }           // the steps editor of a rest day's "Log a walk"
-    if (walk) FormDialog("Steps", listOf(Field("steps", "Steps today", Kind.NUMBER, t.store.get(day, "steps")?.toInt()?.toString().orEmpty(), max = 6)), "Save", { walk = false },
+    if (walk) FormSheet("Steps", listOf(Field("steps", "Steps today", Kind.NUMBER, t.store.get(day, "steps")?.toInt()?.toString().orEmpty(), max = 6)), "Save", { walk = false },
         validate = { if ((it["steps"]?.toIntOrNull() ?: 0) <= 0) "Enter your step count." else null },
     ) { v -> t.store.setByHand(day, "steps", v["steps"]!!.toFloat()); walk = false; Toasts.show("Steps saved") }
     fun up() { inner = if (inner.startsWith("step:") && inner.endsWith(":records")) "records" else if (inner.startsWith("step:") || inner.startsWith("swap:")) "ladder:" + inner.split(":")[1] else "" }

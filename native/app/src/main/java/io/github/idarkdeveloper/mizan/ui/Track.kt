@@ -149,7 +149,7 @@ internal fun TrackScreen(store: Store, content: Content, start: String, close: (
                 Text("Add your age, height and goal weight, and Mizan works out a daily calorie and protein target for you.", color = Garden.Muted, modifier = Modifier.padding(vertical = 8.dp))
                 OutlinedButton(onClick = { open("targets") }, modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)) { Text("Set up targets") }
             }
-            Segmented(listOf("Food", "Body", "Steps & sleep"), TABS.indexOf(tab)) { tab = TABS[it] }
+            SlidingSegmented(listOf("Food", "Body", "Steps & sleep"), TABS.indexOf(tab)) { tab = TABS[it] }
             when (tab) {
                 "food" -> FoodTab(store, content, day, ::open)
                 "body" -> BodyTab(store, content.body, day, ::open)
@@ -383,9 +383,9 @@ private fun Ratio(store: Store, waist: Float, hips: Float) {
     Column(Modifier.padding(top = 14.dp).semantics(mergeDescendants = true) { contentDescription = "Waist-hip ratio $ratio, ${r.band}" }) {
         Row {
             Text("Waist–hip ratio", color = Garden.Text, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f))
-            Text("$ratio ${r.band}", color = if (r.band == "Healthy") Garden.Leaf else Garden.Apricot, fontWeight = FontWeight.Bold)
+            Text("$ratio ${r.band}", color = if (r.band == "Healthy") Garden.Leaf else Garden.Warn, fontWeight = FontWeight.Bold)
         }
-        val good = Garden.Leaf; val raised = Garden.Apricot; val high = Color(0xFFD9534F); val marker = Garden.Text
+        val good = Garden.Leaf; val raised = Garden.Warn; val high = Garden.Danger; val marker = Garden.Text
         Canvas(Modifier.fillMaxWidth().height(20.dp).padding(vertical = 6.dp).clearAndSetSemantics { }) {
             fun x(v: Float) = ((v - 0.7f) / 0.4f).coerceIn(0f, 1f) * size.width
             drawRect(good, size = androidx.compose.ui.geometry.Size(x(r.raised), size.height))
@@ -494,7 +494,7 @@ private fun EditView(store: Store, field: String, start: String, done: () -> Uni
                 Input(hours, "Hours", true, Modifier.weight(1f)) { hours = it; error = "" }
                 Input(minutes, "Minutes", true, Modifier.weight(1f)) { minutes = it; error = "" }
             }
-            if (error.isNotEmpty()) Text(error, color = Garden.Apricot)
+            if (error.isNotEmpty()) Text(error, color = Garden.Warn)
             BigButton("Save") {
                 val h = parseNum(hours) ?: 0.0; val m = parseNum(minutes) ?: 0.0
                 val total = Math.round(h * 60 + m)
@@ -508,7 +508,7 @@ private fun EditView(store: Store, field: String, start: String, done: () -> Uni
             var text by rememberSaveable { mutableStateOf(prefill) }
             Input(text, "${if (field == "weight") "Weight (kg)" else title} ${onDay(day)}${if (field == "water") " (ml)" else ""}", true) { text = it; error = "" }
             Text(hint(field), color = Garden.Muted, fontSize = 14.sp)
-            if (error.isNotEmpty()) Text(error, color = Garden.Apricot)
+            if (error.isNotEmpty()) Text(error, color = Garden.Warn)
             BigButton("Save") {
                 val v = parseNum(text)
                 if (v == null || v < min || v > max) error = "Enter a number between ${whole(min.toFloat())} and ${whole(max.toFloat())} $unit"
@@ -567,7 +567,7 @@ private fun CompView(store: Store, body: BodyFields, start: String, done: () -> 
         Text("Muscle mass is the scale's \"Muscle mass\" (not skeletal muscle). Visceral fat is a rating, usually 1–59.", color = Garden.Muted, fontSize = 13.sp)
         TextButton(onClick = { more = !more }, modifier = Modifier.heightIn(min = 48.dp)) { Text(if (more) "Less from the scale" else "More from the scale") }
         if (more) PairedInputs(boxes(body.compMore), texts)
-        if (error.isNotEmpty()) Text(error, color = Garden.Apricot)
+        if (error.isNotEmpty()) Text(error, color = Garden.Warn)
         BigButton("Save") {
             val bad = all.firstOrNull { f -> texts[f.key].orEmpty().let { t -> t.isNotBlank() && t != initial[f.key] && parseNum(t).let { it == null || it < f.min || it > f.max } } }
             if (bad != null) { error = "${bad.label} should be between ${trimmed(bad.min)} and ${trimmed(bad.max)}"; if (bad in body.compMore) more = true }
@@ -596,7 +596,7 @@ private fun MeasureView(store: Store, body: BodyFields, start: String, done: () 
         var error by remember { mutableStateOf("") }
         PairedInputs(body.measures.map { (f, label) -> Triple(f, label, store.latestOn(f, day)?.let { one(it.second) } ?: "") }, texts)
         Text("Shoulders: around the widest part, arms relaxed. Abdomen: around the widest part of the belly. Waist: around your belly button, relaxed, after breathing out. Upper arm: the widest part, arm relaxed by your side. Forearm: just below the elbow. Thigh: halfway between hip and knee. Calf: the widest part, standing. Use the same spot every time.", color = Garden.Muted, fontSize = 13.sp)
-        if (error.isNotEmpty()) Text(error, color = Garden.Apricot)
+        if (error.isNotEmpty()) Text(error, color = Garden.Warn)
         BigButton("Save") {
             val bad = texts.any { (f, t) -> t.isNotBlank() && t != initial[f] && parseNum(t).let { it == null || it < 10 || it > 300 } }
             if (bad) error = "Measurements should be between 10 and 300 cm"
@@ -635,7 +635,7 @@ private fun OneMeasure(store: Store, body: BodyFields, field: String, start: Str
         Input(text, "Exact (cm)", true) { text = it; error = "" }
         DateRow(day) { day = it }
         Text((body.hints[field] ?: "") + if (mine == null && last != null) " Last time: ${one(last.second)} cm on ${shortDate(last.first)}." else "", color = Garden.Muted, fontSize = 14.sp)
-        if (error.isNotEmpty()) Text(error, color = Garden.Apricot)
+        if (error.isNotEmpty()) Text(error, color = Garden.Warn)
         BigButton("Confirm") {
             if (v == null || v < 10 || v > 300) error = "Enter a size between 10 and 300 cm"
             else {
@@ -692,7 +692,7 @@ private fun TrendsView(store: Store, field: String, done: () -> Unit, onTab: (St
     val goal = when (field) { "weight" -> store.goalWeight; "steps" -> store.stepGoal; "sleep" -> store.sleepGoal; else -> store.waterGoal }
     fun hit(v: Float) = goal != null && (if (field == "weight") v <= goal else v >= goal)
     ScreenHeader("Trends", "", done)
-    Segmented(TRENDS.map { it.second }, TRENDS.indexOfFirst { it.first == field }) { onTab(TRENDS[it].first) }
+    SlidingSegmented(TRENDS.map { it.second }, TRENDS.indexOfFirst { it.first == field }) { onTab(TRENDS[it].first) }
     Panel {
         if (field == "weight") {
             val weights = store.weighIns()

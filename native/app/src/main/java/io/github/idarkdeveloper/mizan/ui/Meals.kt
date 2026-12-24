@@ -86,27 +86,12 @@ internal fun MealPage(scroll: ScrollState = rememberScrollState(), content: @Com
     Column(Modifier.fillMaxSize().verticalScroll(scroll).padding(16.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) { content() }
 }
 
-/** A row of choices where one is picked: tabs ("Meals" / "Grocery") or "This week" / "Next week". */
-@Composable
-internal fun Segmented(options: List<String>, selected: Int, role: Role = Role.Tab, onPick: (Int) -> Unit) {
-    Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp)).background(Garden.Surface2).padding(4.dp), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-        options.forEachIndexed { i, name ->
-            val on = i == selected
-            Text(
-                name, textAlign = TextAlign.Center, color = if (on) Garden.Ink else Garden.Text, fontWeight = if (on) FontWeight.Bold else FontWeight.Normal,
-                modifier = Modifier.weight(1f).clip(RoundedCornerShape(13.dp)).background(if (on) Garden.Apricot else Garden.Surface2)
-                    .clickable(role = role) { onPick(i) }.semantics { this.selected = on }.heightIn(min = 48.dp).padding(vertical = 14.dp, horizontal = 6.dp),
-            )
-        }
-    }
-}
-
 /** The Meal tab: this week's and next week's plan day by day with recipes, and the grocery list for each week. */
 @Composable
-fun MealsScreen(store: Store, content: Content, onRoutine: () -> Unit = {}) {
+fun MealsScreen(store: Store, content: Content, nextWeek: Boolean = false, onRoutine: () -> Unit = {}) {
     val today = todayKey(); val ti = LocalDate.parse(today).dayOfWeek.value - 1
     var tab by rememberSaveable { mutableIntStateOf(0) }            // 0 = Meals, 1 = Grocery
-    var weekPick by rememberSaveable { mutableIntStateOf(-1) }      // -1 = automatic: the Grocery tab shows next week from Friday
+    var weekPick by rememberSaveable { mutableIntStateOf(if (nextWeek) 1 else -1) }      // -1 = automatic: the Grocery tab shows next week from Friday
     var picked by rememberSaveable { mutableIntStateOf(-1) }        // the day of the week on screen, -1 = the usual one
     var inner by rememberSaveable { mutableStateOf<String?>(null) } // null, "shift", "dislikes", "recipe|<dish>|<portions>" or "item|<ingredient>|<need>"
     var logPick by rememberSaveable { mutableStateOf<String?>(null) }   // the day of the food log on screen, null = today
@@ -141,18 +126,18 @@ fun MealsScreen(store: Store, content: Content, onRoutine: () -> Unit = {}) {
     }
 
     var editWater by remember { mutableStateOf(false) }
-    if (editWater) NumberDialog(if (logDay == today) "Water today" else "Water on ${shortDate(logDay)}", "ml", store.get(logDay, "water"), 0f, 10000f, false, { editWater = false }) { store.set(logDay, "water", it); editWater = false }
+    if (editWater) NumberSheet(if (logDay == today) "Water today" else "Water on ${shortDate(logDay)}", "ml", store.get(logDay, "water"), 0f, 10000f, false, { editWater = false }) { store.set(logDay, "water", it); editWater = false }
     val sel = if (picked >= 0) picked else if (week == 1) 0 else ti
     val grocery = content.groceryList(store, start)
     MealPage(scroll) {
         val short = DateTimeFormatter.ofPattern("d MMM", Locale.UK)
         ScreenHeader("Meal", "Indian, from German shops · ${LocalDate.parse(start).format(short)} – ${LocalDate.parse(start).plusDays(6).format(short)}")
-        Segmented(listOf("Meals", "Grocery · ${grocery.items.size}"), tab) { i ->
+        SlidingSegmented(listOf("Meals", "Grocery · ${grocery.items.size}"), tab) { i ->
             if (i == 0 && weekPick < 0) weekPick = week       // coming back keeps the week you were looking at
             if (tab != i) picked = -1
             tab = i
         }
-        Segmented(listOf("This week", if (ti >= 4) "Next week · ready" else "Next week"), week, Role.RadioButton) { weekPick = it; picked = -1 }
+        SlidingSegmented(listOf("This week", if (ti >= 4) "Next week · ready" else "Next week"), week, Role.RadioButton) { weekPick = it; picked = -1 }
         if (tab == 1) GroceryList(store, content, start, week == 1, grocery) { ing, need -> inner = "item|$ing|$need" }
         else {
             if (week == 0) {

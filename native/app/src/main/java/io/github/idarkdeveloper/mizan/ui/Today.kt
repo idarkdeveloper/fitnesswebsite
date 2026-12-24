@@ -29,8 +29,6 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.Button
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
@@ -257,7 +255,7 @@ fun TodayScreen(store: Store, content: Content, onRoutine: () -> Unit, onWorkout
         Spacer(Modifier.height(8.dp))
     }
 
-    if (naming) TextDialog("Your first name", store.name, onDismiss = { naming = false }) { store.rename(it); naming = false }
+    if (naming) TextSheet("Your first name", store.name, onDismiss = { naming = false }) { store.rename(it); naming = false }
 }
 
 /** What the watch recorded today, and when it was read (the web app's watch line). */
@@ -359,7 +357,7 @@ internal fun Panel(modifier: Modifier = Modifier, onClick: (() -> Unit)? = null,
 
 @Composable
 internal fun Bar(fraction: Float, color: Color) {
-    val f by animateFloatAsState(fraction.coerceIn(0f, 1f), tween(600, easing = FastOutSlowInEasing), label = "bar")
+    val f = rememberGrown(fraction.coerceIn(0f, 1f))
     Box(Modifier.fillMaxWidth().height(8.dp).clip(CircleShape).background(Garden.Surface2)) {
         Box(Modifier.fillMaxWidth(f).height(8.dp).clip(CircleShape).background(color))
     }
@@ -370,10 +368,10 @@ private fun Tile(title: String, tone: Color, value: String, unit: String, sub: S
     Panel(modifier, onClick, "$title: $value $unit. $sub. Edit") {
         Text(title, color = tone, fontWeight = FontWeight.Bold)
         Row(Modifier.padding(top = 10.dp), verticalAlignment = Alignment.Bottom) {
-            Text(value, style = MaterialTheme.typography.headlineMedium, color = Garden.Text)
+            Text(value, style = MaterialTheme.typography.headlineMedium, color = Garden.Text, modifier = Modifier.popOnChange(value))
             if (unit.isNotEmpty()) Text(" $unit", color = Garden.Muted, fontFamily = FontFamily.Serif, modifier = Modifier.padding(bottom = 3.dp))
         }
-        Text(sub, color = if (warn) Garden.Apricot else Garden.Muted, fontWeight = if (warn) FontWeight.Bold else null, fontSize = 13.sp, modifier = Modifier.heightIn(min = 36.dp).padding(top = 4.dp))
+        Text(sub, color = if (warn) Garden.Warn else Garden.Muted, fontWeight = if (warn) FontWeight.Bold else null, fontSize = 13.sp, modifier = Modifier.heightIn(min = 36.dp).padding(top = 4.dp))
         Spacer(Modifier.height(8.dp))
         Bar(fraction, tone)
     }
@@ -430,45 +428,33 @@ private fun Jug(fraction: Float, pours: Int, modifier: Modifier) {
     }
 }
 
-/* ---------- Dialogs ---------- */
+/* ---------- Editors ---------- */
 
 @Composable
-internal fun NumberDialog(title: String, unit: String, current: Float?, min: Float, max: Float, decimals: Boolean, onDismiss: () -> Unit, onSave: (Float?) -> Unit) {
+internal fun NumberSheet(title: String, unit: String, current: Float?, min: Float, max: Float, decimals: Boolean, onDismiss: () -> Unit, onSave: (Float?) -> Unit) {
     var text by remember { mutableStateOf(current?.let { if (decimals) "%.1f".format(Locale.UK, it) else it.toInt().toString() } ?: "") }
     var error by remember { mutableStateOf<String?>(null) }
-    AlertDialog(
-        onDismissRequest = onDismiss,
-        containerColor = Garden.Surface,
-        title = { Text(title) },
-        text = {
-            OutlinedTextField(
-                value = text, onValueChange = { text = it; error = null }, singleLine = true,
-                label = { Text(unit.replaceFirstChar { it.uppercase() }) },
-                keyboardOptions = KeyboardOptions(keyboardType = if (decimals) KeyboardType.Decimal else KeyboardType.Number),
-                isError = error != null, supportingText = { error?.let { Text(it) } },
-            )
-        },
-        confirmButton = {
-            Button(onClick = {
-                val v = text.replace(',', '.').toFloatOrNull()
-                if (text.isBlank()) onSave(null)
-                else if (v == null || v < min || v > max) error = "Enter a number between ${whole(min)} and ${whole(max)}"
-                else onSave(v)
-            }) { Text("Save") }
-        },
-        dismissButton = { TextButton(onClick = onDismiss) { Text("Cancel") } },
-    )
+    EditSheet(title, onDismiss) {
+        OutlinedTextField(
+            value = text, onValueChange = { text = it; error = null }, singleLine = true, modifier = Modifier.fillMaxWidth(),
+            label = { Text(unit.replaceFirstChar { it.uppercase() }) },
+            keyboardOptions = KeyboardOptions(keyboardType = if (decimals) KeyboardType.Decimal else KeyboardType.Number),
+            isError = error != null, supportingText = { error?.let { Text(it) } },
+        )
+        BigButton("Save") {
+            val v = text.replace(',', '.').toFloatOrNull()
+            if (text.isBlank()) onSave(null)
+            else if (v == null || v < min || v > max) error = "Enter a number between ${whole(min)} and ${whole(max)}"
+            else onSave(v)
+        }
+    }
 }
 
 @Composable
-internal fun TextDialog(title: String, current: String, onDismiss: () -> Unit, onSave: (String) -> Unit) {
+internal fun TextSheet(title: String, current: String, onDismiss: () -> Unit, onSave: (String) -> Unit) {
     var text by remember { mutableStateOf(current) }
-    AlertDialog(
-        onDismissRequest = onDismiss,
-        containerColor = Garden.Surface,
-        title = { Text(title) },
-        text = { OutlinedTextField(value = text, onValueChange = { text = it.take(40) }, singleLine = true, label = { Text("Used in the greeting") }) },
-        confirmButton = { Button(onClick = { onSave(text) }) { Text("Save") } },
-        dismissButton = { TextButton(onClick = onDismiss) { Text("Cancel") } },
-    )
+    EditSheet(title, onDismiss) {
+        OutlinedTextField(value = text, onValueChange = { text = it.take(40) }, singleLine = true, label = { Text("Used in the greeting") }, modifier = Modifier.fillMaxWidth())
+        BigButton("Save") { onSave(text) }
+    }
 }

@@ -40,7 +40,7 @@ fun Store.webBackup(): JSONObject {
         "hprofile" to profile, "hlog" to log,
         "foods" to JSONObject().also { o -> for ((k, v) in savedFoods) o.put(k, copyOf(v)) },
         "meals" to JSONArray(mealLog.map { copyOf(it) }),
-        "grocery" to copyOf(grocery),
+        "grocery" to copyOf(grocery), "stock" to copyOf(stock), "careshop" to copyOf(careshop),
         "foodsSeeded" to true, "foodsSeededDE" to true, "foodsSeededOut" to true, "foodsSeededDrinks" to true,
         "hmigrated" to true, "progOrder" to 2,
     )

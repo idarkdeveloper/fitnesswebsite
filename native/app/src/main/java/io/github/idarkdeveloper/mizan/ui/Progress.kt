@@ -268,7 +268,7 @@ private fun Body(t: Training) {
             Text("$label: ${if (v == null) "not logged" else "${if (field == "sleep") sleepTime(v) else thousands(v)} · ${Math.round(v / target * 100)}% of goal"}", color = Garden.Text, modifier = Modifier.padding(top = 6.dp))
         }
     }
-    if (logging) NumberDialog("Weight", "kg today", weights[today] ?: latest?.value, 30f, 350f, true, { logging = false }) { v -> store.setByHand(todayKey(), "weight", v); logging = false }
+    if (logging) NumberSheet("Weight", "kg today", weights[today] ?: latest?.value, 30f, 350f, true, { logging = false }) { v -> store.setByHand(todayKey(), "weight", v); logging = false }
 }
 
 /** The last 30 days: weigh-ins as dots, the 7-day average as a line, the goal dashed; the same in words underneath. */
@@ -386,9 +386,9 @@ private fun Steps(t: Training) {
         val v = store.get(todayKey(), h.field)
         val close = { editing = "" }
         when (h.field) {
-            "steps" -> NumberDialog("Steps", "steps today", v, 0f, 100000f, false, close) { store.setByHand(todayKey(), "steps", it); close() }
-            "sleep" -> NumberDialog("Sleep", "hours last night", v?.div(60f), 0f, 16f, true, close) { store.setByHand(todayKey(), "sleep", it?.times(60f)); close() }
-            else -> NumberDialog("Water", "ml today", v, 0f, 10000f, false, close) { store.setByHand(todayKey(), "water", it); close() }
+            "steps" -> NumberSheet("Steps", "steps today", v, 0f, 100000f, false, close) { store.setByHand(todayKey(), "steps", it); close() }
+            "sleep" -> NumberSheet("Sleep", "hours last night", v?.div(60f), 0f, 16f, true, close) { store.setByHand(todayKey(), "sleep", it?.times(60f)); close() }
+            else -> NumberSheet("Water", "ml today", v, 0f, 10000f, false, close) { store.setByHand(todayKey(), "water", it); close() }
         }
     }
 }

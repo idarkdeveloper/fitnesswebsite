@@ -8,9 +8,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.KeyboardOptions
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.Button
 import androidx.compose.material3.DatePicker
 import androidx.compose.material3.DatePickerDialog
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -47,12 +45,12 @@ internal fun longDate(day: String): String = runCatching { LocalDate.parse(day).
 internal fun shortDate(day: String): String = runCatching { LocalDate.parse(day).format(DateTimeFormatter.ofPattern("EEE d MMM", Locale.UK)) }.getOrDefault(day)
 
 /**
- * A form in a dialog. [validate] returns a message to show (and keeps the dialog open) or null to save.
+ * A form on a bottom sheet. [validate] returns a message to show (and keeps the sheet open) or null to save.
  * [onDelete], when given, adds a delete button for editing an existing entry.
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-internal fun FormDialog(
+internal fun FormSheet(
     title: String, fields: List<Field>, confirm: String, onDismiss: () -> Unit,
     validate: (Map<String, String>) -> String? = { null }, onDelete: (() -> Unit)? = null, onSave: (Map<String, String>) -> Unit,
 ) {
@@ -60,39 +58,31 @@ internal fun FormDialog(
     var error by remember { mutableStateOf<String?>(null) }
     var picking by remember { mutableStateOf<Field?>(null) }
 
-    AlertDialog(
-        onDismissRequest = onDismiss,
-        containerColor = Garden.Surface,
-        title = { Text(title) },
-        text = {
-            Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                fields.forEach { f ->
-                    val v = values[f.key] ?: ""
-                    when (f.kind) {
-                        Kind.TEXT, Kind.LONG, Kind.NUMBER, Kind.DECIMAL -> OutlinedTextField(
-                            value = v, onValueChange = { values[f.key] = it.take(f.max); error = null },
-                            label = { Text(f.label) }, singleLine = f.kind != Kind.LONG, minLines = if (f.kind == Kind.LONG) 3 else 1,
-                            keyboardOptions = KeyboardOptions(keyboardType = when (f.kind) { Kind.NUMBER -> KeyboardType.Number; Kind.DECIMAL -> KeyboardType.Decimal; else -> KeyboardType.Text }),
-                            modifier = Modifier.fillMaxWidth(),
-                        )
-                        Kind.DATE, Kind.TIME -> OutlinedButton(onClick = { picking = f }, modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)) {
-                            Text("${f.label}: ${if (v.isEmpty()) "not set" else if (f.kind == Kind.DATE) niceDate(v) else v}")
-                        }
-                        Kind.CHOICE -> Column {
-                            Text(f.label, color = Garden.Muted)
-                            Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                                f.options.forEach { (id, name) -> FilterChip(selected = v == id, onClick = { values[f.key] = id }, label = { Text(name) }) }
-                            }
-                        }
+    EditSheet(title, onDismiss) {
+        fields.forEach { f ->
+            val v = values[f.key] ?: ""
+            when (f.kind) {
+                Kind.TEXT, Kind.LONG, Kind.NUMBER, Kind.DECIMAL -> OutlinedTextField(
+                    value = v, onValueChange = { values[f.key] = it.take(f.max); error = null },
+                    label = { Text(f.label) }, singleLine = f.kind != Kind.LONG, minLines = if (f.kind == Kind.LONG) 3 else 1,
+                    keyboardOptions = KeyboardOptions(keyboardType = when (f.kind) { Kind.NUMBER -> KeyboardType.Number; Kind.DECIMAL -> KeyboardType.Decimal; else -> KeyboardType.Text }),
+                    modifier = Modifier.fillMaxWidth(),
+                )
+                Kind.DATE, Kind.TIME -> OutlinedButton(onClick = { picking = f }, modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)) {
+                    Text("${f.label}: ${if (v.isEmpty()) "not set" else if (f.kind == Kind.DATE) niceDate(v) else v}")
+                }
+                Kind.CHOICE -> Column {
+                    Text(f.label, color = Garden.Muted)
+                    Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        f.options.forEach { (id, name) -> FilterChip(selected = v == id, onClick = { values[f.key] = id }, label = { Text(name) }) }
                     }
                 }
-                error?.let { Text(it, color = Garden.Warn) }
-                if (onDelete != null) TextButton(onClick = onDelete) { Text("Delete", color = Garden.Danger) }
             }
-        },
-        confirmButton = { Button(onClick = { val msg = validate(values); if (msg != null) error = msg else onSave(values.toMap()) }) { Text(confirm) } },
-        dismissButton = { TextButton(onClick = onDismiss) { Text("Cancel") } },
-    )
+        }
+        error?.let { Text(it, color = Garden.Warn) }
+        BigButton(confirm) { val msg = validate(values); if (msg != null) error = msg else onSave(values.toMap()) }
+        if (onDelete != null) TextButton(onClick = onDelete, modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)) { Text("Delete", color = Garden.Danger) }
+    }
 
     picking?.let { f ->
         if (f.kind == Kind.DATE) {

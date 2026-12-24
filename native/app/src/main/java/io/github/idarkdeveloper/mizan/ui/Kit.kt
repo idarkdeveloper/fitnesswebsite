@@ -177,7 +177,7 @@ internal fun Modifier.popOnChange(value: Any?, play: Boolean = true): Modifier {
     return graphicsLayer { scaleX = scale.value; scaleY = scale.value }
 }
 
-/** A segmented row whose pill slides to the choice (the web app's .segmented). Same shape as Segmented in Meals.kt. */
+/** A segmented row whose pill slides to the choice (the web app's .segmented). */
 @Composable
 internal fun SlidingSegmented(options: List<String>, selected: Int, role: Role = Role.Tab, onPick: (Int) -> Unit) {
     val at by animateFloatAsState(selected.toFloat(), tween(220, easing = FastOutSlowInEasing), label = "segment")

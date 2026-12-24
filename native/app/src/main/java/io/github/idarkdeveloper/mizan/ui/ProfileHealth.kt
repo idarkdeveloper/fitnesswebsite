@@ -162,10 +162,10 @@ internal fun HealthView(
                 Text(if (nothingAllowed) "Not allowed" else "Connected", color = Garden.Text, fontWeight = FontWeight.Bold)
                 Text("Health Connect · synced ${healthAgo(last)}", color = Garden.Muted, fontSize = 14.sp)
             }
-            Text(if (attention) "Needs attention" else "✓ On", color = if (attention) Garden.Apricot else Garden.Leaf, fontWeight = FontWeight.Bold)
+            Text(if (attention) "Needs attention" else "✓ On", color = if (attention) Garden.Warn else Garden.Leaf, fontWeight = FontWeight.Bold)
         }
         if (nothingAllowed) Text("Mizan has no permission in Health Connect, so nothing fills in. Tap Allow missing data, or Health Connect permissions.", color = Garden.Muted, fontSize = 14.sp, modifier = Modifier.padding(top = 8.dp))
-        if (error.isNotEmpty()) Text("Could not read: $error", color = Garden.Apricot, fontSize = 14.sp, modifier = Modifier.padding(top = 8.dp))
+        if (error.isNotEmpty()) Text("Could not read: $error", color = Garden.Warn, fontSize = 14.sp, modifier = Modifier.padding(top = 8.dp))
     }
     Text("Steps, sleep, weight and body fat for the last 14 days fill in automatically when you open Mizan. Anything you type in yourself stays as you wrote it.", color = Garden.Muted, fontSize = 14.sp)
 

@@ -406,7 +406,7 @@ private fun CalendarScreen(store: Store, back: () -> Unit) {
     }
     editing?.let { id ->
         val e = store.life("ev:$id") ?: obj("title" to "", "day" to today, "start" to "09:00", "end" to "10:00")
-        FormDialog(
+        FormSheet(
             if (id.isEmpty()) "Add event" else "Edit event",
             listOf(Field("title", "What, e.g. Dentist", initial = e.str("title"), max = 60), Field("day", "Day", Kind.DATE, e.str("day")), Field("start", "From", Kind.TIME, e.str("start")), Field("end", "To", Kind.TIME, e.str("end"))),
             if (id.isEmpty()) "Add event" else "Save event", { editing = null },
@@ -438,7 +438,7 @@ private fun HabitsScreen(store: Store, back: () -> Unit) {
         })
         BigButton("+ Add habit") { adding = true }
     }
-    if (adding) FormDialog("Add habit", listOf(Field("name", "New habit, e.g. Read 20 pages", max = 28), Field("at", "Time (optional)", Kind.TIME)), "Add habit", { adding = false },
+    if (adding) FormSheet("Add habit", listOf(Field("name", "New habit, e.g. Read 20 pages", max = 28), Field("at", "Time (optional)", Kind.TIME)), "Add habit", { adding = false },
         validate = { if (it["name"].isNullOrBlank()) "Give the habit a name first." else null },
     ) { v ->
         val name = v["name"]!!.trim()
@@ -497,7 +497,7 @@ private fun GoalsScreen(store: Store, back: () -> Unit) {
             }
         }
     }
-    if (adding) FormDialog(
+    if (adding) FormSheet(
         "Add a goal",
         listOf(Field("title", "Goal, e.g. Read 24 books", max = 70), Field("why", "Why it matters (optional)", max = 90), Field("n", "Target number", Kind.DECIMAL, max = 6), Field("unit", "Counted in, e.g. books", max = 16),
             Field("steps", "Or list the steps, one per line", Kind.LONG, max = 600), Field("due", "Finish by (optional)", Kind.DATE), Field("area", "Life area (optional)", Kind.CHOICE, options = listOf("" to "None") + AREAS.map { it to it })),
@@ -538,7 +538,7 @@ private fun LibraryScreen(store: Store, back: () -> Unit) {
             })
         }
     }
-    if (adding) FormDialog("Add a book", listOf(Field("title", "Title"), Field("author", "Author (optional)", max = 60), Field("status", "Where is it?", Kind.CHOICE, "reading", listOf("reading" to "Reading now", "want" to "Want to read", "done" to "Finished"))), "Add book", { adding = false },
+    if (adding) FormSheet("Add a book", listOf(Field("title", "Title"), Field("author", "Author (optional)", max = 60), Field("status", "Where is it?", Kind.CHOICE, "reading", listOf("reading" to "Reading now", "want" to "Want to read", "done" to "Finished"))), "Add book", { adding = false },
         validate = { if (it["title"].isNullOrBlank()) "Give the book a title." else null },
     ) { v ->
         store.lifePut("b:${newId()}", obj("title" to v["title"]!!.trim(), "author" to v["author"].orEmpty().trim(), "status" to v["status"], "at" to System.currentTimeMillis(), "done" to if (v["status"] == "done") todayKey() else null))
@@ -606,10 +606,10 @@ private fun MoneyScreen(store: Store, back: () -> Unit) {
         })
     }
     when (dialog) {
-        "entry" -> FormDialog("Add entry", listOf(Field("label", "What for, e.g. Groceries", max = 50), Field("amount", "Amount in €", Kind.DECIMAL), Field("kind", "Type", Kind.CHOICE, "out", listOf("out" to "Spent", "in" to "Came in")), Field("day", "Day", Kind.DATE, todayKey())), "Add entry", { dialog = "" },
+        "entry" -> FormSheet("Add entry", listOf(Field("label", "What for, e.g. Groceries", max = 50), Field("amount", "Amount in €", Kind.DECIMAL), Field("kind", "Type", Kind.CHOICE, "out", listOf("out" to "Spent", "in" to "Came in")), Field("day", "Day", Kind.DATE, todayKey())), "Add entry", { dialog = "" },
             validate = { v -> moneyProblem(v["label"].orEmpty(), v["amount"].orEmpty(), v["day"].orEmpty(), todayKey()) },
         ) { v -> store.lifePut("m:${newId()}", obj("label" to v["label"]!!.trim(), "amount" to jsonValue(cents(number(v["amount"])!!)), "kind" to v["kind"], "day" to v["day"])); dialog = ""; Toasts.show("Entry added") }
-        "budget" -> FormDialog("Spending limit", listOf(Field("b", "Monthly limit in € (empty for no limit)", Kind.NUMBER, if (budget > 0) plainNumber(budget) else "")), "Save limit", { dialog = "" }) { v ->
+        "budget" -> FormSheet("Spending limit", listOf(Field("b", "Monthly limit in € (empty for no limit)", Kind.NUMBER, if (budget > 0) plainNumber(budget) else "")), "Save limit", { dialog = "" }) { v ->
             store.lifePut("cfg", (store.life("cfg") ?: JSONObject()).with("budget" to jsonValue(maxOf(0.0, number(v["b"]) ?: 0.0)))); dialog = ""; Toasts.show("Limit saved")
         }
     }

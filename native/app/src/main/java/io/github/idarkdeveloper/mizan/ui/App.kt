@@ -78,14 +78,24 @@ private const val WIDE_DP = 960
  * The More tab keeps its own path of screens ("more/areas/goals"), so Back returns the way you came.
  */
 @Composable
-fun MizanApp(store: Store, content: Content, openTab: Int? = null, onOpened: () -> Unit = {}) {
+fun MizanApp(store: Store, content: Content, open: String? = null, onOpened: () -> Unit = {}) {
     var tab by rememberSaveable { mutableIntStateOf(0) }
     var path by rememberSaveable { mutableStateOf("more") }
     var again by rememberSaveable { mutableIntStateOf(0) }           // goes up when you tap the tab you are on
     var startWorkout by rememberSaveable { mutableStateOf(false) }
     remember { store.seedFoods(content.quickFoods) }
     remember { Toasts.clear() }   // a message left from an earlier launch must not cover the new screen
-    LaunchedEffect(openTab) { openTab?.let { SharedReport.close(); tab = it; onOpened() } }   // a tapped reminder
+    var nextWeek by rememberSaveable { mutableStateOf(false) }       // the Meal tab was opened for next week's plan
+    // A tapped reminder or sign-in link opens its own page from the top, also when that tab was showing something else.
+    LaunchedEffect(open) {
+        when (open) {
+            null -> return@LaunchedEffect
+            "plan" -> { nextWeek = java.time.LocalDate.now().dayOfWeek.value >= 5; tab = 2 }      // from Friday it is about next week
+            "account" -> { path = "more/profile/account"; tab = 5 }
+            else -> tab = 0
+        }
+        SharedReport.close(); again++; onOpened()
+    }
 
     fun go(route: String) { val at = path.split("/"); path = (if (route in at) at.subList(0, at.indexOf(route) + 1) else at + route).joinToString("/") }
     // A screen opened straight from another tab (the journal from Today) goes back to that tab.
@@ -94,6 +104,7 @@ fun MizanApp(store: Store, content: Content, openTab: Int? = null, onOpened: () 
     fun pick(i: Int) {
         if (i == tab) again++                                      // back to the top of this section
         if (i == 5) path = "more"
+        nextWeek = false
         SharedReport.close()
         tab = i
     }
@@ -161,7 +172,7 @@ fun MizanApp(store: Store, content: Content, openTab: Int? = null, onOpened: () 
                         } else when (tab) {
                             0 -> TodayScreen(store, content, onRoutine = { tab = 4 }, onWorkout = { start -> startWorkout = start; tab = 1 }, onJournal = { path = "journal"; tab = 5 }, loadWeather = { store.weatherLoad() })
                             1 -> ExerciseScreen(content.training(store), content, startWorkout, onFinished = { tab = 0 }) { startWorkout = false }
-                            2 -> MealsScreen(store, content, onRoutine = { tab = 4 })
+                            2 -> MealsScreen(store, content, onRoutine = { tab = 4 }, nextWeek = nextWeek)
                             3 -> CareScreen(store, content)
                             4 -> RoutineScreen(store, content, onWorkout = { start -> startWorkout = start; tab = 1 }, loadWeather = { store.weatherLoad() })
                             5 -> MoreSection(store, content, path.substringAfterLast('/'), ::go, ::back) { exerciseLink = it; tab = 1 }

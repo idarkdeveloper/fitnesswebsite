@@ -224,9 +224,9 @@ internal fun AddProductView(store: Store, care: Care, onBack: () -> Unit) {
         OutlinedTextField(per, { per = it }, label = { Text("Used each time") }, placeholder = { Text("2") }, singleLine = true, keyboardOptions = decimal, modifier = Modifier.weight(1f))
     }
     GroupLabel("Unit")
-    Segmented(UNITS, unit, Role.RadioButton) { unit = it }
+    SlidingSegmented(UNITS, unit, Role.RadioButton) { unit = it }
     GroupLabel("Section")
-    Segmented(KINDS.map { it.second }, kind, Role.RadioButton) { kind = it }
+    SlidingSegmented(KINDS.map { it.second }, kind, Role.RadioButton) { kind = it }
     fun number(s: String) = s.trim().replace(',', '.').toDoubleOrNull()
     BigButton("Add product") {
         if (store.addCustomProduct(name, number(size), UNITS[unit], number(per), KINDS[kind].first) == null) Toasts.show("Add a name and the pack size")

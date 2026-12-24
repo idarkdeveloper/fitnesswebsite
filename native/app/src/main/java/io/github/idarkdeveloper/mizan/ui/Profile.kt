@@ -193,12 +193,12 @@ internal fun ProfileScreen(store: Store, content: Content, back: () -> Unit, onA
     }
     val close = { editing = "" }
     when (editing) {
-        "remDaily" -> FormDialog("Daily reminder", listOf(Field("time", "Time", Kind.TIME, r.daily.time)), "Save", close) { v -> set(r.copy(daily = r.daily.copy(time = v.getValue("time")))); close() }
-        "remPlan" -> FormDialog("Meal plan reminder", listOf(
+        "remDaily" -> FormSheet("Daily reminder", listOf(Field("time", "Time", Kind.TIME, r.daily.time)), "Save", close) { v -> set(r.copy(daily = r.daily.copy(time = v.getValue("time")))); close() }
+        "remPlan" -> FormSheet("Meal plan reminder", listOf(
             Field("day", "Day", Kind.CHOICE, r.plan.day.toString(), listOf(1, 2, 3, 4, 5, 6, 0).map { it.toString() to WEEKDAYS[it] }),
             Field("time", "Time", Kind.TIME, r.plan.time),
         ), "Save", close) { v -> set(r.copy(plan = r.plan.copy(day = v.getValue("day").toInt(), time = v.getValue("time")))); close() }
-        "remWater" -> FormDialog("Water reminder", listOf(
+        "remWater" -> FormSheet("Water reminder", listOf(
             Field("every", "Every", Kind.CHOICE, hours(r.water.every), listOf("1", "1.5", "2", "3", "4").map { it to "$it hours" }),
             Field("from", "From", Kind.TIME, r.water.from), Field("to", "Until", Kind.TIME, r.water.to),
         ), "Save", close) { v -> set(r.copy(water = r.water.copy(every = v.getValue("every").toDouble(), from = v.getValue("from"), to = v.getValue("to")))); close() }

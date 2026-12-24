@@ -82,6 +82,7 @@ internal fun ProfileScreen(store: Store, content: Content, back: () -> Unit, onA
                 "widget" -> WidgetPage(up)
                 "health" -> HealthPage(store, content, up)
                 "data" -> DataPage(store, up)
+                "lock" -> LockPage(up)
                 "help" -> HelpPage(up) { page = it }
                 "faq" -> FaqPage(content, up)
                 "privacy" -> PrivacyPage(content, up)
@@ -179,7 +180,9 @@ internal fun ProfileScreen(store: Store, content: Content, back: () -> Unit, onA
         ))
 
         GroupLabel("Data")
+        LaunchedEffect(Unit) { io.github.idarkdeveloper.mizan.data.AppLock.load(context) }
         RowGroup(listOf(
+            { ListRow("App lock", lockLine(), { page = "lock" }) { Chevron() } },
             { ListRow("Export or import data", "", { page = "data" }) { Chevron() } },
             { ListRow("Help & privacy", "", { page = "help" }) { Chevron() } },
             { ListRow("Reset all progress", "", { page = "reset" }) { Chevron() } },

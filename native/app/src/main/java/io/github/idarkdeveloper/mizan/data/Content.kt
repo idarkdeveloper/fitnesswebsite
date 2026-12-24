@@ -81,6 +81,19 @@ class Content(private val context: Context) {
         }.getOrNull()?.also { pictures[id] = it }
     }
 
+    /** The stick figure and colour of an exercise (the web app's POSES and CAT_HUE); null for a single step or an unknown id. */
+    fun art(id: String): ExerciseArt? = arts[id]
+    private val arts: Map<String, ExerciseArt> by lazy {
+        val all = json.getJSONObject("art")
+        all.keys().asSequence().associateWith { id ->
+            val a = all.getJSONObject(id)
+            fun floats(x: org.json.JSONArray) = List(x.length()) { x.getDouble(it).toFloat() }
+            fun rows(key: String) = a.optJSONArray(key)?.let { r -> List(r.length()) { floats(r.getJSONArray(it)) } }.orEmpty()
+            ExerciseArt(a.getInt("hue").toFloat(), floats(a.getJSONArray("head")), rows("lines"), rows("db"), a.optJSONArray("bar")?.let { floats(it) }, a.optString("path"),
+                a.has("ground"), a.has("bars"), a.has("pole"), a.has("bench"))
+        }
+    }
+
     /** Exercise ladders and routines; needs the [store] for your progress. */
     fun training(store: Store): Training = cached ?: Training(store, json).also { cached = it }
     private var cached: Training? = null
@@ -309,6 +322,12 @@ data class RecipeLine(val amount: String, val name: String, val cut: String)
 
 /** A recipe as shown: [swaps] are "turkey mince instead of chicken" notes, [time] in minutes. */
 data class Recipe(val dish: Dish, val swaps: List<String>, val lines: List<RecipeLine>, val spices: String, val steps: List<String>, val time: Int?, val tip: String)
+
+/** A figure on a 160 x 100 canvas: [lines] are x,y pairs, [weights] dumbbells; the flags are what it stands, hangs or lies on. */
+data class ExerciseArt(
+    val hue: Float, val head: List<Float>, val lines: List<List<Float>>, val weights: List<List<Float>>, val bar: List<Float>?, val path: String,
+    val ground: Boolean, val bars: Boolean, val pole: Boolean, val bench: Boolean,
+)
 
 data class GoalPhase(val name: String, val from: Int, val to: Int, val steps: Int, val strength: String, val cardio: List<String>, val focus: String)
 

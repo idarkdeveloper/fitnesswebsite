@@ -19,7 +19,9 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.AlertDialog
@@ -57,6 +59,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import io.github.idarkdeveloper.mizan.data.Training
 import io.github.idarkdeveloper.mizan.data.Workout
+import io.github.idarkdeveloper.mizan.data.Content
 import io.github.idarkdeveloper.mizan.data.average7
 import io.github.idarkdeveloper.mizan.data.deleteWorkout
 import io.github.idarkdeveloper.mizan.data.series
@@ -82,7 +85,7 @@ private fun count(n: Int, one: String) = "$n $one${if (n == 1) "" else "s"}"
 
 /** The web app's Progress view: stats, then Strength, Body, Steps and Workouts. [open] is an inner route of the Exercise tab. */
 @Composable
-internal fun ProgressPanel(t: Training, open: (String) -> Unit, today: () -> Unit) {
+internal fun ProgressPanel(t: Training, content: Content, open: (String) -> Unit, today: () -> Unit) {
     var tab by rememberSaveable { mutableStateOf("strength") }
     var streakInfo by rememberSaveable { mutableStateOf(false) }
     val workouts = t.store.workouts()
@@ -107,7 +110,7 @@ internal fun ProgressPanel(t: Training, open: (String) -> Unit, today: () -> Uni
         "body" -> Body(t)
         "steps" -> Steps(t)
         "history" -> History(workouts, open, today)
-        else -> Strength(t, workouts, open) { tab = "history" }
+        else -> Strength(t, content, workouts, open) { tab = "history" }
     }
 }
 
@@ -133,7 +136,7 @@ private fun Heading(title: String, side: String = "") {
 /* ---------- Strength ---------- */
 
 @Composable
-private fun Strength(t: Training, workouts: List<Workout>, open: (String) -> Unit, all: () -> Unit) {
+private fun Strength(t: Training, content: Content, workouts: List<Workout>, open: (String) -> Unit, all: () -> Unit) {
     Panel {
         Heading("Mastery ladders", "tap to open")
         t.ladders.forEach { l ->
@@ -142,7 +145,8 @@ private fun Strength(t: Training, workouts: List<Workout>, open: (String) -> Uni
                 Modifier.fillMaxWidth().clickable(role = Role.Button) { open("ladder:${l.id}") }.semantics(mergeDescendants = true) { contentDescription = "${l.name}: $m of ${l.steps.size} progressions mastered" }.heightIn(min = 48.dp),
                 verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp),
             ) {
-                Text(l.name, color = Garden.Text, fontSize = 14.sp, modifier = Modifier.width(112.dp))
+                content.art(l.id)?.let { Box(Modifier.size(10.dp).clip(CircleShape).background(artDot(it.hue))) }
+                Text(l.name, color = Garden.Text, fontSize = 14.sp, modifier = Modifier.width(104.dp))
                 Segments(l.steps.mapIndexed { i, s -> if (t.isMastered(s)) 2 else if (started && i == cur) 1 else 0 }, Modifier.weight(1f))
                 Text("$m/${l.steps.size}", color = Garden.Muted, fontSize = 13.sp)
             }

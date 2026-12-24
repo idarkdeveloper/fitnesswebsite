@@ -27,6 +27,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Slider
+import androidx.compose.material3.SliderDefaults
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -49,6 +50,7 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
@@ -119,7 +121,7 @@ private fun plural(n: Int, one: String, many: String = one + "s") = "$n ${if (n 
 
 @Composable
 private fun Page(scroll: ScrollState = rememberScrollState(), content: @Composable () -> Unit) {
-    Column(Modifier.fillMaxSize().verticalScroll(scroll).padding(16.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) { content() }
+    Column(Modifier.fillMaxSize().verticalScroll(scroll).pagePadding(), verticalArrangement = Arrangement.spacedBy(14.dp)) { content() }
 }
 
 /**
@@ -127,10 +129,10 @@ private fun Page(scroll: ScrollState = rememberScrollState(), content: @Composab
  * [go] opens a screen on top of this one and [back] returns to the one before.
  */
 @Composable
-fun MoreSection(store: Store, content: Content, route: String, go: (String) -> Unit, back: () -> Unit, openExercise: (String) -> Unit = {}) {
+fun MoreSection(store: Store, content: Content, route: String, go: (String) -> Unit, back: () -> Unit, train: (Boolean) -> Unit = {}, openExercise: (String) -> Unit = {}) {
     when (route) {
         "report" -> WeekReportScreen(store, content, back)
-        "records" -> content.training(store).let { t -> RecordsScreen(t, { id -> t.find(id)?.let { openExercise("step:${it.ladder.id}:${it.index}:records") } }, back) }
+        "records" -> content.training(store).let { t -> RecordsScreen(t, { id -> t.find(id)?.let { openExercise("step:${it.ladder.id}:${it.index}:records") } }, train, back) }
         "photos" -> PhotosScreen(store, back)
         "journal" -> JournalScreen(store, back)
         "calendar" -> CalendarScreen(store, back)
@@ -286,9 +288,9 @@ private fun JournalScreen(store: Store, back: () -> Unit) {
                     }
                 }
             }
-            val energy = j.optInt("energy", 5)
-            Text("Energy: $energy of 10", color = Garden.Text, modifier = Modifier.padding(top = 12.dp))
-            Slider(value = energy.toFloat(), onValueChange = { journalSet(store, day, "energy" to Math.round(it)) }, valueRange = 1f..10f, steps = 8, modifier = Modifier.semantics { contentDescription = "Energy" })
+            val energy = if (j.isNull("energy")) null else j.optInt("energy")
+            Text("Energy: ${energy?.let { "$it of 10" } ?: "not set"}", color = Garden.Text, modifier = Modifier.padding(top = 12.dp))
+            RatingSlider(energy, "Energy", "Not set") { journalSet(store, day, "energy" to it) }
             Text("Three good things", color = Garden.Text)
             listOf("Something small that made you smile", "Someone you appreciate", "Something you did well").forEachIndexed { i, hint ->
                 OutlinedTextField(
@@ -770,12 +772,23 @@ private fun ResetScreen(store: Store, back: () -> Unit) {
     }
 }
 
+/** A slider from 1 to 10. Until it is touched it is grey and has no value; letting go of it where it stands counts as choosing that number. */
+@Composable
+private fun RatingSlider(value: Int?, name: String, none: String, set: (Int) -> Unit) {
+    val quiet = Garden.Muted.copy(alpha = 0.6f)
+    Slider(
+        value = (value ?: 5).toFloat(), onValueChange = { set(Math.round(it)) }, onValueChangeFinished = { if (value == null) set(5) }, valueRange = 1f..10f, steps = 8,
+        colors = if (value == null) SliderDefaults.colors(thumbColor = quiet, activeTrackColor = quiet) else SliderDefaults.colors(),
+        modifier = Modifier.semantics { contentDescription = name; if (value == null) stateDescription = none },
+    )
+}
+
 /* ---------- Life areas ---------- */
 
 @Composable
 private fun AreasScreen(store: Store, back: () -> Unit, goals: () -> Unit) {
     val areas = store.life("areas") ?: JSONObject()
-    val values = AREAS.map { areas.optInt(it, 5) }
+    val values = AREAS.map { if (areas.isNull(it)) null else areas.optInt(it) }      // null = not rated yet
     val tied = store.lifeList("g:").sortedBy { it.second.optLong("at") }.map { it.second }
     Page {
         ScreenHeader("Life areas", "Rate each area from 1 to 10. A round wheel rolls best.", back, "Life areas")
@@ -783,9 +796,9 @@ private fun AreasScreen(store: Store, back: () -> Unit, goals: () -> Unit) {
             AREAS.forEachIndexed { i, a ->
                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.padding(top = if (i == 0) 0.dp else 8.dp)) {
                     Box(Modifier.size(10.dp).clip(CircleShape).background(TONES[i]))
-                    Text("$a: ${values[i]} of 10", color = Garden.Text)
+                    Text("$a: ${values[i]?.let { "$it of 10" } ?: "not rated"}", color = Garden.Text)
                 }
-                Slider(value = values[i].toFloat(), onValueChange = { store.lifePut("areas", areas.with(a to Math.round(it))) }, valueRange = 1f..10f, steps = 8, modifier = Modifier.semantics { contentDescription = a })
+                RatingSlider(values[i], a, "Not rated") { store.lifePut("areas", areas.with(a to it)) }
                 val names = tied.filter { it.str("area") == a }.map { it.str("title") }
                 if (names.isNotEmpty()) Text("Goals: ${names.joinToString(", ")}", color = Garden.Muted, fontSize = 14.sp)
             }
@@ -794,16 +807,16 @@ private fun AreasScreen(store: Store, back: () -> Unit, goals: () -> Unit) {
         }
         Panel {
             Text("Your wheel", style = MaterialTheme.typography.titleMedium, color = Garden.Text)
-            val said = "Life areas: " + AREAS.mapIndexed { i, a -> "$a ${values[i]} of 10" }.joinToString(", ")
+            val said = "Life areas: " + AREAS.mapIndexed { i, a -> "$a ${values[i]?.let { "$it of 10" } ?: "not rated"}" }.joinToString(", ")
             Canvas(Modifier.fillMaxWidth().height(260.dp).semantics { contentDescription = said }) {
                 val c = center; val radius = size.minDimension * 0.42f
                 fun pt(i: Int, v: Float): Offset { val a = Math.PI * 2 * i / AREAS.size - Math.PI / 2; return Offset(c.x + (cos(a) * radius * v / 10f).toFloat(), c.y + (sin(a) * radius * v / 10f).toFloat()) }
                 fun ring(v: (Int) -> Float) = Path().apply { AREAS.indices.forEach { i -> pt(i, v(i)).let { if (i == 0) moveTo(it.x, it.y) else lineTo(it.x, it.y) } }; close() }
                 listOf(2.5f, 5f, 7.5f, 10f).forEach { v -> drawPath(ring { v }, Garden.Border, style = Stroke(1.dp.toPx())) }
                 AREAS.indices.forEach { drawLine(Garden.Border, c, pt(it, 10f), 1.dp.toPx()) }
-                val shape = ring { values[it].toFloat() }
+                val shape = ring { values[it]?.toFloat() ?: 0f }
                 drawPath(shape, Garden.Lilac.copy(alpha = 0.3f)); drawPath(shape, Garden.Lilac, style = Stroke(2.5.dp.toPx()))
-                AREAS.indices.forEach { drawCircle(TONES[it], 4.5.dp.toPx(), pt(it, values[it].toFloat())) }
+                AREAS.indices.forEach { i -> values[i]?.let { drawCircle(TONES[i], 4.5.dp.toPx(), pt(i, it.toFloat())) } }
             }
         }
     }

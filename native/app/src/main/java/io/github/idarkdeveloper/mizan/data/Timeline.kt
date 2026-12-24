@@ -190,7 +190,8 @@ fun dayTimeline(store: Store, content: Content, day: String, preview: String? = 
     val pr = prayerCfg?.let { content.prayer.times(d, it, zone) }
     if (pr != null) {
         val fri = d.dayOfWeek.value == 5
-        val work = shift?.hours?.split('–')?.map { at(it) }
+        fun span(s: String) = s.split('–').map { at(it) }.let { (a, b) -> a to if (b < a) b + 1440 else b }
+        val work = shift?.let { span(it.hours) }; val brk = shift?.let { span(it.pause) }
         content.prayer.names.forEach { (k, name) ->
             var m = pr.getValue(k)
             if (m < w - 60 && m + 1440 <= s) m += 1440                   // after midnight on a late night
@@ -198,7 +199,14 @@ fun dayTimeline(store: Store, content: Content, day: String, preview: String? = 
             val notes = mutableListOf<String>()
             if (k == "fajr") notes += "Until sunrise ${rtClock(pr.getValue("sunrise"))}"
             if (m < w) notes += "before you wake: set an alarm"
-            if (work != null && m >= work[0] && m <= (if (work[1] < work[0]) work[1] + 1440 else work[1])) notes += "during your shift: pray in your break"
+            if (work != null && brk != null && m >= work.first && m < work.second) {
+                // The prayer's own time runs until the next one (Fajr: until sunrise). Only say "in your break" when the break is inside it.
+                val next = mapOf("fajr" to "sunrise", "dhuhr" to "asr", "asr" to "maghrib", "maghrib" to "isha")[k]
+                var end = next?.let { pr.getValue(it) } ?: 100_000; while (end < m) end += 1440
+                notes += if (minOf(brk.second, end) - maxOf(brk.first, m) >= 10) "during your shift: pray in your break, ${shift.pause}"
+                    else if (end - work.second >= 10) "during your shift: pray when you are home, from ${rtClock(work.second)}" + (if (next != null) " until ${rtClock(end)}" else "")
+                    else "during your shift, outside your break: pray between ${rtClock(m)} and ${rtClock(end)}"
+            }
             if (jumuah) notes.add(0, "Friday prayer at the mosque")
             add(m, "pray:$k", "prayer", if (jumuah) "Jumu'ah" else name,
                 if (notes.isNotEmpty()) notes.joinToString(" · ").replaceFirstChar { it.uppercase(Locale.UK) } else "$name time starts", prayer = true)
@@ -247,6 +255,10 @@ fun dayTimeline(store: Store, content: Content, day: String, preview: String? = 
     sort()
     return items
 }
+
+/** When each of the day's care routines is, as Routine has it ("11:25"), in that order. */
+fun careTimes(store: Store, content: Content, day: String): Map<String, String> =
+    dayTimeline(store, content, day).filter { it.care != null }.associate { it.care!! to rtClock(it.min) }
 
 /** The minute of the day the web app compares with [now] (the clock): the small hours belong to the evening before. */
 internal fun nowOnTimeline(store: Store, day: String, now: java.time.LocalTime, preview: String? = null, fajr: Int? = null): Int {

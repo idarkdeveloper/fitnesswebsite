@@ -167,7 +167,10 @@ internal fun PrayersScreen(store: Store, content: Content, back: () -> Unit, tod
                 listOf(PRAYED to if (v == MADE_UP) "Made up" else "Prayed", MISSED to "Missed").forEach { (mark, label) ->
                     val on = if (mark == PRAYED) prayerKept(v) else v == MISSED
                     FilterChip(selected = on, onClick = { store.tapPrayer(day, p, mark) }, label = { Text(label) },
-                        colors = FilterChipDefaults.filterChipColors(selectedContainerColor = MaterialTheme.colorScheme.primary, selectedLabelColor = MaterialTheme.colorScheme.onPrimary),
+                        // Prayed is filled; Missed stays an outline, so the two never look alike.
+                        colors = if (mark == MISSED) FilterChipDefaults.filterChipColors(selectedContainerColor = Color.Transparent, selectedLabelColor = Garden.Text)
+                            else FilterChipDefaults.filterChipColors(selectedContainerColor = MaterialTheme.colorScheme.primary, selectedLabelColor = MaterialTheme.colorScheme.onPrimary),
+                        border = FilterChipDefaults.filterChipBorder(enabled = true, selected = on, selectedBorderColor = if (mark == MISSED) Garden.Text else Color.Transparent, selectedBorderWidth = 1.5.dp),
                         modifier = Modifier.heightIn(min = 48.dp).semantics { contentDescription = "$name: ${label.lowercase()}" })
                 }
             }

@@ -12,9 +12,12 @@ import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performClick
-import androidx.compose.ui.test.performScrollTo
 import com.github.takahirom.roborazzi.captureRoboImage
 import io.github.idarkdeveloper.mizan.data.rtClock
+import io.github.idarkdeveloper.mizan.data.rtMin
+import io.github.idarkdeveloper.mizan.data.careTimes
+import io.github.idarkdeveloper.mizan.data.prayerTimes
+import io.github.idarkdeveloper.mizan.data.setShift
 import io.github.idarkdeveloper.mizan.data.shownFood
 import io.github.idarkdeveloper.mizan.data.shownMeals
 import io.github.idarkdeveloper.mizan.data.Content
@@ -128,6 +131,27 @@ class FastingTest {
         // any other day keeps the plan's own names, order and times
         assertEquals(content.meals("2027-03-20", store).map { it.slot to it.whenText }, shownMeals(store, content, "2027-03-20", zone = zone).map { it.name to it.whenText })
         assertEquals("Breakfast: Oats", shownFood(store, content, "2027-03-20", "Breakfast: Oats", zone))
+    }
+
+    /** Meal, Daily log and Care show the time Routine shows, on every shift day, and a prayer is only "in your break" when the break is inside its time. */
+    @Test fun oneTimeForEverythingAndHonestPrayerAdvice() {
+        store.setShift("2027-01-04", "evening"); store.setPrayer("on" to true, "lat" to 52.52, "lon" to 13.405, "place" to "Berlin", "method" to "mwl", "asr" to "hanafi")
+        val care = content.care(store); var shiftDays = 0; var inBreak = 0; var outside = 0
+        generateSequence(java.time.LocalDate.parse("2027-01-04")) { it.plusDays(3) }.takeWhile { it.year == 2027 }.forEach { d ->
+            val day = d.toString(); val line = dayTimeline(store, content, day).associateBy { it.key }
+            assertEquals(day, care.ids(store.shiftOn(day), day).associateWith { rtClock(line.getValue("care:$it").min) }, careTimes(store, content, day))
+            val shift = store.shiftOn(day)?.let { content.shifts.getValue(it) } ?: return@forEach; shiftDays++
+            shownMeals(store, content, day).forEach { m -> assertEquals("$day ${m.name}", rtClock(line.getValue("meal:${m.meal.slot}").min), m.time); assertTrue(m.whenText.startsWith(m.time)) }
+            val (b0, b1) = shift.pause.split('–').map { rtMin(it)!! }
+            val t = store.prayerTimes(content, day, java.time.ZoneId.systemDefault())!!; val next = mapOf("fajr" to "sunrise", "dhuhr" to "asr", "asr" to "maghrib", "maghrib" to "isha")
+            t.keys.filter { "pray:$it" in line }.forEach { k ->
+                val it = line.getValue("pray:$k"); if (!it.sub.contains("during your shift", ignoreCase = true)) return@forEach
+                var end = next[k]?.let { n -> t.getValue(n) } ?: 9999; while (end < it.min) end += 1440
+                val fits = minOf(b1.toDouble(), end.toDouble()) - maxOf(b0.toDouble(), it.min) >= 10
+                assertEquals("$day $k: ${it.sub}", fits, "in your break" in it.sub); if (fits) inBreak++ else outside++
+            }
+        }
+        assertTrue("$shiftDays $inBreak $outside", shiftDays > 50 && inBreak > 0 && outside > 0)
     }
 
     @Test fun noWaterReminderInsideTheFast() {

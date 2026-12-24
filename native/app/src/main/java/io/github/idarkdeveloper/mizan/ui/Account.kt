@@ -42,8 +42,6 @@ import io.github.idarkdeveloper.mizan.data.SyncCore
 import io.github.idarkdeveloper.mizan.data.SyncState
 import io.github.idarkdeveloper.mizan.data.noteImport
 import kotlinx.coroutines.sync.withLock
-import java.text.DateFormat
-import java.util.Date
 import java.util.Locale
 import java.io.File
 import java.time.Instant
@@ -91,8 +89,14 @@ internal fun backupFiles(store: Store): List<File> {
     return (state.backups("backup") + state.backups("phone")).sortedByDescending { it.lastModified() }
 }
 
+/** "Thu 24 Dec, 20:26", with the year when it is not this one. */
+internal fun stamp(at: Long, zone: ZoneId = ZoneId.systemDefault()): String {
+    val t = Instant.ofEpochMilli(at).atZone(zone)
+    return t.format(java.time.format.DateTimeFormatter.ofPattern(if (t.year == java.time.LocalDate.now(zone).year) "EEE d MMM, HH:mm" else "EEE d MMM yyyy, HH:mm", Locale.UK))
+}
+
 private fun backupTitle(f: File) = if (f.name.startsWith("phone-")) "This phone" else "Your account"
-private fun backupDate(f: File): String = DateFormat.getDateTimeInstance(DateFormat.MEDIUM, DateFormat.SHORT).format(Date(f.lastModified()))
+private fun backupDate(f: File): String = stamp(f.lastModified())
 
 /** Every backup with its date and size; tap one to bring back what is missing here, or to share it. */
 @Composable
@@ -176,14 +180,14 @@ internal fun AccountScreen(store: Store, cloud: Cloud, back: () -> Unit) {
         if (!result.ok) note = result.message
     }
 
-    Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
+    Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).pagePadding(), verticalArrangement = Arrangement.spacedBy(14.dp)) {
         ScreenHeader("Account", "Bring in your data from the Mizan website or the old Mizan app.", back)
         when {
             !cloud.available -> EmptyNote("This build has no account settings, so sign-in is not available.")
             store.email.isNotEmpty() -> {
                 Panel {
                     Text("Signed in as ${store.email}", color = Garden.Text)
-                    Text(if (store.lastImport > 0) "Last brought in: ${DateFormat.getDateTimeInstance(DateFormat.MEDIUM, DateFormat.SHORT).format(Date(store.lastImport))}" else "Nothing brought in yet.", color = Garden.Muted, modifier = Modifier.padding(top = 4.dp))
+                    Text(if (store.lastImport > 0) "Last brought in: ${stamp(store.lastImport)}" else "Nothing brought in yet.", color = Garden.Muted, modifier = Modifier.padding(top = 4.dp))
                 }
                 Panel {
                     Row(
@@ -196,7 +200,7 @@ internal fun AccountScreen(store: Store, cloud: Cloud, back: () -> Unit) {
                     Text("New. Your account is backed up on this phone before every upload.", color = Garden.Muted, modifier = Modifier.padding(top = 4.dp))
                     if (store.syncOn) {
                         Text(syncLine(store.lastSyncResult, store.lastSync, busy), color = Garden.Text, modifier = Modifier.padding(top = 10.dp).semantics { liveRegion = LiveRegionMode.Polite })
-                        if (store.lastSync > 0) Text("Last synced: ${DateFormat.getDateTimeInstance(DateFormat.MEDIUM, DateFormat.SHORT).format(Date(store.lastSync))}", color = Garden.Muted, fontSize = 14.sp)
+                        if (store.lastSync > 0) Text("Last synced: ${stamp(store.lastSync)}", color = Garden.Muted, fontSize = 14.sp)
                         // what the last run did, unless the line above already says it
                         if (store.lastSyncResult.isNotEmpty() && syncLine(store.lastSyncResult, store.lastSync, false) != store.lastSyncResult) Text(store.lastSyncResult, color = Garden.Muted, fontSize = 14.sp)
                     }

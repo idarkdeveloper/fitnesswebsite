@@ -42,7 +42,7 @@ class LockActivity : ComponentActivity() {
         enableEdgeToEdge()
         // Back leaves the app instead of slipping past the lock.
         onBackPressedDispatcher.addCallback(this) { if (confirm) finish() else moveTaskToBack(true) }
-        setContent { MizanTheme { LockView(message, confirm) { ask() } } }
+        setContent { MizanTheme { LockView(message, confirm, intent.getStringExtra(TITLE)) { ask() } } }
     }
 
     override fun onResume() {
@@ -62,7 +62,7 @@ class LockActivity : ComponentActivity() {
         if (asking) return
         asking = true; message = ""
         if (Build.VERSION.SDK_INT < 29) { askCredential(); return }
-        val b = BiometricPrompt.Builder(this).setTitle(if (confirm) "Confirm it is you" else "Unlock Mizan").setConfirmationRequired(false)
+        val b = BiometricPrompt.Builder(this).setTitle(intent.getStringExtra(TITLE) ?: if (confirm) "Confirm it is you" else "Unlock Mizan").setConfirmationRequired(false)
         if (Build.VERSION.SDK_INT >= 30) b.setAllowedAuthenticators(Authenticators.BIOMETRIC_WEAK or Authenticators.DEVICE_CREDENTIAL)
         else @Suppress("DEPRECATION") b.setDeviceCredentialAllowed(true)
         val signal = CancellationSignal().also { cancel = it }
@@ -94,6 +94,8 @@ class LockActivity : ComponentActivity() {
 
     companion object {
         const val CONFIRM = "confirm"
-        fun intent(context: Context, confirm: Boolean): Intent = Intent(context, LockActivity::class.java).putExtra(CONFIRM, confirm).addFlags(if (confirm) 0 else Intent.FLAG_ACTIVITY_NO_ANIMATION)
+        const val TITLE = "title"
+        /** [title]: what is being opened, instead of "Confirm it is you". */
+        fun intent(context: Context, confirm: Boolean, title: String? = null): Intent = Intent(context, LockActivity::class.java).putExtra(CONFIRM, confirm).putExtra(TITLE, title).addFlags(if (confirm) 0 else Intent.FLAG_ACTIVITY_NO_ANIMATION)
     }
 }

@@ -10,7 +10,6 @@ import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performClick
-import androidx.compose.ui.test.performScrollTo
 import com.github.takahirom.roborazzi.captureRoboImage
 import io.github.idarkdeveloper.mizan.data.Content
 import io.github.idarkdeveloper.mizan.data.Store
@@ -93,11 +92,11 @@ class LookParityTest {
         rule.mainClock.advanceTimeBy(1000)
         val ladder = content.training(store).ladders.first { it.id == "pushups" || it.id.startsWith("push") }
         rule.onNodeWithTag("ladder-${ladder.id}").performScrollTo().performClick()
-        rule.onNodeWithContentDescription("Progression 3", substring = true).performScrollTo().performClick()
+        rule.onNodeWithContentDescription("Stage 3 of", substring = true).performScrollTo().performClick()
         rule.mainClock.advanceTimeBy(1000)
         rule.onNodeWithTag("hero").assertIsDisplayed()
         rule.onNodeWithText("${ladder.name} · 3 of ${ladder.steps.size}").assertIsDisplayed()
-        rule.onNodeWithText("PROGRESSION 3").assertIsDisplayed()
+        rule.onNodeWithText("STAGE 3").assertIsDisplayed()
         rule.onNodeWithText(ladder.steps[2].name).assertIsDisplayed()
         Thread.sleep(1200)                                                       // the photo is decoded off the main thread
         inEveryTheme("hero")

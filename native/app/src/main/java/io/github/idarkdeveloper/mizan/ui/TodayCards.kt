@@ -364,7 +364,7 @@ internal fun IntroPage(store: Store, back: () -> Unit) {
     ScreenHeader("How Mizan works", "", back)
     listOf(
         "Each exercise is a ladder of stages." to "Start on a stage you can do with clean form, stage 1 if unsure.",
-        "Hit a level's target" to "(e.g. 2 sets of 15) to complete it. Finish level 3 to move up to the next progression.",
+        "Hit a level's target" to "(e.g. 2 sets of 15) to complete it. Finish level 3 to move up to the next stage.",
         "Train on your scheduled days." to "Rest days never break your streak.",
     ).forEachIndexed { i, (a, b) -> Panel { Text("${i + 1}. $a", color = Garden.Text, fontWeight = FontWeight.Bold); Text(b, color = Garden.Muted) } }
     BigButton("Got it") { store.dismissIntro(); back() }

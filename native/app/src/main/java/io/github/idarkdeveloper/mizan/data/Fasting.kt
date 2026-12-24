@@ -202,13 +202,16 @@ internal fun fastDay(store: Store, content: Content, items: List<TimelineItem>, 
     return out
 }
 
-/** A planned meal as it is shown: on a fasting day with the name and time Routine gives it, otherwise with the plan's own. */
-data class ShownMeal(val meal: PlannedMeal, val name: String, val whenText: String)
+/** A planned meal as it is shown: with the time Routine gives it (on a shift or fasting day), and on a fasting day with its name too. */
+data class ShownMeal(val meal: PlannedMeal, val name: String, val whenText: String, /** Only the clock time, or empty. */ val time: String = whenText)
 
 /** The day's planned meals in the order you eat them. The plan keeps its own names ("Breakfast"), which is what a logged meal is stored under. */
 fun shownMeals(store: Store, content: Content, day: String, meals: List<PlannedMeal> = content.meals(day, store), zone: ZoneId = ZoneId.systemDefault()): List<ShownMeal> {
-    if (store.fastTimes(content, day, zone) == null) return meals.map { ShownMeal(it, it.slot, it.whenText) }
+    val fast = store.fastTimes(content, day, zone) != null
+    if (!fast && meals.none { it.at != null }) return meals.map { ShownMeal(it, it.slot, "") }      // a day off without a fast: no fixed times
     val at = dayTimeline(store, content, day, zone = zone).associateBy { it.key }
+    // A shift day: breakfast waits for the workout and its cooking, so take Routine's time, with the plan's own note.
+    if (!fast) return meals.map { m -> (at["meal:${m.slot}"]?.let { rtClock(it.min) } ?: m.at.orEmpty()).let { ShownMeal(m, m.slot, m.whenAt(it), it) } }
     return meals.sortedBy { at["meal:${it.slot}"]?.min ?: 0.0 }.map { m -> at["meal:${m.slot}"].let { ShownMeal(m, it?.title ?: m.slot, it?.let { i -> rtClock(i.min) } ?: m.whenText) } }
 }
 

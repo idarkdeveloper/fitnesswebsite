@@ -114,7 +114,7 @@ internal fun ProfileScreen(store: Store, content: Content, back: () -> Unit, onA
     }
     val training = content.training(store)
 
-    Column(Modifier.fillMaxSize().verticalScroll(scroll).padding(16.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
+    Column(Modifier.fillMaxSize().verticalScroll(scroll).pagePadding(), verticalArrangement = Arrangement.spacedBy(14.dp)) {
         ScreenHeader("Profile", "", back)
         val name = store.name.trim()
         RowGroup(listOf({
@@ -133,8 +133,8 @@ internal fun ProfileScreen(store: Store, content: Content, back: () -> Unit, onA
                 ListRow("Rest timer", "${store.restSeconds} seconds", { restOpen = !restOpen }) { Chevron() }
                 if (restOpen) Box(Modifier.padding(start = 16.dp, end = 16.dp, bottom = 12.dp)) { RestChips(store.restSeconds) { store.changeRest(it); restOpen = false } }
             } },
-            { ListRow("Warm-up", if (store.warmup) "A few minutes of moves for that day, before each workout" else "Off", { store.changeWarmup(!store.warmup) }, leading = { Tick(store.warmup) }) },
-            { ListRow("Voice coach", if (store.voice) "Reads out each set and counts down your rest" else "Off", { store.changeVoice(!store.voice) }, leading = { Tick(store.voice) }) },
+            { ListRow("Warm-up", if (store.warmup) "A few minutes of moves for that day, before each workout" else "Off", { store.changeWarmup(!store.warmup) }) { Switch(checked = store.warmup, onCheckedChange = { store.changeWarmup(it) }, modifier = Modifier.semantics { contentDescription = "Warm-up" }) } },
+            { ListRow("Voice coach", if (store.voice) "Reads out each set and counts down your rest" else "Off", { store.changeVoice(!store.voice) }) { Switch(checked = store.voice, onCheckedChange = { store.changeVoice(it) }, modifier = Modifier.semantics { contentDescription = "Voice coach" }) } },
             { ReminderRow("Reminder", if (r.daily.enabled) "Daily at ${r.daily.time}" else "Off", r.daily.enabled, "Daily reminder", { editing = "remDaily" }) { set(r.copy(daily = r.daily.copy(enabled = it))) } },
         ))
 

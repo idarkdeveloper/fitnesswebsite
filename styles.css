@@ -2260,6 +2260,7 @@ a.list-item { text-decoration: none; color: inherit; }
 .mood:active .face { transform: scale(0.92); }
 @media (hover: hover) { .mood:hover { background: var(--surface-2); } }
 .range { width: 100%; height: 44px; accent-color: var(--primary); }
+.range.unset { accent-color: var(--muted); opacity: 0.55; }
 .j-text { min-height: 140px; resize: vertical; line-height: 1.6; padding-top: var(--space-3); }
 .mcal { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: var(--space-1_5); }
 .mcal .dow { font-size: var(--fs-xs); text-align: center; color: var(--muted); }
@@ -2362,6 +2363,9 @@ a.list-item { text-decoration: none; color: inherit; }
 .pray-line { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2); padding: var(--space-3) 0; border-bottom: 1px solid var(--border-soft); }
 .pray-line:last-child { border-bottom: 0; padding-bottom: 0; }
 .pray-pick { display: inline-flex; gap: var(--space-2); }
+/* Prayed is filled; Missed stays an outline, so the two never look alike. */
+.pray-pick .chip.on { background: var(--accent); color: var(--accent-ink); font-weight: 700; }
+.pray-pick .chip.miss.on { background: transparent; border-color: var(--text); color: var(--text); }
 .pray-wd { text-align: center; font-size: var(--fs-xs); color: var(--muted); }
 .pray-d { min-height: 48px; align-content: center; line-height: 1.2; cursor: pointer; }
 .pray-d small { font-size: var(--fs-xs); color: var(--muted); }
@@ -2371,6 +2375,8 @@ a.list-item { text-decoration: none; color: inherit; }
 .wk-bars .goal { position: absolute; left: 0; right: 0; border-top: 1px dashed var(--muted); }
 .wk-bars-l { display: flex; gap: var(--space-2); margin-top: var(--space-1); }
 .wk-bars-l span { flex: 1; min-width: 0; text-align: center; font-size: var(--fs-xs); }
+.ph-lock { text-align: center; padding-block: var(--space-8); }
+.ph-lock .icon-xl { display: block; margin: 0 auto; width: 44px; height: 44px; color: var(--accent); }
 .ph-add { position: relative; cursor: pointer; }
 .ph-add:focus-within { outline: 3px solid var(--accent); outline-offset: 2px; }
 .ph-pair { display: grid; grid-template-columns: 1fr 1fr; gap: var(--space-2); margin-top: var(--space-3); }

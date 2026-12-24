@@ -65,7 +65,7 @@ class MainActivity : ComponentActivity() {
         if (locked) booting = true      // it plays right after the fingerprint, each time you unlock
         window.decorView.visibility = if (locked) android.view.View.INVISIBLE else android.view.View.VISIBLE
         if (Build.VERSION.SDK_INT >= 33) setRecentsScreenshotEnabled(!AppLock.on)
-        else if (AppLock.on) window.addFlags(android.view.WindowManager.LayoutParams.FLAG_SECURE) else window.clearFlags(android.view.WindowManager.LayoutParams.FLAG_SECURE)
+        io.github.idarkdeveloper.mizan.data.Privacy.apply(this)
         return locked
     }
 

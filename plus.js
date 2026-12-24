@@ -7,7 +7,7 @@
           The report and the records are worked out from what is already logged; nothing extra is stored.
           Photos stay in this browser's own database (IndexedDB "mizan-photos"): never in state, so never synced or exported. */
 window.PF_PLUS = (() => {
-  const back = (t) => `<div class="topbar"><button class="icon-btn" data-action="back" aria-label="Back">${icon('chevL')}</button><div class="title">${t}</div><span class="topbar-spacer"></span></div>`;
+  const back = (t) => `<div class="topbar"><button class="icon-btn bare round" data-action="back" aria-label="Back">${icon('chevL')}</button><div class="title">${t}</div><span class="topbar-spacer"></span></div>`;
   const mean = (a) => (a.length ? a.reduce((x, y) => x + y, 0) / a.length : null);
   const r1 = (n) => Math.round(n * 10) / 10;
   const clock = (m) => rtClock(((Math.round(m) % 1440) + 1440) % 1440);
@@ -234,7 +234,7 @@ window.PF_PLUS = (() => {
       <p class="muted m-0 mt-1">${prayCount(tk)} of 5 today. ${run ? `${plural1(run, 'full day')} in a row.` : 'Mark all five to start a run of full days.'}</p>
       <section class="card mt-4"><h2 class="h3 m-0">${day === tk ? 'Today' : esc(fmtLong(fromKey(day)))}</h2>
         ${PRAY.map((k) => { const v = prayed(day, k), name = prayName(day, k); return `<div class="pray-line"><span class="grow"><b class="d-block">${name}</b>${t ? `<span class="small muted">${clock(t[k])}</span>` : ''}</span>
-          <span class="pray-pick" role="group" aria-label="${name}"><button class="chip ${kept(v) ? 'on' : ''}" aria-pressed="${kept(v)}" data-action="pray-mark" data-day="${day}" data-k="${k}" data-v="1">${v === 3 ? 'Made up' : 'Prayed'}</button><button class="chip ${v === 2 ? 'on' : ''}" aria-pressed="${v === 2}" data-action="pray-mark" data-day="${day}" data-k="${k}" data-v="2">Missed</button></span></div>`; }).join('')}
+          <span class="pray-pick" role="group" aria-label="${name}"><button class="chip ${kept(v) ? 'on' : ''}" aria-pressed="${kept(v)}" data-action="pray-mark" data-day="${day}" data-k="${k}" data-v="1">${v === 3 ? 'Made up' : 'Prayed'}</button><button class="chip miss ${v === 2 ? 'on' : ''}" aria-pressed="${v === 2}" data-action="pray-mark" data-day="${day}" data-k="${k}" data-v="2">Missed</button></span></div>`; }).join('')}
         <div class="row gap-2 mt-3 wrap">${blank ? `<button class="btn subtle sm" data-action="pray-rest" data-day="${day}">Mark the rest prayed</button>` : ''}${day === tk ? '' : `<button class="btn ghost sm" data-action="pray-day" data-day="${tk}">Back to today</button>`}
         <button class="btn ghost sm" data-action="pray-sheet">${c ? 'Change city or method' : 'Choose city for the times'}</button></div></section>
       <section class="card mt-4"><div class="row-between"><button class="icon-btn round bare" data-action="pray-month" data-n="-1" aria-label="Month before">${icon('chevL')}</button>
@@ -304,7 +304,7 @@ window.PF_PLUS = (() => {
         <button class="icon-btn round bare" data-action="report-week" data-n="-1" aria-label="Week before">${icon('chevL')}</button>
         <div class="text-center"><div class="fw-bold">${weekName(mon)}</div><div class="muted small">${off === 0 && w.n < 7 ? `${w.n} of 7 days so far` : 'Monday to Sunday'}</div></div>
         <button class="icon-btn round bare" data-action="report-week" data-n="1" aria-label="Week after" ${off >= 0 ? 'disabled' : ''}>${icon('chevR')}</button></div>
-      ${!any ? `<p class="card soft muted mt-4">Nothing logged in this week.</p>` : `
+      ${!any ? `<section class="card soft mt-4"><p class="muted m-0">Nothing logged in this week.</p><a class="btn block mt-3" href="#/track/habits">Open daily log</a></section>` : `
       <section class="card mt-4 rep-focus"><h2 class="h3 m-0">${foc ? 'One thing for next week' : 'Keep going'}</h2><p class="m-0 mt-1">${foc ? FOCUS[foc]() : w.logged.steps + w.logged.sleep + w.logged.water < 6 ? 'Log steps, sleep or water on a few more days, and this page can tell you what to work on.' : 'Everything you logged was at or close to its goal.'}</p></section>
       ${w.weight != null ? card('Weight', `${r1(w.weight).toFixed(1)} kg`, `${dw == null ? 'No week before to compare' : Math.abs(dw) < 0.05 ? 'Same as the week before' : `${Math.abs(r1(dw)).toFixed(1)} kg ${dw < 0 ? 'down' : 'up'} from the week before`} · average of ${plural1(w.logged.weight, 'weigh-in')}`) : ''}
       ${w.planned || w.trained ? card('Workouts', `${w.trained} of ${w.planned}`, w.trained >= w.planned ? 'Every planned session done.' : w.over ? `${plural1(w.planned - w.trained, 'planned session')} missed.` : w.n === 7 ? [w.planned - w.trained - (w.open ? 1 : 0) > 0 ? `${plural1(w.planned - w.trained - (w.open ? 1 : 0), 'planned session')} missed.` : '', w.open ? "Today's is still open." : ''].filter(Boolean).join(' ') : `${w.planned - w.trained} still to go this week.`) : ''}
@@ -366,7 +366,7 @@ window.PF_PLUS = (() => {
     return `${back('Strength records')}
       <h1 class="h1 m-0">Strength records</h1>
       <p class="muted m-0 mt-1">Your best set of the hardest version of each exercise.</p>
-      ${!best.length ? '<p class="card soft muted mt-4">Finish a workout and your best sets appear here.</p>' : `
+      ${!best.length ? `<section class="card soft mt-4"><p class="muted m-0">Finish a workout and your best sets appear here.</p>${selectedDay === todayKey() && sessionFor(new Date()).length ? `<button class="btn block mt-3" data-action="start-workout">${icon('play')} Start workout</button>` : '<a class="btn block mt-3" href="#/exercises">Choose an exercise</a>'}</section>` : `
       ${news.length ? `<h2 class="group-label">Latest records</h2><div class="list-group">${news.slice(0, 5).map((r) => `<div class="list-item static gap-3">${icon('trophy', 'class="c-warn"')}<span class="grow">${esc(r.p.name)}<span class="li-sub">${esc(fmtShort(new Date(r.at)))} · was ${amount(r.p, r.was)}</span></span><b>${amount(r.p, r.v)}</b></div>`).join('')}</div>` : ''}
       ${max ? `<section class="card mt-4"><div class="row-between"><h2 class="h3 m-0">Weight moved this week${sunday ? '' : ' so far'}</h2><b class="num-lg">${nf(cur)} kg</b></div><p class="small muted m-0 mt-1">${prev ? `${nf(prev)} kg ${sunday ? 'the week before' : `by ${WEEKDAY_LONG[(i + 1) % 7]} last week`}. ` : ''}Dumbbell weight times reps, last 8 weeks.</p>
         <div class="wk-bars" role="img" aria-label="Weight moved by week: ${vol.map((x) => `${fmtShort(fromKey(x.mon)).slice(4)} ${nf(x.kg)} kg`).join(', ')}">${vol.map((x, i) => `<i class="${i === vol.length - 1 ? 'hit' : ''}" style="height:${x.kg ? Math.max(4, (x.kg / max) * 100) : 0}%"></i>`).join('')}</div><div class="wk-bars-l small muted" aria-hidden="true">${vol.map((x) => `<span>${esc(fmtShort(fromKey(x.mon)).slice(4))}</span>`).join('')}</div></section>` : ''}
@@ -382,11 +382,52 @@ window.PF_PLUS = (() => {
   const tx = async (mode, fn) => { const d = await db(); try { return await new Promise((ok, no) => { const t = d.transaction('photos', mode), r = fn(t.objectStore('photos')); t.oncomplete = () => ok(r && r.result); t.onerror = t.onabort = () => no(t.error); }); } finally { d.close(); } };
   async function loadShots() {
     try { shots = (await tx('readonly', (s) => s.getAll())).sort((a, b) => (a.day + a.at < b.day + b.at ? -1 : 1)); } catch { shots = []; shots.failed = true; }
-    if (parseRoute().name === 'photos') rerender();
+    if (onPhotos()) rerender();
   }
   const url = (s) => (urls[s.id] = urls[s.id] || URL.createObjectURL(s.blob));
-  const wipePhotos = async () => { Object.values(urls).forEach((u) => URL.revokeObjectURL(u)); urls = {}; shots = null; pickA = pickB = null; try { await tx('readwrite', (s) => s.clear()); } catch { /* no database, nothing to delete */ } };
+  const wipePhotos = async () => { Object.values(urls).forEach((u) => URL.revokeObjectURL(u)); urls = {}; shots = null; pickA = pickB = null; localStorage.removeItem(KEY); try { await tx('readwrite', (s) => s.clear()); } catch { /* no database, nothing to delete */ } };
+  /* The lock: the device's own fingerprint, face or PIN, asked through the browser (WebAuthn). Mizan only hears yes or no.
+     It asks each time you open the page and again after you leave it. Browsers and devices without it show the page as before.
+     Nothing can lock you out: "Set it up again" also needs the fingerprint or PIN. A website cannot block screenshots. */
+  const KEY = 'mizan-photo-lock';
+  let canLock = null, unlocked = false, busyAt = 0;
+  const onPhotos = () => parseRoute().name === 'photos';
+  const askDevice = async () => { try { canLock = !!(window.PublicKeyCredential && navigator.credentials && await PublicKeyCredential.isUserVerifyingPlatformAuthenticatorAvailable()); } catch { canLock = false; } if (onPhotos()) rerender(); };
+  const b64 = (buf) => btoa(String.fromCharCode(...new Uint8Array(buf))), bytes = (s) => Uint8Array.from(atob(s), (c) => c.charCodeAt(0));
+  const random = (n) => crypto.getRandomValues(new Uint8Array(n));
+  async function unlock(fresh) {
+    const id = fresh ? null : localStorage.getItem(KEY);
+    try {
+      if (id) {
+        const r = await navigator.credentials.get({ publicKey: { challenge: random(32), allowCredentials: [{ type: 'public-key', id: bytes(id), transports: ['internal'] }], userVerification: 'required', timeout: 60000 } });
+        if (!(new Uint8Array(r.response.authenticatorData)[32] & 4)) throw new Error('not verified');      // bit 4: fingerprint, face or PIN was checked
+      } else {
+        const r = await navigator.credentials.create({ publicKey: { challenge: random(32), rp: { name: 'Mizan' }, user: { id: random(16), name: 'Progress photos', displayName: 'Progress photos' },
+          pubKeyCredParams: [{ type: 'public-key', alg: -7 }, { type: 'public-key', alg: -257 }], authenticatorSelection: { authenticatorAttachment: 'platform', residentKey: 'discouraged', userVerification: 'required' }, timeout: 60000 } });
+        localStorage.setItem(KEY, b64(r.rawId));
+      }
+      unlocked = true;
+    } catch { toast('Not unlocked. Try again.'); }
+    if (onPhotos()) rerender();
+  }
+  function lockPhotos() {
+    if (!unlocked) return;
+    unlocked = false; busyAt = 0; Object.values(urls).forEach((u) => URL.revokeObjectURL(u)); urls = {}; shots = null;
+    if (onPhotos()) { if (sheetOpen()) closeSheet(); rerender(); }
+  }
+  // Leaving the page or the app locks it, except while you are in the camera or the picture picker (five minutes at most).
+  window.addEventListener('hashchange', () => { if (!onPhotos()) lockPhotos(); });
+  document.addEventListener('visibilitychange', () => { if (document.hidden) { if (!busyAt) lockPhotos(); } else { if (busyAt && Date.now() - busyAt > 300000) lockPhotos(); busyAt = 0; } });
+  document.addEventListener('click', (e) => { if (e.target.dataset && 'phFile' in e.target.dataset) busyAt = Date.now(); });
+  document.addEventListener('cancel', (e) => { if (e.target.dataset && 'phFile' in e.target.dataset) busyAt = 0; }, true);
+  const viewLocked = () => `${back('Progress photos')}
+      <section class="card mt-4 ph-lock">${icon('lock', 'class="icon-xl"')}<h1 class="h2 m-0 mt-3">Your photos are locked</h1>
+        <p class="muted m-0 mt-1">Open them with this device's fingerprint, face or PIN.</p>
+        <button class="btn block lg mt-4" data-action="ph-unlock">Unlock</button>
+        ${localStorage.getItem(KEY) ? '<button class="link-btn mt-2" data-action="ph-relock">Does it not work? Set it up again</button>' : '<p class="small muted m-0 mt-3">The first time, your browser asks to save a passkey. That is what it checks your fingerprint with.</p>'}</section>`;
   function viewPhotos() {
+    if (canLock === null) { askDevice(); return `${back('Progress photos')}<h1 class="h1 m-0">Progress photos</h1><p class="muted">Opening your photos…</p>`; }
+    if (canLock && !unlocked) return viewLocked();
     if (!shots) { loadShots(); return `${back('Progress photos')}<h1 class="h1 m-0">Progress photos</h1><p class="muted">Opening your photos…</p>`; }
     const mine = shots.filter((s) => s.pose === pose), a = mine.find((s) => s.id === pickA) || mine[0], b = mine.find((s) => s.id === pickB) || mine[mine.length - 1];
     const kgOn = (d) => { for (let i = 0; i < 7; i++) { const v = hget(keyAdd(d, -i), 'weight'); if (v) return `${r1(v)} kg`; } return ''; };
@@ -396,6 +437,7 @@ window.PF_PLUS = (() => {
     return `${back('Progress photos')}
       <h1 class="h1 m-0">Progress photos</h1>
       <p class="muted m-0 mt-1">Only on this device. Never uploaded, synced or part of a backup.</p>
+      <p class="small muted m-0 mt-1">${canLock ? 'Locks again when you leave this page. ' : 'This browser has no fingerprint or PIN check, so the page is not locked. '}A website cannot block screenshots; the Mizan app for Android can.</p>
       ${shots.failed ? '<p class="card soft mt-4">This browser does not let Mizan keep photos (private window?). Open Mizan in a normal window.</p>' : `
       <div class="segmented mt-3" role="tablist" aria-label="Pose" style="--n:3;--i:${POSES.findIndex(([k]) => k === pose)}">${POSES.map(([k, l]) => `<button role="tab" aria-selected="${pose === k}" data-action="ph-pose" data-k="${k}">${l}</button>`).join('')}</div>
       <label class="btn block lg mt-4 ph-add">${icon('plus')} Add a ${pose} photo<input type="file" accept="image/*" data-ph-file class="sr-only"></label>
@@ -444,6 +486,8 @@ window.PF_PLUS = (() => {
     'fast-cycle': (el) => { const d = el.dataset.day, v = hget(d, 'fast'); setFast(d, v == null ? 1 : v === 2 ? null : 2); },
     'fast-extra': (el) => { const d = el.dataset.day, on = hget(d, 'fast') !== 3; setFast(d, on ? 3 : null); toast(on ? 'Fast added. Routine follows it.' : 'Fast removed'); },
     'report-week': (el) => { repOff = Math.min(0, (repOff ?? repDefault()) + Number(el.dataset.n)); rerender(); },
+    'ph-unlock': () => unlock(false),
+    'ph-relock': () => unlock(true),
     'ph-pose': (el) => { pose = el.dataset.k; pickA = pickB = null; rerender(); },
     'ph-open': (el) => photoSheet(el.dataset.id),
     'ph-pick': (el) => { if (el.dataset.s === 'a') pickA = el.dataset.id; else pickB = el.dataset.id; closeSheet(); rerender(); },

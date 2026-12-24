@@ -31,6 +31,8 @@ import androidx.compose.material3.NavigationRailItemDefaults
 import androidx.compose.runtime.key
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.LocalConfiguration
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.testTag
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -41,7 +43,10 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
+import androidx.compose.foundation.gestures.BringIntoViewSpec
+import androidx.compose.foundation.gestures.LocalBringIntoViewSpec
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
@@ -86,6 +91,7 @@ private const val WIDE_DP = 960
  * The app frame: six tabs at the bottom, the chosen screen above.
  * The More tab keeps its own path of screens ("more/areas/goals"), so Back returns the way you came.
  */
+@OptIn(androidx.compose.foundation.ExperimentalFoundationApi::class)
 @Composable
 fun MizanApp(store: Store, content: Content, open: String? = null, onOpened: () -> Unit = {}) {
     var tab by rememberSaveable { mutableIntStateOf(0) }
@@ -132,12 +138,21 @@ fun MizanApp(store: Store, content: Content, open: String? = null, onOpened: () 
         val bar = Garden.palette.bar; val glow = Garden.palette.id == "garden"
         val bleed = Chrome.bleed > 0                               // a photo that runs up under the status bar
         val side = LocalLayoutDirection.current
+        // Pages scroll on behind the floating menu; pagePadding() leaves room for it at their end.
+        val under = if (bars && !wide) pad.calculateBottomPadding() else 0.dp
+        // Moving through a page with a keyboard: what gets the focus must end up above the menu, not behind it.
+        val covered = with(LocalDensity.current) { under.toPx() }
+        val clearOfMenu = remember(covered) {
+            object : BringIntoViewSpec {
+                override fun calculateScrollDistance(offset: Float, size: Float, containerSize: Float) = super.calculateScrollDistance(offset, size, if (containerSize > covered * 3) containerSize - covered else containerSize)
+            }
+        }
         Row(
             Modifier.fillMaxSize().background(Brush.verticalGradient(listOf(Garden.BgTop, Garden.Bg))).drawBehind {
                 // Garden's purple glow from the top right corner, and the theme colour behind the status bar
                 if (glow) drawRect(Brush.radialGradient(listOf(Color(0xFF3B2550), Color.Transparent), Offset(size.width * 0.85f, -size.height * 0.1f), size.height * 0.4f))
                 if (!bleed) drawRect(bar, size = Size(size.width, pad.calculateTopPadding().toPx()))
-            }.padding(start = pad.calculateStartPadding(side), end = pad.calculateEndPadding(side), top = if (bleed) 0.dp else pad.calculateTopPadding(), bottom = pad.calculateBottomPadding()),
+            }.padding(start = pad.calculateStartPadding(side), end = pad.calculateEndPadding(side), top = if (bleed) 0.dp else pad.calculateTopPadding(), bottom = pad.calculateBottomPadding() - under),
         ) {
             if (bars && wide) NavigationRail(containerColor = Garden.Surface) {
                 tabs.forEachIndexed { i, t ->
@@ -165,18 +180,18 @@ fun MizanApp(store: Store, content: Content, open: String? = null, onOpened: () 
                         if (SharedReport.active != null) SharedReportHost(store, content) else if (tab in listOf(0, 2, 4) && !waited && firstPull(store)) {
                             LaunchedEffect(Unit) { delay(8000); waited = true }
                             SkeletonPage()
-                        } else when (tab) {
+                        } else CompositionLocalProvider(LocalUnder provides under, LocalBringIntoViewSpec provides clearOfMenu) { when (tab) {
                             0 -> TodayScreen(store, content, onRoutine = { tab = 4 }, onWorkout = { start -> startWorkout = start; tab = 1 }, onJournal = { path = "journal"; tab = 5 }, loadWeather = { store.weatherLoad() })
                             1 -> ExerciseScreen(content.training(store), content, startWorkout, onFinished = { tab = 0 }) { startWorkout = false }
                             2 -> MealsScreen(store, content, onRoutine = { tab = 4 }, nextWeek = nextWeek)
                             3 -> CareScreen(store, content)
                             4 -> RoutineScreen(store, content, onWorkout = { start -> startWorkout = start; tab = 1 }, loadWeather = { store.weatherLoad() })
-                            5 -> MoreSection(store, content, path.substringAfterLast('/'), ::go, ::back) { exerciseLink = it; tab = 1 }
+                            5 -> MoreSection(store, content, path.substringAfterLast('/'), ::go, ::back, train = { start -> startWorkout = start; tab = 1 }) { exerciseLink = it; tab = 1 }
                             else -> ComingSoon(tabs[tab].label)
-                        }
+                        } }
                     }
                 }
-                ToastHost(Modifier.align(Alignment.BottomCenter).padding(12.dp))
+                ToastHost(Modifier.align(Alignment.BottomCenter).padding(bottom = under).padding(12.dp))
             }
         }
     }
@@ -187,7 +202,7 @@ fun MizanApp(store: Store, content: Content, open: String? = null, onOpened: () 
 private fun TabBar(active: Int, onPick: (Int) -> Unit) {
     val shape = RoundedCornerShape(24.dp)
     Row(
-        Modifier.windowInsetsPadding(WindowInsets.navigationBars).padding(start = 12.dp, end = 12.dp, bottom = 12.dp).fillMaxWidth()
+        Modifier.testTag("menu").windowInsetsPadding(WindowInsets.navigationBars).padding(start = 12.dp, end = 12.dp, bottom = 12.dp).fillMaxWidth()
             .shadow(12.dp, shape).background(Garden.Surface, shape).border(1.dp, Garden.Border, shape).padding(6.dp).selectableGroup(),
     ) {
         tabs.forEachIndexed { i, t ->

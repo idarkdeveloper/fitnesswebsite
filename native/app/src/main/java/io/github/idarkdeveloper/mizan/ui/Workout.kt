@@ -190,7 +190,7 @@ internal fun WorkoutScreen(t: Training, content: Content, onSaved: (Summary?) ->
     )
 
     val warm = d.warm
-    Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
+    Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).pagePadding(), verticalArrangement = Arrangement.spacedBy(14.dp)) {
         if (warm != null && !warm.done) {
             LaunchedEffect(warm.i) {
                 val m = t.moves[warm.list[warm.i]]!!
@@ -477,7 +477,7 @@ internal fun SummaryScreen(t: Training, s: Summary, done: () -> Unit) {
     val peak = levelled || s.newBadges.isNotEmpty()
     val burst = remember { Animatable(0f) }
     LaunchedEffect(Unit) { burst.animateTo(1f, tween(700, easing = FastOutSlowInEasing)) }
-    Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
+    Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).pagePadding(), verticalArrangement = Arrangement.spacedBy(14.dp)) {
         ScreenHeader("Workout saved", "")
         Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally) {
             Box(Modifier.size(120.dp), contentAlignment = Alignment.Center) {

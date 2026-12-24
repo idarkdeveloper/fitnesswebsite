@@ -17,7 +17,6 @@ import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performClick
-import androidx.compose.ui.test.performScrollTo
 import com.github.takahirom.roborazzi.captureRoboImage
 import io.github.idarkdeveloper.mizan.data.Content
 import io.github.idarkdeveloper.mizan.data.Draft
@@ -209,7 +208,7 @@ class PlusTest {
     @Test fun recordsScreen() {
         history()
         var opened = ""
-        show { RecordsScreen(training, { opened = it }) { } }
+        show { RecordsScreen(training, { opened = it }, { }) { } }
         rule.onNodeWithText("Latest records").assertExists()
         shot("records")
         rule.onNodeWithText("Dumbbell Bench Press").performScrollTo().performClick()
@@ -231,8 +230,11 @@ class PlusTest {
     }
 
     @Test fun emptyRecords() {
-        show { RecordsScreen(training, { }) { } }
+        var train: Boolean? = null
+        show { RecordsScreen(training, { }, { train = it }) { } }
         rule.onNodeWithText("Finish a workout and your best sets appear here.").assertExists()
+        val now = training.session(todayKey()).isNotEmpty()
+        rule.onNodeWithText(if (now) "Start workout" else "Choose an exercise").performClick(); assertEquals(now, train)
     }
 
     @Test fun weeklyReportScreen() {
@@ -279,6 +281,9 @@ class PlusTest {
         rule.onNodeWithText("Weekly report").performScrollTo().performClick()
         rule.mainClock.advanceTimeBy(600)
         rule.onNodeWithText("Nothing logged in this week.").assertExists()
+        rule.onNodeWithText("Open daily log").performClick(); rule.mainClock.advanceTimeBy(600)
+        rule.onNodeWithText("Nothing logged in this week.").assertDoesNotExist()
+        rule.runOnUiThread { rule.activity.onBackPressedDispatcher.onBackPressed() }; rule.mainClock.advanceTimeBy(600)
         rule.onNodeWithContentDescription("Back").performClick()
         rule.mainClock.advanceTimeBy(600)
         rule.onNodeWithText("Progress photos").performScrollTo().performClick()

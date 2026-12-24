@@ -38,13 +38,14 @@ import io.github.idarkdeveloper.mizan.data.CareRoutine
 import io.github.idarkdeveloper.mizan.data.Content
 import io.github.idarkdeveloper.mizan.data.Store
 import io.github.idarkdeveloper.mizan.data.careMask
+import io.github.idarkdeveloper.mizan.data.careTimes
 import io.github.idarkdeveloper.mizan.data.mondayOfDay
 import io.github.idarkdeveloper.mizan.data.setShift
 import io.github.idarkdeveloper.mizan.data.shiftForWeek
 import io.github.idarkdeveloper.mizan.data.shiftOn
 import io.github.idarkdeveloper.mizan.data.todayKey
 
-private val SHIFT_CHOICES = listOf("morning" to "Morning shift", "evening" to "Evening shift", "off" to "Days off")
+private val SHIFT_CHOICES = listOf("morning" to "Early shift", "evening" to "Late shift", "off" to "Days off")
 private val CARE_TABS = listOf("skin" to "Skin", "teeth" to "Teeth", "hair" to "Hair", "cleaning" to "Home", "products" to "Products")
 
 /**
@@ -72,7 +73,8 @@ fun CareScreen(store: Store, content: Content) {
         return
     }
 
-    val todays = care.ids(store.shiftOn(day), day).mapNotNull { care.routine(it) }
+    val times = careTimes(store, content, day)
+    val todays = times.keys.mapNotNull { care.routine(it) }
     val shift = store.shiftOn(day)?.let { content.shifts[it] }
     MealPage {
         ScreenHeader("Care", shift?.let { "${it.name} today · timed around it" } ?: "Your routines, timed around your shifts")
@@ -85,10 +87,10 @@ fun CareScreen(store: Store, content: Content) {
             val name = CARE_TABS.first { it.first == tab }.second
             SectionTitle("Today", if (now.isEmpty()) "" else "${now.count { isDone(store, day, "care:${it.id}") }} of ${now.size} done")
             if (now.isEmpty()) EmptyNote("Nothing for ${name.lowercase()} today." + if (tab == "cleaning") " Laundry and cleaning are on the weekend." else "")
-            else RowGroup(now.map { r -> { CareRow(store, content, day, r, true) { inner = "routine|${r.id}" } } })
+            else RowGroup(now.map { r -> { CareRow(store, content, day, r, times) { inner = "routine|${r.id}" } } })
             if (other.isNotEmpty()) {
                 SectionTitle("Other days")
-                RowGroup(other.map { r -> { CareRow(store, content, day, r, false) { inner = "routine|${r.id}" } } })
+                RowGroup(other.map { r -> { CareRow(store, content, day, r, null) { inner = "routine|${r.id}" } } })
             }
             ThisWeek(store, day)
         }
@@ -121,8 +123,8 @@ internal fun SectionTitle(title: String, end: String = "") {
 
 /** One routine in a list: today's can be ticked here, the others only opened. */
 @Composable
-private fun CareRow(store: Store, content: Content, day: String, r: CareRoutine, today: Boolean, onOpen: () -> Unit) {
-    val on = today && isDone(store, day, "care:${r.id}")
+private fun CareRow(store: Store, content: Content, day: String, r: CareRoutine, times: Map<String, String>?, onOpen: () -> Unit) {
+    val today = times != null; val on = today && isDone(store, day, "care:${r.id}")
     Row(Modifier.fillMaxWidth().padding(start = if (today) 6.dp else 16.dp, end = 12.dp), verticalAlignment = Alignment.CenterVertically) {
         if (today) Box(
             Modifier.size(48.dp).clip(CircleShape).clickable(role = Role.Checkbox) { tickCare(store, content, day, r.id, if (on) 0 else r.full) }
@@ -131,7 +133,7 @@ private fun CareRow(store: Store, content: Content, day: String, r: CareRoutine,
         ) { Tick(on) }
         Row(Modifier.weight(1f).clickable(role = Role.Button, onClick = onOpen).heightIn(min = 56.dp).padding(start = if (today) 6.dp else 0.dp, top = 10.dp, bottom = 10.dp), verticalAlignment = Alignment.CenterVertically) {
             Column(Modifier.weight(1f)) {
-                Text(r.at, color = Garden.Lilac, fontFamily = Garden.Display, fontSize = 14.sp)
+                Text(r.whenText(times.orEmpty()), color = Garden.Lilac, fontFamily = Garden.Display, fontSize = 14.sp)
                 Text(r.title, color = if (on) Garden.Muted else Garden.Text, fontSize = 17.sp, fontWeight = FontWeight.Bold)
                 if (r.sub.isNotEmpty()) Text(r.sub, color = Garden.Muted, fontSize = 14.sp)
             }
@@ -145,7 +147,7 @@ private fun CareRow(store: Store, content: Content, day: String, r: CareRoutine,
 internal fun CareRoutineView(store: Store, content: Content, r: CareRoutine, day: String, onBack: () -> Unit) {
     val mask = store.careMask(day, r.id, r.steps.size)
     val done = isDone(store, day, "care:${r.id}")
-    ScreenHeader(r.title, "${r.at} · ${r.sub}", onBack)
+    ScreenHeader(r.title, "${r.whenText(careTimes(store, content, day))} · ${r.sub}", onBack)
     RowGroup(r.steps.mapIndexed { i, (name, how) ->
         {
             val on = mask and (1 shl i) != 0

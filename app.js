@@ -494,7 +494,7 @@ function achievements() {
     { id: 'w1', name: 'First Rep', icon: 'star', earned: workouts >= 1, hint: 'Log your first workout' },
     { id: 'w10', name: 'Ten Down', num: 10, icon: 'dumbbell', earned: workouts >= 10, hint: 'Train on 10 different days' },
     { id: 'w50', name: 'Half Century', num: 50, icon: 'dumbbell', earned: workouts >= 50, hint: 'Train on 50 different days' },
-    { id: 'm1', name: 'First Mastery', icon: 'check', earned: mastered >= 1, hint: 'Complete level 3 of any progression' },
+    { id: 'm1', name: 'First Mastery', icon: 'check', earned: mastered >= 1, hint: 'Complete level 3 of any exercise' },
     { id: 'm5', name: 'Five Mastered', num: 5, icon: 'award', earned: mastered >= 5, hint: 'Master 5 stages' },
     { id: 'm20', name: 'Twenty Mastered', num: 20, icon: 'trophy', earned: mastered >= 20, hint: 'Master 20 stages' },
     { id: 'x6', name: 'Explorer', num: 6, icon: 'sparkle', earned: started >= 6, hint: 'Start 6 exercises' },
@@ -1135,7 +1135,7 @@ VIEWS.movements = (r, inSection = false) => {
     ${inSection ? '' : '<h1 class="h1 m-0">Exercises</h1>'}
     <p class="small muted m-0 mt-3">${TOTAL_PROGS} stages in all, easiest first</p>
     <div class="row gap-2 mt-4 wrap">${chip('all', 'All')}${chip('progress', 'In progress')}${chip('new', 'Not started')}</div>
-    ${shown.length ? rows : `<p class="muted mt-4">${movFilter === 'progress' ? 'Nothing in progress yet. Pick an exercise and start with progression 1.' : 'You have started every exercise.'}</p>`}`;
+    ${shown.length ? rows : `<p class="muted mt-4">${movFilter === 'progress' ? 'Nothing in progress yet. Pick an exercise and start with stage 1.' : 'You have started every exercise.'}</p>`}`;
 };
 
 VIEWS.category = (r) => {
@@ -1158,9 +1158,9 @@ VIEWS.category = (r) => {
         return `<a class="prog-row" href="#/exercise/${p.id}">
           ${art(c.id, { shift: i * 4, img: p.id })}
           <div>
-            <div class="num">Progression ${i + 1}${i === cur ? '<span class="tag-current">Current</span>' : ''}</div>
+            <div class="num">Stage ${i + 1} of ${c.progressions.length}${i === cur ? '<span class="tag-current">Current</span>' : ''}</div>
             <div class="nm">${esc(p.name)}</div>
-            <div class="lv">${done >= 3 ? `<span class="level-ring done">${icon('check')}</span> Mastered` : `<span class="level-ring ${done ? 'next' : ''}"></span> Level ${done + 1}`}</div>
+            ${done >= 3 ? `<div class="lv"><span class="level-ring done">${icon('check')}</span> Mastered</div>` : done || i === cur ? `<div class="lv"><span class="level-ring ${done ? 'next' : ''}"></span> Level ${done + 1} of 3</div>` : ''}
           </div>
         </a>`;
       }).join('')}
@@ -1218,7 +1218,7 @@ VIEWS.exercise = (r) => {
         <span class="glass-chip">${esc(cat.name)} · ${idx + 1} of ${cat.progressions.length}</span>
       </div>
       <div class="ex-hero-txt">
-        <div class="eyebrow">${isCurrent ? 'Current progression' : `Progression ${idx + 1}`}</div>
+        <div class="eyebrow">${isCurrent ? 'Current stage' : `Stage ${idx + 1}`}</div>
         <h1>${esc(p.name)}</h1>
       </div>
       ${videoFor(p.id) || clipFor(p.id) ? `<button class="glass-btn watch-btn" data-action="video" data-prog="${p.id}">${icon('play', 'class="icon-sm"')} Watch how</button>` : ''}
@@ -1226,8 +1226,8 @@ VIEWS.exercise = (r) => {
     <section class="card lvl-card mt-4" aria-label="Levels">
       <div class="row-between"><h2 class="h3">${mastered ? 'Mastered' : `Level ${lvl} of 3`}</h2>${mastered ? icon('trophy', 'class="c-warn icon-md"') : `<span class="small muted">Target <b class="c-text">${targetText(p, lvl)}</b></span>`}</div>
       <div class="lv-row mt-3">${bars}</div>
-      <p class="small muted m-0 mt-3">${mastered ? 'You have mastered this progression.' : `Hit ${targetText(p, lvl)} in one workout to complete this level.`}</p>
-      ${isCurrent ? '' : `<button class="link-btn small mt-2" data-action="set-current" data-prog="${p.id}">Make this my current progression</button>`}
+      <p class="small muted m-0 mt-3">${mastered ? 'You have mastered this stage.' : `Hit ${targetText(p, lvl)} in one workout to complete this level.`}</p>
+      ${isCurrent ? '' : `<button class="link-btn small mt-2" data-action="set-current" data-prog="${p.id}">Make this my current stage</button>`}
     </section>
     <p class="overview mt-5">${esc(p.overview)}</p>
     <div class="chips">${p.primary.map((m) => `<span class="chip strong">${esc(m)}</span>`).join('')}${p.secondary.map((m) => `<span class="chip dashed">${esc(m)}</span>`).join('')}</div>
@@ -1242,7 +1242,7 @@ VIEWS.exercise = (r) => {
     </div>
     <div class="ex-actions">
       <button class="btn grow" data-action="log-sets" data-prog="${p.id}">Log sets</button>
-      <button class="btn subtle" data-action="swap-prog" data-cat="${cat.id}" aria-label="Swap to another ${esc(cat.name)} progression">Swap</button>
+      <button class="btn subtle" data-action="swap-prog" data-cat="${cat.id}" aria-label="Swap to another ${esc(cat.name)} stage">Swap</button>
     </div>`;
 };
 
@@ -1314,7 +1314,7 @@ function progressStrength() {
     const started = isStarted(c.id), cur = currentIdx(c.id);
     const m = c.progressions.filter((q) => isMastered(q.id)).length;
     const segs = c.progressions.map((q, i) => (isMastered(q.id) ? 'done' : started && i === cur ? 'cur' : 'off'));
-    return `<a class="lad-row" href="#/category/${c.id}" aria-label="${esc(c.name)}: ${m} of ${c.progressions.length} progressions mastered">
+    return `<a class="lad-row" href="#/category/${c.id}" aria-label="${esc(c.name)}: ${m} of ${c.progressions.length} stages mastered">
       <i class="lad-dot" style="--h:${CAT_HUE[c.id] ?? 210}"></i><span class="nm">${esc(c.name)}</span>${segBar(segs, 'wide')}<span class="cnt">${m}/${c.progressions.length}</span></a>`;
   }).join('');
   const ch = LADDERS.map((l) => {
@@ -3132,16 +3132,16 @@ const dishLinks = (m, wk) => m.dishes.map((d) => `<button class="dish-link" data
 const SHIFTS = {
   // At work you eat only in the break: morning 09:30–10:00, evening 18:30–19:00.
   morning: {
-    name: 'Morning shift', hours: '04:00–16:30', pause: '09:30–10:00',
+    name: 'Early shift', hours: '04:00–16:30', pause: '09:30–10:00',
     order: ['Breakfast', 'Lunch', 'Snack', 'Dinner'],
     at: { Breakfast: ['03:30', 'home', 'before you leave'], Lunch: ['09:30', 'pack', 'break · last night\'s dinner'], Snack: ['16:45', 'home'], Dinner: ['18:30', 'home', 'cook a double portion'] },
     tip: 'Cook once a day: at dinner make a double portion and pack the second half for tomorrow\'s 09:30 break. Breakfast at 03:30 before you leave: get it ready the evening before so it takes five minutes. Snack when you are home, then get to bed by about 20:30.',
   },
   evening: {
-    name: 'Evening shift', hours: '13:00–00:30', pause: '18:30–19:00',
+    name: 'Late shift', hours: '13:00–00:30', pause: '18:30–19:00',
     order: ['Breakfast', 'Lunch', 'Dinner', 'Snack'],
     at: { Breakfast: ['09:30', 'home'], Lunch: ['12:15', 'home', 'before you leave · cook a double portion'], Dinner: ['18:30', 'pack', 'break · same as lunch'], Snack: ['00:15', 'pack', 'on the way home'] },
-    tip: 'Cook once a day: around 11:00 make a double portion of lunch. Eat one before you leave and pack the other for the 18:30 break, so the 30 minutes are for dinner only. The snack goes in your bag for the way home (no tea that late, so you can sleep). Nothing else after 00:30.',
+    tip: 'Cook once a day: before lunch make a double portion. Eat one before you leave and pack the other for the 18:30 break, so the 30 minutes are for dinner only. The snack goes in your bag for the way home (no tea that late, so you can sleep). Nothing else after 00:30.',
   },
 };
 const shiftWorkDays = () => String(hp().shiftDays ?? '1,2,3,4,5').split(',').filter(Boolean).map(Number);   // 0 = Sun
@@ -3165,6 +3165,10 @@ const shiftOn = (dayKey) => { const sh = shiftForWeek(weekStart(dayKey)); return
 /* ---------- Self-care: skin, teeth, hair and beard routines (care.js), timed to the day's shift ----------
    Ticks are stored as hlog "YYYY-MM-DD|care:<routine>" = 1, so they sync with everything else. */
 const careIds = (day) => (window.PF_CARE ? window.PF_CARE.forDay(shiftOn(day), fromKey(day).getDay(), fromKey(day).getDate()) : []);
+/** When each of the day's care routines is, as Routine has it: { id: '11:25' }, in that order. */
+const careTimes = (day) => Object.fromEntries(realTimeline(day).filter((it) => it.care).map((it) => [it.care, rtClock(it.min)]));
+/** What to show for a routine: its time that day, or in words ("Before work") when it is for another kind of day. */
+const careWhen = (id, times) => (times && times[id]) || window.PF_CARE.R[id].when || window.PF_CARE.R[id].at;
 const careDone = (day, id) => hget(day, `care:${id}`) === 1;
 /* Steps inside a routine tick one by one: hlog "day|cs:<routine>" is a bitmask of the ticked steps (bit i = step i).
    The routine itself (care:<routine>) is done when every step is ticked, and ticking the routine ticks all its steps. */
@@ -3193,7 +3197,7 @@ function careSteps(id, day, readOnly) {
   }).join('')}</ul>`;
 }
 function careCard(day) {
-  const ids = careIds(day);
+  const times = careTimes(day), ids = Object.keys(times);
   if (!ids.length) return '';
   const R = window.PF_CARE.R, n = ids.filter((id) => careDone(day, id)).length, sh = shiftOn(day);
   return `
@@ -3205,7 +3209,7 @@ function careCard(day) {
         return `<li class="${done ? 'done' : ''}">
           <button class="care-tick" data-action="care-tick" data-id="${id}" data-day="${day}" aria-pressed="${done}" aria-label="${esc(r.title)}: ${done ? 'done, tap to undo' : 'mark done'}">${done ? icon('check') : ''}</button>
           <button class="care-row grow plain text-left" data-action="care-open" data-id="${id}" data-day="${day}">
-            <span class="plan-k">${esc(r.at)}</span><span class="grow"><b class="d-block">${esc(r.title)}${r.title.startsWith(window.PF_CARE.kindOf(id)) ? '' : ` <span class="care-kind">${window.PF_CARE.kindOf(id)}</span>`}</b><span class="small muted">${esc(r.sub)}</span></span>${icon('chevR')}
+            <span class="plan-k">${esc(careWhen(id, times))}</span><span class="grow"><b class="d-block">${esc(r.title)}${r.title.startsWith(window.PF_CARE.kindOf(id)) ? '' : ` <span class="care-kind">${window.PF_CARE.kindOf(id)}</span>`}</b><span class="small muted">${esc(r.sub)}</span></span>${icon('chevR')}
           </button></li>`;
       }).join('')}</ul>
     </section>`;
@@ -3216,7 +3220,7 @@ const CARE_KIND = (id) => (/teeth|whiten/.test(id) ? 'teeth' : /hair|beard/.test
 VIEWS.care = (r) => {
   if (r && ['skin', 'teeth', 'hair', 'cleaning', 'products'].includes(r.arg)) careTab = r.arg;
   if (!window.PF_CARE) return '<p class="muted">Care routines are missing.</p>';
-  const day = todayKey(), R = window.PF_CARE.R, todayIds = careIds(day);
+  const day = todayKey(), R = window.PF_CARE.R, times = careTimes(day), todayIds = Object.keys(times);
   const ids = Object.keys(R).filter((id) => CARE_KIND(id) === careTab);
   // Today's list keeps the day's own order (already by time); other days sort by time of day too.
   const rank = (id) => { const at = R[id].at, m = /^(\d\d):(\d\d)/.exec(at); if (m) { const h = +m[1]; return (h < 3 ? h + 24 : h) * 60 + +m[2]; } return { Morning: 480, 'Late morning': 630, Midday: 750, Afternoon: 900, Evening: 1140, Bedtime: 1320 }[at] ?? 720; };
@@ -3226,7 +3230,7 @@ VIEWS.care = (r) => {
     return `<li class="${done ? 'done' : ''}">
       ${isToday ? `<button class="care-tick" data-action="care-tick" data-id="${id}" data-day="${day}" aria-pressed="${done}" aria-label="${esc(rr.title)}: ${done ? 'done, tap to undo' : 'mark done'}">${done ? icon('check') : ''}</button>` : ''}
       <button class="care-row grow plain text-left" data-action="care-open" data-id="${id}" data-day="${day}">
-        <span class="grow care-txt"><span class="care-at">${esc(rr.at)}</span><b class="d-block">${esc(rr.title)}</b><span class="small muted">${esc(rr.sub)}</span></span>${icon('chevR')}
+        <span class="grow care-txt"><span class="care-at">${esc(careWhen(id, isToday && times))}</span><b class="d-block">${esc(rr.title)}</b><span class="small muted">${esc(rr.sub)}</span></span>${icon('chevR')}
       </button></li>`;
   };
   const n = now.filter((id) => careDone(day, id)).length;
@@ -3520,6 +3524,8 @@ function climateLine() {
   const parts = [weatherNow() && `Outside ${weatherNow()}`, roomNow() && `Room ${roomNow()}`].filter(Boolean);
   return parts.length ? `<p class="small muted m-0 mt-1">${esc(parts.join(' · '))}</p>` : '';
 }
+/** The day as Routine shows it, also while Routine previews another kind of day. */
+function realTimeline(day) { const was = rtPreview; rtPreview = null; try { return dayTimeline(day); } finally { rtPreview = was; } }
 function dayTimeline(day) {
   const d = fromKey(day), sh = rtShift(day), { wake, sleep } = dayTimes(day), W = rtMin(wake);
   let S = rtMin(sleep); if (S <= W) S += 1440;
@@ -3629,7 +3635,8 @@ function dayTimeline(day) {
   const pr = prayerFor(d);
   if (pr) {
     const N = window.PF_PRAYER.NAMES, fri = d.getDay() === 5;
-    const work = sh ? SHIFTS[sh].hours.split('–').map((x) => at(x)) : null;
+    const span = (s) => { const [a, b] = s.split('–').map((x) => at(x)); return [a, b < a ? b + 1440 : b]; };
+    const work = sh ? span(SHIFTS[sh].hours) : null, brk = sh ? span(SHIFTS[sh].pause) : null;
     Object.keys(N).forEach((k) => {
       let m = pr[k];
       if (m < W - 60 && m + 1440 <= S) m += 1440;                   // after midnight on a late night
@@ -3637,7 +3644,14 @@ function dayTimeline(day) {
       const notes = [];
       if (k === 'fajr') notes.push(`Until sunrise ${rtClock(pr.sunrise)}`);
       if (m < W) notes.push('before you wake: set an alarm');
-      if (work && m >= work[0] && m <= (work[1] < work[0] ? work[1] + 1440 : work[1])) notes.push('during your shift: pray in your break');
+      if (work && m >= work[0] && m < work[1]) {
+        // The prayer's own time runs until the next one (Fajr: until sunrise). Only say "in your break" when the break is inside it.
+        const next = { fajr: 'sunrise', dhuhr: 'asr', asr: 'maghrib', maghrib: 'isha' }[k];
+        let end = next ? pr[next] : Infinity; while (end < m) end += 1440;
+        notes.push(Math.min(brk[1], end) - Math.max(brk[0], m) >= 10 ? `during your shift: pray in your break, ${SHIFTS[sh].pause}`
+          : end - work[1] >= 10 ? `during your shift: pray when you are home, from ${rtClock(work[1])}${next ? ` until ${rtClock(end)}` : ''}`
+          : `during your shift, outside your break: pray between ${rtClock(m)} and ${rtClock(end)}`);
+      }
       if (jumuah) notes.unshift('Friday prayer at the mosque');
       add(m, { key: `pray:${k}`, icon: 'prayer', title: jumuah ? "Jumu'ah" : N[k], sub: notes.length ? notes.join(' · ').replace(/^./, (c) => c.toUpperCase()) : `${N[k]} time starts`, prayer: true });
     });
@@ -3769,7 +3783,7 @@ function careSheet(id, day) {
   if (!r) return;
   const done = careDone(day, id);
   openSheet(r.title, `
-    <p class="small muted m-0 sheet-meta">${esc(r.at)} · ${esc(r.sub)}</p>
+    <p class="small muted m-0 sheet-meta">${esc(careWhen(id, careTimes(day)))} · ${esc(r.sub)}</p>
     <div class="mt-3">${careSteps(id, day)}</div>
     ${r.note ? `<div class="note-box mt-3">${esc(r.note)}</div>` : ''}
     <button class="btn block lg mt-4 ${done ? 'ghost' : ''}" data-action="care-tick" data-id="${id}" data-day="${day}" data-close="1">${done ? 'Mark as not done' : 'Done'}</button>`);
@@ -3835,9 +3849,15 @@ function goalPlanSheet() {
 /** A day's planned meals as they are shown: { m, j (its place in the plan), name, when }. On a fasting day they carry
     the names, times and order Routine gives them (suhoor, iftar meal and so on); the plan itself keeps its own labels. */
 function shownMeals(day, meals) {
-  const list = meals.map((m, j) => ({ m, j, name: m.label, when: mealWhen(m), min: j }));
-  if (!window.PF_PLUS || !window.PF_PLUS.fastTimes(day)) return list;
-  const T = dayTimeline(day);
+  const list = meals.map((m, j) => ({ m, j, name: m.label, when: '', min: j }));
+  const fast = window.PF_PLUS && window.PF_PLUS.fastTimes(day);
+  if (!fast && !meals.some((m) => m.at)) return list;                 // a day off without a fast: no fixed times
+  const T = realTimeline(day);
+  if (!fast) {
+    // A shift day: the time Routine gives the meal (breakfast waits for the workout and its cooking), with the plan's note.
+    list.forEach((x) => { const it = T.find((i) => i.key === `meal:${x.m.label}`); x.time = it ? rtClock(it.min) : x.m.at; x.when = mealWhen(x.m, x.time); });
+    return list;
+  }
   list.forEach((x) => { const it = T.find((i) => i.key === `meal:${x.m.label}`); if (it) Object.assign(x, { name: it.title, when: rtClock(it.min), min: it.min }); });
   return list.sort((a, b) => a.min - b.min);
 }
@@ -3848,7 +3868,7 @@ function foodName(m) {
   const it = dayTimeline(m.day).find((i) => i.key === `meal:${label}`);
   return it ? it.title + m.name.slice(label.length) : m.name;
 }
-const mealWhen = (m) => (m.at ? `${m.at}${m.note ? ` · ${m.note}` : ''}${m.pack ? ' · lunchbox' : ''}` : '');
+const mealWhen = (m, time) => (time ? `${time}${m.note ? ` · ${m.note}` : ''}${m.pack ? ' · lunchbox' : ''}` : '');
 
 /** Plan day i (0 = Monday) of the week starting on Monday `wk`. A new plan is generated for every week.
     On a shift day the meals carry a time and a lunchbox mark, in the order you eat them. */
@@ -3934,8 +3954,8 @@ function shiftSheet(wk) {
   openSheet(`Shift · week of ${fmtShort(fromKey(wk))}`, `
     <p class="small muted m-0">Times include travel. Meals keep the same food; they get times that fit the shift and the ones you eat at work are marked "lunchbox".</p>
     <div class="opt-list mt-3" role="radiogroup" aria-label="Shift this week">
-      ${opt('morning', 'Morning shift, 04:00–16:30', 'Break 09:30–10:00. Breakfast 03:30 at home · lunch in the break · snack 16:45 and dinner 18:30 at home')}
-      ${opt('evening', 'Evening shift, 13:00–00:30', 'Break 18:30–19:00. Breakfast 09:30 and lunch 12:15 at home · dinner in the break · snack on the way home')}
+      ${opt('morning', 'Early shift, 04:00–16:30', 'Break 09:30–10:00. Breakfast 03:30 at home · lunch in the break · snack and dinner (18:30) at home')}
+      ${opt('evening', 'Late shift, 13:00–00:30', 'Break 18:30–19:00. Breakfast and lunch (12:15) at home · dinner in the break · snack on the way home')}
       ${opt('off', 'No shift', 'Holiday or a week off: meals at the usual times')}
     </div>
     ${!cur && eff ? `<p class="small muted m-0 mt-2">Not set for this week: it follows the rotation (the opposite of the week before).</p>` : ''}
@@ -4265,7 +4285,7 @@ VIEWS.plan = () => {
       return `<button class="card plan-mini mt-3" data-action="plan-sel" data-i="${i}">
         <span class="row-between"><span class="h3">${PLAN_DAYS[i]}</span><span class="small muted">${nf(x.kcal)} kcal · ${nf(x.protein)} g</span></span>
         ${x.shift ? `<span class="small muted">${SHIFTS[x.shift].name}, ${SHIFTS[x.shift].hours}</span>` : ''}
-        ${shownMeals(keyAdd(start, i), x.meals).map(({ m, name, when }) => `<span class="pm"><span class="plan-k">${name}${when ? `<span class="plan-t">${m.at && when.startsWith(m.at) ? m.at : when}</span>` : ''}</span><span>${esc(m.text)}</span></span>`).join('')}
+        ${shownMeals(keyAdd(start, i), x.meals).map(({ m, name, when, time }) => `<span class="pm"><span class="plan-k">${name}${when ? `<span class="plan-t">${time || when}</span>` : ''}</span><span>${esc(m.text)}</span></span>`).join('')}
       </button>`;
     }).join('');
     const wsh = shiftForWeek(start);
@@ -5024,7 +5044,7 @@ let focusGear = null;   // the equipment tab showing in the routine sheet, befor
 function swapSheet(catId) {
   const c = CAT[catId];
   const cur = currentIdx(catId);
-  openSheet(`${c.name} progression`, `<p class="muted">Pick the progression you can do comfortably with good form.</p>
+  openSheet(`${c.name} stages`, `<p class="muted">Pick the stage you can do comfortably with good form.</p>
     <div class="opt-list" role="radiogroup">
     ${c.progressions.map((p, i) => `<button class="opt" role="radio" aria-checked="${i === cur}" data-action="choose-prog" data-cat="${catId}" data-i="${i}">
       <span class="level-ring ${isMastered(p.id) ? 'done' : ''}">${isMastered(p.id) ? icon('check') : ''}</span>
@@ -5148,7 +5168,7 @@ function planReminderIcs() {
 
 const FAQ = [
   ['How do stages work?', 'Each exercise (Pushups, Squats…) is a ladder of stages from easiest to hardest. Every stage has three levels. Hit a level\'s target (for example, 2 sets of 15) and it is marked complete. Finish level 3 and the next stage unlocks as your current one.'],
-  ['Where should I start?', 'Pick the progression you can do comfortably for the level 1 target with clean form. If in doubt, start at progression 1 — the early steps build tendon strength and technique.'],
+  ['Where should I start?', 'Pick the stage you can do comfortably for the level 1 target with clean form. If in doubt, start at stage 1: the early steps build tendon strength and technique.'],
   ['What counts toward my streak?', 'Any workout logged on a scheduled training day. Rest days never break your streak.'],
   ['How do I log a single exercise?', 'Open any exercise and tap "Log sets". It is saved like a workout and counts toward levels and badges.'],
   ['Where is my data stored?', 'Only in this browser (localStorage). Use Export Data in your profile to back it up or move it to another device.'],
@@ -5746,7 +5766,7 @@ const ACTIONS = {
   'intro-sheet': () => openSheet('How Mizan works', `
     <ol class="howto-list">
       <li>${icon('dumbbell')}<span><b>Each exercise is a ladder of stages.</b> Start on a stage you can do with clean form, stage 1 if unsure.</span></li>
-      <li>${icon('check')}<span><b>Hit a level's target</b> (e.g. 2 sets of 15) to complete it. Finish level 3 to move up to the next progression.</span></li>
+      <li>${icon('check')}<span><b>Hit a level's target</b> (e.g. 2 sets of 15) to complete it. Finish level 3 to move up to the next stage.</span></li>
       <li>${icon('calendar')}<span><b>Train on your scheduled days.</b> Rest days never break your streak.</span></li>
     </ol>
     <button class="btn block lg mt-5" data-action="dismiss-intro">Got it</button>`),
@@ -5877,7 +5897,7 @@ const ACTIONS = {
     const sel = $('.segmented [aria-selected="true"]');
     if (sel) sel.focus();
   },
-  'set-current': (el) => { const { cat, idx, p } = PROG[el.dataset.prog]; state.current[cat.id] = idx; save(); rerender(); toast(`${p.name} is now your current ${cat.name.toLowerCase()} progression`); },
+  'set-current': (el) => { const { cat, idx, p } = PROG[el.dataset.prog]; state.current[cat.id] = idx; save(); rerender(); toast(`${p.name} is now your current ${cat.name.toLowerCase()} stage`); },
   'join': (el) => {
     const l = LADDERS.find((x) => x.id === el.dataset.id);
     state.joined[l.id] = dayKey(today());

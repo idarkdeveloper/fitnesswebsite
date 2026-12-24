@@ -1,10 +1,10 @@
 /* Mizan self-care routines (skin, teeth, hair, beard) and weekend home care (laundry, cleaning), from the owner's own "Shift Worker Master Routine Guide".
-   Each day shows the routines for that day's shift: morning shift, late shift, or a day off (with the weekend extras).
+   Each day shows the routines for that day's shift: early shift, late shift, or a day off (with the weekend extras).
    Products are the owner's own (dm / Rossmann); steps keep his wording, trimmed to fit a phone. */
 window.PF_CARE = (function () {
   const R = {
     'm-am': {
-      at: '03:15', title: 'Wake-up prep', sub: 'Cold-shock wake-up and a matte shield for the shift',
+      at: '03:15', when: 'Before work', title: 'Wake-up prep', sub: 'Cold-shock wake-up and a matte shield for the shift',
       steps: [
         ['Wake-up face wash', 'L\'Oréal Men Expert Hydra Energy Aufwach-Kick Waschgel, massaged with the ebelin silicone pad in small circles.'],
         ['Tone & shield', 'Balea Gesichtswasser hautrein, then 3 drops Balea Niacinamide serum, sealed with L\'Oréal Hydra Energy Anti-Glanz gel against shine at work.'],
@@ -12,7 +12,7 @@ window.PF_CARE = (function () {
       ],
     },
     'm-pm': {
-      at: '16:45', title: 'After-shift reset', sub: 'Shower off the workday, then moisturise for the night',
+      at: '16:45', when: 'After work', title: 'After-shift reset', sub: 'Shower off the workday, then moisturise for the night',
       steps: [
         ['Shower', 'Balea med pH 5.5 Duschgel, all over, to wash off the shift\'s sweat.'],
         ['Face wash', 'Balea MEN Sensitive Waschgel, gently.'],
@@ -22,7 +22,7 @@ window.PF_CARE = (function () {
       note: 'No heavy night cream: glycerin serum + aqua gel hydrate without clogging pores, so you wake up grease-free at 03:00.',
     },
     'e-am': {
-      at: '10:15', title: 'Pre-shift prep', sub: 'Shower, face shield and beard',
+      at: '10:15', when: 'Before work', title: 'Pre-shift prep', sub: 'Shower, face shield and beard',
       steps: [
         ['Shower', 'Balea med pH 5.5 Duschgel, all over.'],
         ['Face shield', 'L\'Oréal Aufwach-Kick wash, Gesichtswasser hautrein, 3 drops Niacinamide serum, L\'Oréal Anti-Glanz gel.'],
@@ -31,7 +31,7 @@ window.PF_CARE = (function () {
       ],
     },
     'e-pm': {
-      at: '00:30', title: 'Late-night return', sub: 'Low-stimulus cleanse and barrier recovery, then straight to sleep',
+      at: '00:30', when: 'After work', title: 'Late-night return', sub: 'Low-stimulus cleanse and barrier recovery, then straight to sleep',
       steps: [
         ['Gentle wash', 'Balea MEN Sensitive Waschgel with warm water. No hot shower now: it delays sleep.'],
         ['Moisture', '3 drops Balea Glycerin serum, sealed with a thin film of Balea Aqua gel-creme.'],
@@ -42,7 +42,7 @@ window.PF_CARE = (function () {
     },
     // Teeth: their own routines (Care → Teeth), morning and bedtime, timed to the shift.
     'm-teeth': {
-      kind: 'Teeth', at: '03:15', title: 'Teeth (early shift)', sub: 'Floss, brush, tongue and mouthwash before work',
+      kind: 'Teeth', at: '03:15', when: 'Before work', title: 'Teeth (early shift)', sub: 'Floss, brush, tongue and mouthwash before work',
       steps: [
         ['Floss', 'Dontodent Zahnseidesticks (ungewachst) between every tooth; use the pick end along the back molars.'],
         ['Brush', '2 min with Elmex Sensitive on the Dontodent brush heads: small circles, 45° to the gum line, every surface.'],
@@ -51,7 +51,7 @@ window.PF_CARE = (function () {
       ],
     },
     'e-teeth': {
-      kind: 'Teeth', at: '10:15', title: 'Teeth (late shift)', sub: 'Floss, brush, tongue and mouthwash before work',
+      kind: 'Teeth', at: '10:15', when: 'Before work', title: 'Teeth (late shift)', sub: 'Floss, brush, tongue and mouthwash before work',
       steps: [
         ['Floss', 'Dontodent Zahnseidesticks between every tooth.'],
         ['Brush', '2 min with Elmex Sensitive. Twice a week use Perlweiss Schönheits Zahnweiß instead.'],
@@ -79,7 +79,7 @@ window.PF_CARE = (function () {
     },
     // Hair: its own routine, done right after the shower.
     'm-hair': {
-      at: '16:45', title: 'Hair & scalp', sub: 'After the shower: condition, detangle, birch scalp tonic',
+      at: '16:45', when: 'After work', title: 'Hair & scalp', sub: 'After the shower: condition, detangle, birch scalp tonic',
       steps: [
         ['Condition', 'Balea Professional Conditioner Kopfhaut Sensitive on the lengths. Leave 2 min, rinse.'],
         ['Detangle', 'ebelin Entwirrkünstler, gently from the ends up.'],
@@ -88,7 +88,7 @@ window.PF_CARE = (function () {
       ],
     },
     'e-hair': {
-      at: '10:15', title: 'Hair & scalp', sub: 'After the shower: caffeine root boost',
+      at: '10:15', when: 'Before work', title: 'Hair & scalp', sub: 'After the shower: caffeine root boost',
       steps: [
         ['Towel-dry', 'Pat, don\'t rub: wet hair breaks easily.'],
         ['Scalp boost', 'Massage Balea MEN Haar-Tonic Power Effect Coffein Boost into the crown and temples for a minute.'],

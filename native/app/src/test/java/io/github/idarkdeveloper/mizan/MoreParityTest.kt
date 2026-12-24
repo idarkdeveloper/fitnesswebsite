@@ -10,7 +10,6 @@ import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performClick
-import androidx.compose.ui.test.performScrollTo
 import com.github.takahirom.roborazzi.captureRoboImage
 import io.github.idarkdeveloper.mizan.data.AppUpdate
 import io.github.idarkdeveloper.mizan.data.Content
@@ -308,7 +307,7 @@ class MoreParityTest {
         rule.onNodeWithText("Focus: Legs & Chest").assertExists()
 
         rule.onNodeWithTag("ladder-db-goblet").performScrollTo().performClick()
-        rule.onAllNodesWithText("Progression 1").onFirst().performScrollTo().performClick()
+        rule.onAllNodesWithText("Stage 1 of", substring = true).onFirst().performScrollTo().performClick()
         rule.onNodeWithText("Watch how", substring = true).performScrollTo().performClick()
         shot("demo-clip")
         rule.onNodeWithText("Full tutorial (YouTube)").assertExists()

@@ -134,6 +134,7 @@ fun TodayScreen(store: Store, content: Content, onRoutine: () -> Unit, onWorkout
                 route == "intro" -> IntroPage(store, back)
                 route == "health" -> HealthPage(store, content, back)
                 route == "fasting" -> FastingScreen(store, content, back)
+                route == "prayers" -> PrayersScreen(store, content, back)
                 route == "city" -> PrayerView(store, content, back)
                 route == "care" -> SelfCarePage(store, content, day, back) { inner = "care:$it" }
                 route.startsWith("care:") -> content.care(store).routine(route.removePrefix("care:"))
@@ -182,6 +183,7 @@ fun TodayScreen(store: Store, content: Content, onRoutine: () -> Unit, onWorkout
         }
         ReportBanner(store, training, day) { inner = "report" }
         FastCard(store, content, day, onFasting = { inner = "fasting" }, onCity = { inner = "city" })
+        PrayerCard(store, content, day, onOpen = { inner = "prayers" })
         MyDayCard(store, content, day, onRoutine)
         val written = journal.str("text").isNotBlank() || (journal.optJSONArray("good")?.let { a -> (0 until a.length()).any { a.optString(it).isNotBlank() } } == true)
         MoodCard(mood, if (written) "Today's entry" else "Write a few lines", onJournal) { m ->

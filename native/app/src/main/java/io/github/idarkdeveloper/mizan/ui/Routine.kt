@@ -85,7 +85,8 @@ internal fun tickKey(key: String): String = if (key.startsWith("care:")) key els
 internal fun routine(store: Store, content: Content, day: String): List<RoutineItem> =
     dayTimeline(store, content, day).map { RoutineItem(it.time, it.title, it.sub, it.key.takeIf { _ -> !it.info }, it.min) }
 
-internal fun isDone(store: Store, day: String, key: String) = store.get(day, tickKey(key)) == 1f || (key == "workout" && store.workedOut(day)) ||
+internal fun isDone(store: Store, day: String, key: String) = store.get(day, tickKey(key)) == 1f || (key.startsWith("pray:") && store.get(day, tickKey(key)) == 3f) ||     // 3: made up later
+    (key == "workout" && store.workedOut(day)) ||
     (key.startsWith("meal:") && store.planLogged(day, key.removePrefix("meal:")))
 
 /** How much of the day is ticked: (done, total). */
@@ -186,7 +187,7 @@ fun RoutineScreen(store: Store, content: Content, onWorkout: (start: Boolean) ->
                 val mask = care?.let { store.careMask(day, it.id, it.steps.size) } ?: 0
                 val count = if (care != null && kind == null) "${Integer.bitCount(mask)}/${care.steps.size}" else null
                 val toggle = {
-                    val was = store.get(day, "rt:${item.key}") == 1f
+                    val was = isDone(store, day, item.key)
                     store.set(day, "rt:${item.key}", if (was) null else 1f)
                     if (!was) Toasts.show("Done")
                 }

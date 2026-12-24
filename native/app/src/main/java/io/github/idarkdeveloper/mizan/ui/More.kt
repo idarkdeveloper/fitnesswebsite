@@ -2,6 +2,7 @@ package io.github.idarkdeveloper.mizan.ui
 
 import androidx.compose.material.icons.automirrored.outlined.ShowChart
 import androidx.compose.material.icons.outlined.MilitaryTech
+import androidx.compose.material.icons.outlined.Mosque
 import androidx.compose.material.icons.outlined.Person
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.animateFloatAsState
@@ -115,6 +116,7 @@ import java.io.ByteArrayOutputStream
 import io.github.idarkdeveloper.mizan.data.Cloud
 import io.github.idarkdeveloper.mizan.data.Content
 import io.github.idarkdeveloper.mizan.data.isFast
+import io.github.idarkdeveloper.mizan.data.prayerCount
 import io.github.idarkdeveloper.mizan.data.Store
 import io.github.idarkdeveloper.mizan.data.newId
 import io.github.idarkdeveloper.mizan.data.obj
@@ -165,6 +167,7 @@ fun MoreSection(store: Store, content: Content, route: String, go: (String) -> U
         "areas" -> AreasScreen(store, back) { go("goals") }
         "breathe" -> BreatheScreen(back)
         "fasting" -> Page { FastingScreen(store, content, back) }
+        "prayers" -> Page { PrayersScreen(store, content, back) }
         "widget" -> WidgetScreen(store, content, back)
         "profile" -> ProfileScreen(store, content, back) { go("account") }
         "account" -> AccountScreen(store, remember(content) { Cloud(content.syncUrl, content.syncKey) }, back)
@@ -192,6 +195,7 @@ private fun MoreMenu(store: Store, go: (String) -> Unit) {
             { ListRow("Journal", mood?.let { "Today: ${MOODS[it]}" } ?: "How are you, really?", { go("journal") }, leading = { IconBadge(Icons.Outlined.Edit) }) { Chevron() } },
             { ListRow("Calendar", if (coming > 0) "$coming coming up" else "Appointments and plans, shown in your Routine", { go("calendar") }, leading = { IconBadge(Icons.Outlined.CalendarMonth) }) { Chevron() } },
             { ListRow("Ramadan and fasting", if (store.isFast(today)) "Fasting today" else "Suhoor, iftar and days to make up", { go("fasting") }, leading = { IconBadge(Icons.Outlined.DarkMode) }) { Chevron() } },
+            { ListRow("Daily prayers", "${store.prayerCount(today)} of 5 today", { go("prayers") }, leading = { IconBadge(Icons.Outlined.Mosque) }) { Chevron() } },
             { ListRow("My habits", if (habits > 0) "$habits of your own in My day" else "Add your own, like reading or calling family", { go("habits") }, leading = { IconBadge(Icons.Outlined.CheckCircle) }) { Chevron() } },
         ))
         GroupLabel("Your progress")

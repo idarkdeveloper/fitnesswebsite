@@ -95,6 +95,24 @@ const BASE = process.env.BASE || 'http://localhost:8765/index.html';
   if (process.env.SHOT) await p.screenshot({ path: process.env.SHOT });
   await p.evaluate(() => { delete window.androidBridge; }); await p.reload(); await p.clock.runFor(900);
 
+  // Daily prayers: one record with Routine's ticks; missed ones are owed until made up
+  await p.evaluate(() => { for (const k of Object.keys(state.hlog)) if (k.includes('|rt:')) delete state.hlog[k]; save(); });
+  await go('today'); const tap = async (sel) => { await p.click(sel); await p.clock.runFor(300); };
+  await tap('.pray-card [data-k="fajr"]');
+  ok('a tick on Today is Routine\'s tick', await p.evaluate(() => [hget('2027-02-10', 'rt:pray:fajr'), rtDone('2027-02-10', { key: 'pray:fajr' })]), [1, true]);
+  await go('prayers'); await tap('.pray-line [data-k="dhuhr"][data-v="2"]');
+  ok('one prayed, one owed', await p.evaluate(() => [PF_PLUS.prayCount('2027-02-10'), PF_PLUS.prayOwed().dhuhr]), [1, ['2027-02-10']]);
+  await tap('[data-action="pray-day"][data-day="2027-02-08"]'); await tap('.pray-line [data-k="dhuhr"][data-v="2"]'); await tap('[data-action="pray-rest"]');
+  ok('the rest leaves a missed one alone', await p.evaluate(() => [PF_PLUS.prayCount('2027-02-08'), hget('2027-02-08', 'rt:pray:dhuhr')]), [4, 2]);
+  await tap('[data-action="pray-made"][data-k="dhuhr"]');
+  ok('the oldest is made up first', await p.evaluate(() => [hget('2027-02-08', 'rt:pray:dhuhr'), PF_PLUS.prayOwed().dhuhr, PF_PLUS.prayCount('2027-02-08')]), [3, ['2027-02-10'], 5]);
+  await tap('[data-action="pray-day"][data-day="2027-02-09"]'); await tap('[data-action="pray-rest"]');
+  ok('full days in a row, today still open', await p.evaluate(() => PF_PLUS.prayStreak()), 2);
+  await tap('[data-action="pray-month"][data-n="-1"]'); ok('month before', await p.$$eval('.pray-d', (e) => e.length), 31);
+  ok('Friday', await p.evaluate(() => { document.querySelector('[data-day="2027-01-08"]').click(); return document.querySelectorAll('.pray-line b')[1].textContent; }), "Jumu'ah");
+  await go('prayers'); if (process.env.SHOT_PRAY) { await p.screenshot({ path: `${process.env.SHOT_PRAY}-page.png`, fullPage: true }); await go('today'); await p.$eval('.pray-card', (e) => e.scrollIntoView({ block: 'center' })); await p.setViewportSize({ width: 320, height: 700 }); await p.screenshot({ path: `${process.env.SHOT_PRAY}-today.png` }); await p.setViewportSize({ width: 412, height: 900 }); }
+  await p.evaluate(() => { for (const k of Object.keys(state.hlog)) if (k.includes('|rt:pray')) delete state.hlog[k]; save(); });
+
   // Records
   const rec = await p.evaluate(() => { const ids = Object.keys(PROG).filter((k) => PROG[k].p.weight === 10), id = ids[0]; const e = (v) => [{ progId: id, level: 1, values: v, passed: false }];
     state.workouts = [{ id: 'a', at: '2027-02-01T10:00:00Z', routineName: 'x', entries: e([8, 8]) }, { id: 'b', at: '2027-02-08T10:00:00Z', routineName: 'x', entries: e([10, 9]) }]; save();

@@ -16,7 +16,7 @@ data class WeekData(
     val logged: Map<String, Int>,
     /** Seven values per field ("steps", "sleep", "water"), null where nothing is logged or the day is still to come. */
     val bars: Map<String, List<Double?>>,
-    val kcal: Double?, val protein: Double?, val mood: Double?, val habits: List<Habit>, val trained: Int, val planned: Int, val fasts: Int,
+    val kcal: Double?, val protein: Double?, val mood: Double?, val habits: List<Habit>, val trained: Int, val planned: Int, val fasts: Int, val prayers: Int,
     /** Today is in this week and its session can still be done. */
     val open: Boolean = false,
 )
@@ -75,7 +75,7 @@ fun weekData(store: Store, mon: String, today: String, planned: (String) -> Bool
         listOf("weight", "steps", "sleep", "water").associateWith { positive(it).size } + ("food" to food.size) + ("mood" to moods.size),
         listOf("steps", "sleep", "water").associateWith(::vals),
         mean(food.map { it.first }), mean(food.map { it.second }), mean(moods), habits,
-        all.count { it in trainedDays }, all.count(planned), days.count { store.get(it, "fast").let { v -> v == 1f || v == 3f } },
+        all.count { it in trainedDays }, all.count(planned), days.count { store.get(it, "fast").let { v -> v == 1f || v == 3f } }, days.sumOf { store.prayerCount(it) },
         today in all && planned(today) && today !in trainedDays,
     )
 }
@@ -177,5 +177,6 @@ fun weekReport(store: Store, today: String, off: Int, planned: (String) -> Boole
         )
     }
     if (w.fasts > 0) cards += ReportCard("Fasting", plural(w.fasts, "fast"), "Marked as fasted this week.")
+    if (w.prayers > 0) cards += ReportCard("Prayers", "${w.prayers} of ${w.n * 5}", "Prayed or made up.")
     return Report(heading, range, note, true, if (foc != null) "One thing for next week" else "Keep going", focusText, cards)
 }

@@ -49,6 +49,7 @@ window.PF_LIFE = (() => {
         ${link('#/journal', 'edit', 'Journal', j.mood != null ? `Today: ${MOODS[j.mood]}` : 'How are you, really?')}
         ${link('#/calendar', 'calendar', 'Calendar', up ? `${up} coming up` : 'Appointments and plans, shown in your Routine')}
         ${window.PF_PLUS ? link('#/fasting', 'moon', 'Ramadan and fasting', window.PF_PLUS.isFast(tk) ? 'Fasting today' : 'Suhoor, iftar and days to make up') : ''}
+        ${window.PF_PLUS ? link('#/prayers', 'prayer', 'Daily prayers', `${window.PF_PLUS.prayCount(tk)} of 5 today`) : ''}
         ${btn('life-habits', 'check', 'My habits', hs ? `${hs} of your own in My day` : 'Add your own, like reading or calling family')}
       </div>
       ${window.PF_PLUS ? `<h2 class="group-label">Your progress</h2>

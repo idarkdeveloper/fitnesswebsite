@@ -78,6 +78,7 @@ function report(name, today, off, { log = {}, life = {}, food = [], workouts = [
   week(log, '2027-02-01', 'weight', [100.3, null, 100.1, null, 99.8, null, 99.9]); week(log, '2027-01-25', 'weight', [101.2, null, 101, null, 101.1, null, 100.9]);
   week(log, '2027-02-01', 'rt:hab:a', [1, 1, 1, 1, 1, null, null]); week(log, '2027-02-01', 'rt:hab:b', [null, 1, null, null, null, null, 1]); week(log, '2027-02-01', 'rt:hab:c', [1, 1, 1, null, null, null, null]);
   week(log, '2027-02-01', 'fast', [1, 2, 3, null, 1, null, null]);
+  week(log, '2027-02-01', 'rt:pray:fajr', [1, 2, 3, null, 1, 1, null]); week(log, '2027-02-01', 'rt:pray:isha', [1, 1, null, 2, 3, null, 1]);
   const life = { 'hab:a': { name: 'Read' }, 'hab:b': { name: 'Call home' }, 'hab:c': { name: 'Stretch' } };
   [4, 3, 2, 3, null, 4, 1].forEach((m, i) => { if (m != null) life[`j:${day('2027-02-01', i)}`] = { mood: m }; });
   report('full week', '2027-02-10', -1, { log, life, food: meals('2027-02-01', [[0, 600, 30], [0, 900, 55], [1, 2100, 120], [3, 1850], [6, 2000, 141]]),

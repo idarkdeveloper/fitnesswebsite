@@ -675,7 +675,7 @@ function parseRoute() {
 }
 
 function renderNav(active) {
-  const section = { report: 'more', fasting: 'more', records: 'more', photos: 'more', profile: 'more', journal: 'more', calendar: 'more', goals: 'more', library: 'more', money: 'more', vision: 'more', notes: 'more', reset: 'more', areas: 'more', breathe: 'more', movements: 'exercises', category: 'exercises', exercise: 'exercises', progress: 'exercises', activity: 'exercises', challenges: 'exercises', workout: 'today', home: 'today', track: 'today', plan: 'meals' }[active] || active;
+  const section = { report: 'more', fasting: 'more', prayers: 'more', records: 'more', photos: 'more', profile: 'more', journal: 'more', calendar: 'more', goals: 'more', library: 'more', money: 'more', vision: 'more', notes: 'more', reset: 'more', areas: 'more', breathe: 'more', movements: 'exercises', category: 'exercises', exercise: 'exercises', progress: 'exercises', activity: 'exercises', challenges: 'exercises', workout: 'today', home: 'today', track: 'today', plan: 'meals' }[active] || active;
   const html = NAV.map((n) => `
     <a class="tab" href="#/${n.id}" ${section === n.id ? 'aria-current="page"' : ''}>${icon(n.icon)}<span>${n.label}</span></a>`).join('');
   $$('[data-nav]').forEach((el) => { el.innerHTML = html; });
@@ -1062,7 +1062,7 @@ VIEWS.today = () => {
     ${movedBanner()}
     ${reminderBanner()}
     ${planBanner()}
-    ${window.PF_PLUS ? window.PF_PLUS.reportBanner(tk) + window.PF_PLUS.fastCard(tk) : ''}
+    ${window.PF_PLUS ? window.PF_PLUS.reportBanner(tk) + window.PF_PLUS.fastCard(tk) + window.PF_PLUS.prayCard(tk) : ''}
     ${myDayRow(tk)}
     ${window.PF_LIFE ? window.PF_LIFE.moodCard(tk) : ''}
     <section class="card session-card workout-card lime-card" aria-labelledby="sessH">${session}</section>
@@ -3684,7 +3684,7 @@ function dayTimeline(day) {
   return items.sort((x, y) => x.min - y.min);
 }
 const rtDone = (day, it) => !rtPreview && rtDoneReal(day, it);
-const rtDoneReal = (day, it) => it.care ? careDone(day, it.care) : it.meal ? planLogged(day, it.meal.label) : it.workout ? dayStatus(fromKey(day)).done : hget(day, `rt:${it.key}`) === 1;
+const rtDoneReal = (day, it) => it.care ? careDone(day, it.care) : it.meal ? planLogged(day, it.meal.label) : it.workout ? dayStatus(fromKey(day)).done : [1, 3].includes(hget(day, `rt:${it.key}`));   // 3: a prayer made up later (plus.js)
 VIEWS.routine = () => {
   const day = tKey(), isToday = day === todayKey(), items = dayTimeline(day), { wake, sleep } = dayTimes(day), sh = rtShift(day);
   const nowM = new Date().getHours() * 60 + new Date().getMinutes(), W = rtMin(wake);
@@ -5824,7 +5824,7 @@ const ACTIONS = {
     save(); closeSheet(); rerender(); toast(`${name} added`);
   },
   'stock-open': (el) => stockSheet(el.dataset.k),
-  'rt-tick': (el) => { const { k, day } = el.dataset, was = hget(day, `rt:${k}`) === 1; hset(day, `rt:${k}`, was ? null : 1); save(); if (el.dataset.close) closeSheet(); rerender(); if (!was) toast('Done'); },
+  'rt-tick': (el) => { const { k, day } = el.dataset, was = [1, 3].includes(hget(day, `rt:${k}`)); hset(day, `rt:${k}`, was ? null : 1); save(); if (el.dataset.close) closeSheet(); rerender(); if (!was) toast('Done'); },
   'rt-times': () => rtTimesSheet(),
   'intro-dismiss': () => { state.seenIntro = true; save(); rerender(); },
   'mobility': () => mobilitySheet(),

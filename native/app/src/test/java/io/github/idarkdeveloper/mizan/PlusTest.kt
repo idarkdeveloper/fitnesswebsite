@@ -140,6 +140,7 @@ class PlusTest {
             assertEquals("$name trained", w.getInt("trained"), mine.trained)
             assertEquals("$name planned", w.getInt("planned"), mine.planned)
             assertEquals("$name fasts", w.getInt("fasts"), mine.fasts)
+            assertEquals("$name prayers", w.getInt("prayers"), mine.prayers)
             val goals = WeekGoals(store.stepGoal.toDouble(), store.sleepGoal.toDouble(), store.waterGoal.toDouble())
             assertEquals("$name focus", if (w.isNull("focus")) null else w.getString("focus"), weekFocus(mine, goals))
             assertEquals("$name banner", c.getBoolean("banner"), reportReady(store, today, planned))

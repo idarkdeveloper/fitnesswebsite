@@ -2356,6 +2356,15 @@ a.list-item { text-decoration: none; color: inherit; }
 .fast-d.ok { background: var(--success); border-color: var(--success); color: var(--success-ink); }
 .fast-d.no { border-color: var(--control-border); }
 .fast-d.now { outline: 2px solid var(--primary); outline-offset: 1px; }
+/* Daily prayers: five to tick on Today, a line each on the page, and the month */
+.pray-row { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); margin: var(--space-3) calc(-1 * var(--space-2)) 0; }
+.pray-t { display: grid; justify-items: center; gap: var(--space-1); min-height: 72px; padding: var(--space-2) 0; background: none; border: 0; border-radius: var(--r-sm); color: var(--text); font-size: var(--fs-xs); font-variant-numeric: tabular-nums; cursor: pointer; }
+.pray-line { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2); padding: var(--space-3) 0; border-bottom: 1px solid var(--border-soft); }
+.pray-line:last-child { border-bottom: 0; padding-bottom: 0; }
+.pray-pick { display: inline-flex; gap: var(--space-2); }
+.pray-wd { text-align: center; font-size: var(--fs-xs); color: var(--muted); }
+.pray-d { min-height: 48px; align-content: center; line-height: 1.2; cursor: pointer; }
+.pray-d small { font-size: var(--fs-xs); color: var(--muted); }
 .wk-bars { position: relative; display: flex; align-items: flex-end; gap: var(--space-2); height: 72px; margin-top: var(--space-4); }
 .wk-bars i { flex: 1; min-width: 0; border-radius: 4px 4px 0 0; background: var(--accent); opacity: 0.55; }
 .wk-bars i.hit { opacity: 1; }

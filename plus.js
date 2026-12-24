@@ -1,7 +1,9 @@
-/* Weekly report, Ramadan and fasting, strength records and progress photos.
+/* Weekly report, Ramadan and fasting, daily prayers, strength records and progress photos.
    Loaded before app.js; every function reads app.js's globals (state, save, hget, icon, …) only when it is called.
    Data:  hprofile.ramadan = { on, shift }        shift: -1 | 0 | 1 days from the calculated start
           hlog "<day>|fast" = 1 fasted | 2 could not fast | 3 make-up (or extra) fast
+          hlog "<day>|rt:pray:<fajr|dhuhr|asr|maghrib|isha>" = 1 prayed | 2 missed | 3 made up later
+                                             (1 is the tick the prayer has in Routine, so the two always agree)
           The report and the records are worked out from what is already logged; nothing extra is stored.
           Photos stay in this browser's own database (IndexedDB "mizan-photos"): never in state, so never synced or exported. */
 window.PF_PLUS = (() => {
@@ -185,6 +187,65 @@ window.PF_PLUS = (() => {
       <p class="small muted mt-4">Ill, travelling, pregnant, or on medicine such as for diabetes? Ask your doctor before fasting, and break the fast if you feel faint. Your calorie goal stays the same; eat it between iftar and suhoor.</p>`;
   }
 
+  /* ---------- Daily prayers (#/prayers) ---------- */
+  const PRAY = ['fajr', 'dhuhr', 'asr', 'maghrib', 'isha'];
+  const PRAY_NAME = { fajr: 'Fajr', dhuhr: 'Dhuhr', asr: 'Asr', maghrib: 'Maghrib', isha: 'Isha' };
+  const prayName = (day, k) => (k === 'dhuhr' && fromKey(day).getDay() === 5 ? "Jumu'ah" : PRAY_NAME[k]);
+  const prayed = (day, k) => hget(day, `rt:pray:${k}`);
+  const kept = (v) => v === 1 || v === 3;
+  /** How many of the day's five prayers are prayed or made up. */
+  const prayCount = (day) => PRAY.filter((k) => kept(prayed(day, k))).length;
+  /** The five times of a day in order (Isha can fall after midnight in summer); null without a place. */
+  function prayTimes(day) {
+    const c = place(), t = c && window.PF_PRAYER ? window.PF_PRAYER.times(fromKey(day), c) : null;
+    return t && { ...t, isha: t.isha < t.maghrib ? t.isha + 1440 : t.isha };
+  }
+  /** Days in a row with all five, up to today; today only counts once it is complete. */
+  function prayStreak(day = todayKey()) {
+    let n = 0, k = prayCount(day) === 5 ? day : keyAdd(day, -1);
+    while (prayCount(k) === 5) { n++; k = keyAdd(k, -1); }
+    return n;
+  }
+  /** The missed days of each prayer that are still to make up, oldest first. */
+  const prayOwed = () => Object.fromEntries(PRAY.map((k) => [k, Object.entries(state.hlog).filter(([id, v]) => v === 2 && id.endsWith(`|rt:pray:${k}`)).map(([id]) => id.slice(0, 10)).sort()]));
+  function prayNext(day = todayKey()) {
+    const t = prayTimes(day), n = new Date(), now = n.getHours() * 60 + n.getMinutes(), k = t && PRAY.find((x) => t[x] > now);
+    return k ? `${prayName(day, k)} in ${span(t[k] - now)}` : `${prayCount(day)} of 5 prayed`;
+  }
+  /** Today: the five prayers to tick, once prayer times are set up or you have marked one this week. */
+  function prayCard(day) {
+    if (!(prayerCfg() || {}).on && !Array.from({ length: 7 }, (_, i) => keyAdd(day, -i)).some((d) => PRAY.some((k) => prayed(d, k) != null))) return '';
+    const t = prayTimes(day);
+    return `<section class="card pray-card mt-4" aria-label="Prayers">
+      <div class="row-between"><a class="fast-head" href="#/prayers">${icon('prayer')} Prayers</a><span class="small muted" id="prayLeft">${prayNext(day)}</span></div>
+      <div class="pray-row">${PRAY.map((k) => { const v = prayed(day, k), on = kept(v), name = prayName(day, k); return `<button class="pray-t" data-action="pray-mark" data-day="${day}" data-k="${k}" data-v="1" aria-pressed="${on}" aria-label="${name}${t ? `, ${clock(t[k])}` : ''}: ${on ? 'prayed, tap to undo' : v === 2 ? 'missed, tap to mark prayed' : 'mark prayed'}">
+        <span class="rt-tick sm ${on ? 'on' : ''}">${on ? icon('check') : v === 2 ? icon('minus') : ''}</span><b>${name}</b>${t ? `<span class="muted">${clock(t[k])}</span>` : ''}</button>`; }).join('')}</div>
+    </section>`;
+  }
+  let prayDay = null, prayMon = 0;   // the day picked on the page, and months back from this one
+  function viewPrayers() {
+    if (lastRouteKey !== location.hash) { prayDay = null; prayMon = 0; }
+    const tk = todayKey(), day = prayDay || tk, t = prayTimes(day), c = place(), run = prayStreak(), ow = prayOwed(), owN = PRAY.reduce((a, k) => a + ow[k].length, 0);
+    const first = new Date(fromKey(tk).getFullYear(), fromKey(tk).getMonth() + prayMon, 1, 12), m = first.getMonth(), start = dayKey(first);
+    const days = Array.from({ length: new Date(first.getFullYear(), m + 1, 0).getDate() }, (_, i) => keyAdd(start, i)), full = days.filter((k) => prayCount(k) === 5).length;
+    const blank = day < tk && PRAY.some((k) => prayed(day, k) == null);
+    return `${back('Prayers')}
+      <h1 class="h1 m-0">Daily prayers</h1>
+      <p class="muted m-0 mt-1">${prayCount(tk)} of 5 today. ${run ? `${plural1(run, 'full day')} in a row.` : 'Mark all five to start a run of full days.'}</p>
+      <section class="card mt-4"><h2 class="h3 m-0">${day === tk ? 'Today' : esc(fmtLong(fromKey(day)))}</h2>
+        ${PRAY.map((k) => { const v = prayed(day, k), name = prayName(day, k); return `<div class="pray-line"><span class="grow"><b class="d-block">${name}</b>${t ? `<span class="small muted">${clock(t[k])}</span>` : ''}</span>
+          <span class="pray-pick" role="group" aria-label="${name}"><button class="chip ${kept(v) ? 'on' : ''}" aria-pressed="${kept(v)}" data-action="pray-mark" data-day="${day}" data-k="${k}" data-v="1">${v === 3 ? 'Made up' : 'Prayed'}</button><button class="chip ${v === 2 ? 'on' : ''}" aria-pressed="${v === 2}" data-action="pray-mark" data-day="${day}" data-k="${k}" data-v="2">Missed</button></span></div>`; }).join('')}
+        <div class="row gap-2 mt-3 wrap">${blank ? `<button class="btn subtle sm" data-action="pray-rest" data-day="${day}">Mark the rest prayed</button>` : ''}${day === tk ? '' : `<button class="btn ghost sm" data-action="pray-day" data-day="${tk}">Back to today</button>`}
+        <button class="btn ghost sm" data-action="pray-sheet">${c ? 'Change city or method' : 'Choose city for the times'}</button></div></section>
+      <section class="card mt-4"><div class="row-between"><button class="icon-btn round bare" data-action="pray-month" data-n="-1" aria-label="Month before">${icon('chevL')}</button>
+          <h2 class="h3 m-0">${MONTHS[m]} ${first.getFullYear()}</h2><button class="icon-btn round bare" data-action="pray-month" data-n="1" aria-label="Month after" ${prayMon >= 0 ? 'disabled' : ''}>${icon('chevR')}</button></div>
+        <p class="small muted m-0 mt-1 text-center">${plural1(full, 'full day')}. Tap a day to change it.</p>
+        <div class="fast-grid">${['M', 'T', 'W', 'T', 'F', 'S', 'S'].map((w) => `<span class="pray-wd" aria-hidden="true">${w}</span>`).join('')}${'<span></span>'.repeat(planIdx(start))}${days.map((k, i) => { const n = prayCount(k), miss = PRAY.filter((x) => prayed(k, x) === 2).length; return `<button class="fast-d pray-d ${n === 5 ? 'ok' : ''} ${k === day ? 'now' : ''}" data-action="pray-day" data-day="${k}" aria-pressed="${k === day}" ${k > tk ? 'disabled' : ''} aria-label="${esc(fmtShort(fromKey(k)))}: ${n || miss ? `${n} of 5 prayed${miss ? `, ${miss} missed` : ''}` : 'not marked'}">${n === 5 ? icon('check') : `${i + 1}${n || miss ? `<small>${n}/5</small>` : ''}`}</button>`; }).join('')}</div></section>
+      <section class="card mt-4"><div class="row-between"><h2 class="h3 m-0">Prayers to make up</h2><b class="num-lg">${owN}</b></div>
+        <p class="small muted m-0 mt-1">${owN ? 'Counted from the prayers marked missed, oldest first.' : 'Nothing owed.'} A prayer you leave unmarked is not counted.</p>
+        ${PRAY.filter((k) => ow[k].length).map((k) => `<div class="pray-line"><span class="grow"><b class="d-block">${PRAY_NAME[k]}</b><span class="small muted">${ow[k].length} to make up</span></span><button class="btn ghost sm" data-action="pray-made" data-k="${k}" aria-label="I made up one ${PRAY_NAME[k]}">Made one up</button></div>`).join('')}</section>`;
+  }
+
   /* ---------- Weekly report (#/report) ---------- */
   /** Numbers of the week that starts on this Monday. Averages use only the days you logged. */
   function week(mon) {
@@ -199,7 +260,7 @@ window.PF_PLUS = (() => {
       logged: { weight: vals('weight').filter((v) => v > 0).length, steps: vals('steps').filter((v) => v > 0).length, sleep: vals('sleep').filter((v) => v > 0).length, water: vals('water').filter((v) => v > 0).length, food: food.length, mood: moods.length },
       bars: { steps: vals('steps'), sleep: vals('sleep'), water: vals('water') },
       kcal: mean(food.map((x) => x.kcal)), protein: mean(food.map((x) => x.protein)), mood: mean(moods), habits,
-      trained, planned: all.filter((k) => sessionFor(fromKey(k)).length).length, fasts: days.filter((k) => [1, 3].includes(hget(k, 'fast'))).length,
+      trained, planned: all.filter((k) => sessionFor(fromKey(k)).length).length, fasts: days.filter((k) => [1, 3].includes(hget(k, 'fast'))).length, prayers: days.reduce((a, k) => a + prayCount(k), 0),
       open: all.includes(tk) && sessionFor(fromKey(tk)).length > 0 && !workoutsOn(tk).length };   // today's session can still be done
   }
   /** The one thing to work on: whatever was furthest below its goal. Null when nothing was, or too little is logged. */
@@ -253,7 +314,8 @@ window.PF_PLUS = (() => {
       ${w.kcal != null ? card('Food', `${nf(w.kcal)} kcal`, `A day with ${nf(w.protein)} g protein · ${n('food')}`) : ''}
       ${w.mood != null ? card('Mood', ['Rough', 'Low', 'Okay', 'Good', 'Great'][Math.round(w.mood)], `Average of ${plural1(w.logged.mood, 'day')}`) : ''}
       ${hs.length ? card('Your habits', `${hs.reduce((a, x) => a + x.n, 0)} done`, hs.length > 1 && best.n !== weak.n ? `Best: ${esc(best.name)}, ${best.n} of ${w.n} days. Needs a push: ${esc(weak.name)}, ${weak.n} of ${w.n}.` : `${hs.map((x) => `${esc(x.name)} ${x.n} of ${w.n} days`).join(', ')}.`) : ''}
-      ${w.fasts ? card('Fasting', plural1(w.fasts, 'fast'), 'Marked as fasted this week.') : ''}`}`;
+      ${w.fasts ? card('Fasting', plural1(w.fasts, 'fast'), 'Marked as fasted this week.') : ''}
+      ${w.prayers ? card('Prayers', `${w.prayers} of ${w.n * 5}`, 'Prayed or made up.') : ''}`}`;
   }
 
   /* ---------- Strength records (#/records) ---------- */
@@ -364,11 +426,18 @@ window.PF_PLUS = (() => {
     } catch { toast('That photo could not be saved. Try another one.'); }
   }
   document.addEventListener('change', (e) => { const f = e.target.dataset && 'phFile' in e.target.dataset && e.target.files[0]; if (f) addPhoto(f); });
-  setInterval(() => { const o = document.getElementById('fastLeft'); if (o) o.textContent = countdown(); }, 30000);
+  setInterval(() => { const o = document.getElementById('fastLeft'); if (o) o.textContent = countdown(); const q = document.getElementById('prayLeft'); if (q) q.textContent = prayNext(); }, 30000);
 
   const setCfg = (patch) => { state.hprofile.ramadan = { on: false, shift: 0, ...(rcfg() || {}), ...patch }; save(); rerender(); };
   const setFast = (day, v) => { hset(day, 'fast', v); save(); rerender(); };
+  const setPray = (day, k, v) => { hset(day, `rt:pray:${k}`, v); save(); rerender(); };
   const actions = {
+    // Tapping what is already chosen clears it; "Made up" sits in Prayed's place, so it clears the same way.
+    'pray-mark': (el) => { const { day, k } = el.dataset, v = Number(el.dataset.v), was = prayed(day, k); setPray(day, k, was === v || (v === 1 && was === 3) ? null : v); },
+    'pray-rest': (el) => { const d = el.dataset.day; PRAY.forEach((k) => { if (prayed(d, k) == null) hset(d, `rt:pray:${k}`, 1); }); save(); rerender(); },
+    'pray-day': (el) => { prayDay = el.dataset.day; if (prayDay === todayKey()) prayMon = 0; rerender(); },
+    'pray-month': (el) => { prayMon = Math.min(0, prayMon + Number(el.dataset.n)); rerender(); },
+    'pray-made': (el) => { const k = el.dataset.k, d = prayOwed()[k][0]; if (!d) return; setPray(d, k, 3); toast(`${PRAY_NAME[k]} of ${fmtShort(fromKey(d))} made up`); },
     'fast-toggle': () => { const on = !(rcfg() || {}).on; setCfg({ on }); toast(on ? 'Ramadan mode is on' : 'Ramadan mode is off'); },
     'fast-shift': (el) => setCfg({ shift: Number(el.dataset.n) }),
     'fast-mark': (el) => { const v = Number(el.dataset.v), d = el.dataset.day; setFast(d, hget(d, 'fast') === v ? null : v); },
@@ -381,6 +450,6 @@ window.PF_PLUS = (() => {
     'ph-date': async (el) => { const s = shots.find((x) => x.id === el.dataset.id), d = $('#phD').value; if (!s || !d || d > todayKey()) { toast('Pick a day up to today.'); return; } await tx('readwrite', (st) => st.put({ ...s, day: d })); closeSheet(); await loadShots(); },
     'ph-del': (el) => { const id = el.dataset.id; askConfirm({ title: 'Delete this photo?', text: 'It is only on this device, so it cannot be brought back.', ok: 'Delete photo', cancel: 'Keep it', danger: true }, async () => { await tx('readwrite', (s) => s.delete(id)); if (urls[id]) { URL.revokeObjectURL(urls[id]); delete urls[id]; } await loadShots(); toast('Photo deleted'); }); },
   };
-  return { views: { report: viewReport, fasting: viewFasting, records: viewRecords, photos: viewPhotos }, actions,
-    fastDay, fastCard, isFast, fastTimes, dryAt, ramadan, owed, week, focus, reportBanner, amount, est1, bestSet, beats, records, volume, wipePhotos };
+  return { views: { report: viewReport, fasting: viewFasting, prayers: viewPrayers, records: viewRecords, photos: viewPhotos }, actions,
+    prayCard, prayCount, prayStreak, prayOwed, fastDay, fastCard, isFast, fastTimes, dryAt, ramadan, owed, week, focus, reportBanner, amount, est1, bestSet, beats, records, volume, wipePhotos };
 })();

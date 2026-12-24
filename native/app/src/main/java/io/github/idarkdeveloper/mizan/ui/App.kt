@@ -185,7 +185,7 @@ private fun ComingSoon(name: String) {
     ) {
         Text(name, style = MaterialTheme.typography.displaySmall, color = Garden.Text)
         Text(
-            "This part is still being rebuilt. Use the current Mizan app for it until then.",
+            "This part isn't in the app yet. Use the Mizan website for it until then.",
             color = Garden.Muted, textAlign = TextAlign.Center, modifier = Modifier.padding(top = 8.dp),
         )
     }

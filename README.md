@@ -45,7 +45,7 @@ streak.
 The old standalone tracker (`tracker.html`) now redirects to the Track tab. Its saved profile, steps, sleep and meals are imported once, automatically, the first time Mizan opens on that device.
 
 
-## Android app: Mizan Native
+## Android app
 
 A website can't read Health Connect, so there is also an Android app, written in Kotlin and Compose, in `native/`.
 It reads steps, sleep, weight, body fat and workouts that Samsung Health and a Galaxy Watch put into Health Connect, sends real
@@ -62,7 +62,7 @@ and allow installing from your browser. Then More → Profile & settings → Acc
 
 **The first Android app** (`pulsefit.apk`, a Capacitor shell around this site) was removed on 24 December 2026; its source is in the git
 history before that date. Copies still installed load this site, so `app.js` keeps its bridge code and `vendor/capacitor-8.6.0.js`,
-and Today shows how to move to Mizan Native.
+and Today shows how to move to the new app. The APK file and release tag stay `mizan-native.apk` and `native`: installed copies look for updates there.
 
 ## Project structure
 

@@ -1,4 +1,4 @@
-# Mizan Native: the Kotlin rewrite, stage by stage
+# Mizan for Android: the Kotlin rewrite, stage by stage
 
 The web app stays live until this app has caught up. Data keys match the web app (`"YYYY-MM-DD|field"` log, `life` map) so sync can be added without converting anything.
 

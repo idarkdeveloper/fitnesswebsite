@@ -1,5 +1,5 @@
 <resources>
-    <string name="app_name">Mizan Native</string>
+    <string name="app_name">Mizan</string>
     <string name="widget_title">Day streak</string>
     <string name="widget_description">Your streak and today\'s session</string>
 </resources>

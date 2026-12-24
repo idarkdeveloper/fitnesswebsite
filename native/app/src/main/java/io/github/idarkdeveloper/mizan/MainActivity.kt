@@ -11,6 +11,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.lifecycle.lifecycleScope
+import io.github.idarkdeveloper.mizan.data.AppLock
 import io.github.idarkdeveloper.mizan.data.Cloud
 import io.github.idarkdeveloper.mizan.data.Content
 import io.github.idarkdeveloper.mizan.data.Sync
@@ -37,6 +38,7 @@ class MainActivity : ComponentActivity() {
         enableEdgeToEdge()
         // One Store for the whole process, so a sync that is still running writes to the same data the screens show.
         store = shared ?: Store(applicationContext).also { shared = it }
+        Garden.use(store.theme)      // also for the lock screen, which may be drawn first
         content = Content(applicationContext)
         io.github.idarkdeveloper.mizan.data.RoomMeter.load(applicationContext)
         if (savedInstanceState == null) { openTab = tabOf(intent); signInFrom(intent); privacyFrom(intent); SharedReport.accept(this, intent) }
@@ -47,8 +49,23 @@ class MainActivity : ComponentActivity() {
         if (Build.VERSION.SDK_INT >= 33 && (r.daily.enabled || r.plan.enabled || r.water.enabled) && store.firstNotificationAsk())
             requestPermissions(arrayOf(Manifest.permission.POST_NOTIFICATIONS), 1)
         setContent { Garden.use(store.theme); MizanTheme { MizanApp(store, content, openTab) { openTab = null } } }
+        guard()
         firstResume = savedInstanceState == null
         if (savedInstanceState == null) sync(2000)     // a little later: the first screen adds the starter foods
+    }
+
+    /** App lock: nothing is drawn until you are let in, and the list of recent apps never shows a picture of a locked app's data. */
+    private fun guard(): Boolean {
+        val locked = AppLock.needed(this)
+        window.decorView.visibility = if (locked) android.view.View.INVISIBLE else android.view.View.VISIBLE
+        if (Build.VERSION.SDK_INT >= 33) setRecentsScreenshotEnabled(!AppLock.on)
+        else if (AppLock.on) window.addFlags(android.view.WindowManager.LayoutParams.FLAG_SECURE) else window.clearFlags(android.view.WindowManager.LayoutParams.FLAG_SECURE)
+        return locked
+    }
+
+    override fun onStart() {
+        super.onStart()
+        if (guard()) startActivity(LockActivity.intent(this, confirm = false)) else AppLock.entered()
     }
 
     /** Two-way sync, only when you switched it on in Account and are signed in. */
@@ -71,6 +88,7 @@ class MainActivity : ComponentActivity() {
     /** Coming back to the app: pick up a glass added from the notification, and fresh numbers from Health Connect. */
     override fun onResume() {
         super.onResume()
+        guard()      // the lock may just have been switched on or off in Profile
         store.reload()
         DayWidget.refresh(this)
         io.github.idarkdeveloper.mizan.data.RoomMeter.refresh(applicationContext, store)
@@ -88,7 +106,7 @@ class MainActivity : ComponentActivity() {
     /** Gone to the background: send the changes (when syncing is on). */
     override fun onStop() {
         super.onStop()
-        if (!isChangingConfigurations) sync(1000)
+        if (!isChangingConfigurations) { AppLock.left(); sync(1000) }
     }
 
     override fun onNewIntent(intent: Intent) {

@@ -5,6 +5,8 @@
     <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
     <!-- "Deliver reminders on time": only used once you switch on Alarms and reminders for Mizan -->
     <uses-permission android:name="android.permission.SCHEDULE_EXACT_ALARM" />
+    <!-- App lock: asks Android to check your fingerprint or face. Granted without a question -->
+    <uses-permission android:name="android.permission.USE_BIOMETRIC" />
     <!-- The buzz at the end of a rest -->
     <uses-permission android:name="android.permission.VIBRATE" />
     <!-- Prayer times "Use my location": a rough position is enough, and only when you press the button -->
@@ -64,6 +66,11 @@
                 <action android:name="androidx.health.ACTION_SHOW_PERMISSIONS_RATIONALE" />
             </intent-filter>
         </activity>
+        <!-- App lock: only Mizan itself can open this screen -->
+        <activity
+            android:name=".LockActivity"
+            android:exported="false"
+            android:launchMode="singleTop" />
         <!-- The same, for Android 14 and newer -->
         <activity-alias
             android:name="ViewPermissionUsageActivity"

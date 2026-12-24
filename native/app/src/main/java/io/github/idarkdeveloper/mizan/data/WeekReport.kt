@@ -17,6 +17,8 @@ data class WeekData(
     /** Seven values per field ("steps", "sleep", "water"), null where nothing is logged or the day is still to come. */
     val bars: Map<String, List<Double?>>,
     val kcal: Double?, val protein: Double?, val mood: Double?, val habits: List<Habit>, val trained: Int, val planned: Int, val fasts: Int,
+    /** Today is in this week and its session can still be done. */
+    val open: Boolean = false,
 )
 
 data class WeekGoals(val steps: Double, val sleep: Double, val water: Double)
@@ -30,7 +32,7 @@ data class Report(
     val heading: String, val range: String, val rangeNote: String, val any: Boolean, val focusTitle: String, val focusText: String, val cards: List<ReportCard>,
 )
 
-private val DAY_NAMES = listOf("Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday")
+internal val DAY_NAMES = listOf("Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday")
 private val MOOD_WORDS = listOf("Rough", "Low", "Okay", "Good", "Great")
 private val MONTH_SHORT = listOf("Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec")
 
@@ -74,6 +76,7 @@ fun weekData(store: Store, mon: String, today: String, planned: (String) -> Bool
         listOf("steps", "sleep", "water").associateWith(::vals),
         mean(food.map { it.first }), mean(food.map { it.second }), mean(moods), habits,
         all.count { it in trainedDays }, all.count(planned), days.count { store.get(it, "fast").let { v -> v == 1f || v == 3f } },
+        today in all && planned(today) && today !in trainedDays,
     )
 }
 
@@ -152,7 +155,10 @@ fun weekReport(store: Store, today: String, off: Int, planned: (String) -> Boole
         when {
             w.trained >= w.planned -> "Every planned session done."
             w.over -> "${plural(w.planned - w.trained, "planned session")} missed."
-            w.n == 7 -> "${plural(w.planned - w.trained, "planned session")} not done."
+            w.n == 7 -> {
+                val missed = w.planned - w.trained - (if (w.open) 1 else 0)
+                listOfNotNull(if (missed > 0) "${plural(missed, "planned session")} missed." else null, if (w.open) "Today's is still open." else null).joinToString(" ")
+            }
             else -> "${w.planned - w.trained} still to go this week."
         },
     )

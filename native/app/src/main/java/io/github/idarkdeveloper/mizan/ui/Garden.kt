@@ -10,6 +10,7 @@ import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.wrapContentWidth
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
@@ -104,12 +105,15 @@ internal fun GardenHero(name: String, plants: List<Pair<String, Float>>, streak:
                 .clickable(role = Role.Button, onClick = onStreak).semantics(mergeDescendants = true) { contentDescription = "$streak day streak" }.padding(horizontal = 12.dp),
             contentAlignment = Alignment.Center,
         ) { Text("🔥 $streak", color = Color.White, fontWeight = FontWeight.Bold, modifier = Modifier.clearAndSetSemantics { }) }
-        Row(Modifier.align(Alignment.BottomCenter).fillMaxWidth().padding(bottom = 10.dp)) {
-            plants.forEach { (label, _) ->
+        // many plants: names take turns on two lines, so none runs into the next
+        val two = plants.size > 6
+        Row(Modifier.align(Alignment.BottomCenter).fillMaxWidth().padding(start = plantInset(plants.size).dp, end = plantInset(plants.size).dp, bottom = if (two) 6.dp else 10.dp)) {
+            plants.forEachIndexed { i, (label, _) ->
                 // the Care plant opens "Self-care & home" (underlined, so it reads as a link)
                 val care = label == "Care"
                 Box(Modifier.weight(1f).heightIn(min = 48.dp).then(if (care) Modifier.clickable(onClickLabel = "Open Self-care & home", role = Role.Button, onClick = onCare) else Modifier), contentAlignment = Alignment.BottomCenter) {
-                    Text(label, color = Color.White, fontSize = if (plants.size > 6) 11.sp else 13.sp, fontWeight = FontWeight.SemiBold, textAlign = TextAlign.Center, maxLines = 1, textDecoration = if (care) TextDecoration.Underline else null)
+                    Text(label, color = Color.White, fontSize = 13.sp, lineHeight = 16.sp, fontWeight = FontWeight.SemiBold, textAlign = TextAlign.Center, maxLines = 1, softWrap = false,
+                        modifier = if (two) Modifier.padding(bottom = if (i % 2 == 0) 17.dp else 0.dp).wrapContentWidth(unbounded = true) else Modifier, textDecoration = if (care) TextDecoration.Underline else null)
                 }
             }
         }
@@ -143,9 +147,12 @@ private fun DrawScope.garden(sky: Sky, w: Float, grown: List<Float>, rise: Float
     drawPath(hill(232f, 200 * s, 208f, 420 * s, 226f, 216f), if (night) Color(0xFF27324A) else Color(0xFF3F6B5A))
     drawPath(hill(252f, 260 * s, 238f, 520 * s, 250f, 246f), if (night) Color(0xFF1E2A3C) else Color(0xFF2F5648))
     if (grown.isEmpty()) return
-    val slot = w / grown.size
-    grown.forEachIndexed { i, p -> plant(i, slot * (i + 0.5f), p.coerceIn(0f, 1f), rise, TONES[i % TONES.size]) }
+    val side = plantInset(grown.size); val slot = (w - 2 * side) / grown.size
+    grown.forEachIndexed { i, p -> plant(i, side + slot * (i + 0.5f), p.coerceIn(0f, 1f), rise, TONES[i % TONES.size]) }
 }
+
+/** Room at both sides for the first and last name when there are many plants. */
+private fun plantInset(n: Int): Float = if (n > 6) 12f else 0f
 
 private fun DrawScope.plant(i: Int, x: Float, p: Float, rise: Float, tone: Color) {
     val g = 250f; val h = (28 + 46 * p) * (0.4f + 0.6f * rise); val top = g - h

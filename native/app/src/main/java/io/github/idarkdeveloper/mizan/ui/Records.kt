@@ -48,7 +48,7 @@ internal fun RecordsScreen(t: Training, openExercise: (String) -> Unit, back: ()
             RowGroup(page.news.map { n -> { ListRow(n.name, n.sub, leading = { IconBadge(Icons.Outlined.EmojiEvents) }) { Text(n.big, color = Garden.Text, fontWeight = FontWeight.Bold) } } })
         }
         page.moved?.let { m ->
-            FigureCard("Weight moved this week", m.big, m.sub) {
+            FigureCard(m.title, m.big, m.sub) {
                 // eight dates do not fit under eight bars on a phone: every other one, ending with this week
                 SmallBars(m.weeks.map { it.kg }, null, m.labels.mapIndexed { i, x -> if (i % 2 == 1) x else "" }, m.spoken) { it == m.weeks.size - 1 }
             }

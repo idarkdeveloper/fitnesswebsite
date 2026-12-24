@@ -30,6 +30,8 @@
     const W = Math.max(280, Math.round(opt.width || 360)), s = W / 800, hour = opt.hour ?? new Date().getHours();
     const { name, c } = sky(hour), night = name === 'night', low = name === 'dawn' || name === 'dusk';
     const n = items.length, xs = items.map((_, i) => (n === 1 ? W / 2 : 40 + i * ((W - 80) / (n - 1))));
+    // Many plants on a narrow screen: names take turns on two lines, so none runs into the next.
+    const gap = n > 1 ? (W - 80) / (n - 1) : W, two = gap < 46, size = gap < 30 ? 12 : 13;
     const done = items.filter((it) => it.p >= 1).length;
     const stars = night ? Array.from({ length: Math.round(34 * Math.max(0.5, s)) }, (_, i) => `<circle cx="${(i * 197) % W}" cy="${(i * 71) % 150}" r="${i % 3 ? 1 : 1.6}" fill="#fff" opacity="${0.35 + (i % 5) * 0.12}"/>`).join('') : '';
     const orb = night ? `<circle class="orb" cx="${W - 60}" cy="150" r="18" fill="#f4edf8"/><circle cx="${W - 66}" cy="145" r="3.5" fill="#d8cfe6"/>`
@@ -43,7 +45,7 @@
       <path d="M0 232 Q${200 * s} 208 ${420 * s} 226 T${W} 216 V300 H0z" fill="${night ? '#27324a' : '#3f6b5a'}"/>
       <path d="M0 252 Q${260 * s} 238 ${520 * s} 250 T${W} 246 V300 H0z" fill="${night ? '#1e2a3c' : '#2f5648'}"/>
       ${items.map((it, i) => plant(i, xs[i], Math.min(1, Math.max(0, it.p)), it.tone || TONES[i % TONES.length], `${opt.grow ? 'grow' : ''} ${(opt.bloomed || []).includes(it.label) ? 'bloom' : ''}`)).join('')}
-      ${items.map((it, i) => `<text x="${xs[i]}" y="282" text-anchor="middle" font-size="13" font-weight="600" fill="#ffffff">${esc(it.label)}</text>`).join('')}
+      ${items.map((it, i) => `<text x="${xs[i]}" y="${two ? (i % 2 ? 289 : 272) : 282}" text-anchor="middle" font-size="${size}" font-weight="600" fill="#ffffff">${esc(it.label)}</text>`).join('')}
     </svg>`;
   }
 

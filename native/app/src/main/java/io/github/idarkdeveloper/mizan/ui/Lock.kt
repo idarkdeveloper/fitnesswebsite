@@ -94,7 +94,7 @@ internal fun LockPage(back: () -> Unit) {
     if (AppLock.on) Panel {
         Text("Ask again", color = Garden.Text, fontWeight = FontWeight.Bold)
         Text("How long you can be away from Mizan first.", color = Garden.Muted, fontSize = 14.sp)
-        FlowRow(Modifier.padding(top = 8.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        FlowRow(Modifier.padding(top = 8.dp), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             AppLock.CHOICES.forEach { (n, label) ->
                 FilterChip(selected = AppLock.after == n, onClick = { AppLock.changeAfter(context, n) }, label = { Text(label) }, modifier = Modifier.heightIn(min = 48.dp),
                     leadingIcon = if (AppLock.after == n) { { Icon(Icons.Outlined.Check, contentDescription = null, modifier = Modifier.size(18.dp)) } } else null)

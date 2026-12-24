@@ -78,6 +78,9 @@ const ICONS = {
   external: G('M200-120q-33 0-56.5-23.5T120-200v-560q0-33 23.5-56.5T200-840h240q17 0 28.5 11.5T480-800q0 17-11.5 28.5T440-760H200v560h560v-240q0-17 11.5-28.5T800-480q17 0 28.5 11.5T840-440v240q0 33-23.5 56.5T760-120H200Zm560-584L416-360q-11 11-28 11t-28-11q-11-11-11-28t11-28l344-344H600q-17 0-28.5-11.5T560-800q0-17 11.5-28.5T600-840h200q17 0 28.5 11.5T840-800v200q0 17-11.5 28.5T800-560q-17 0-28.5-11.5T760-600v-104Z'),   // open_in_new
   sparkle: G('m706-706-70-32q-6-3-8.5-8t-2.5-10q0-5 2.5-10t8.5-8l70-32 32-70q3-6 8-9t10-3q5 0 10 3t8 9l32 70 70 32q6 3 9 8t3 10q0 5-3 10t-9 8l-70 32-32 70q-3 6-8 8.5t-10 2.5q-5 0-10-2.5t-8-8.5l-32-70ZM260-380l-160-73q-9-4-13-11.5T83-480q0-8 4-15.5t13-11.5l160-73 73-160q4-9 11.5-13t15.5-4q8 0 15.5 4t11.5 13l73 160 160 73q9 4 13 11.5t4 15.5q0 8-4 15.5T620-453l-160 73-73 160q-4 9-11.5 13t-15.5 4q-8 0-15.5-4T333-220l-73-160Zm100 26 40-86 86-40-86-40-40-86-40 86-86 40 86 40 40 86Zm350 204-70-32q-6-3-9-8t-3-10q0-5 3-10t9-8l70-32 32-70q3-6 8-9t10-3q5 0 10 3t8 9l32 70 70 32q6 3 9 8t3 10q0 5-3 10t-9 8l-70 32-32 70q-3 6-8 9t-10 3q-5 0-10-3t-8-9l-32-70ZM360-480Z'),   // auto_awesome
   moon: G('M484-80q-84 0-157.5-32t-128-86.5Q144-253 112-326.5T80-484q0-128 72-232t193-146q22-8 41 5.5t18 36.5q-3 85 27 162t90 137q60 60 137 90t162 27q26-1 38.5 17.5T863-345q-44 120-147.5 192.5T484-80Zm0-80q88 0 163-44t118-121q-86-8-163-43.5T464-465q-61-61-97-138t-43-163q-77 43-120.5 118.5T160-484q0 135 94.5 229.5T484-160Zm-20-305Z'),   // bedtime
+  camera: G('M479.5-267q72.5 0 121.5-49t49-121.5q0-72.5-49-121T479.5-607q-72.5 0-121 48.5t-48.5 121q0 72.5 48.5 121.5t121 49Zm0-60q-47.5 0-78.5-31.5t-31-79q0-47.5 31-78.5t78.5-31q47.5 0 79 31t31.5 78.5q0 47.5-31.5 79t-79 31.5ZM140-120q-24 0-42-18t-18-42v-513q0-23 18-41.5t42-18.5h147l55-66q8-11 20-16t26-5h184q14 0 26 5t20 16l55 66h147q23 0 41.5 18.5T880-693v513q0 24-18.5 42T820-120H140Zm0-60h680v-513H645l-73-87H388l-73 87H140v513Zm340-257Z'),   // photo_camera
+  wallet: G('M180-233v53-600 547Zm0 113q-24.75 0-42.37-17.63Q120-155.25 120-180v-600q0-24.75 17.63-42.38Q155.25-840 180-840h600q24.75 0 42.38 17.62Q840-804.75 840-780v134h-60v-134H180v600h600v-133h60v133q0 24.75-17.62 42.37Q804.75-120 780-120H180Zm358-173q-30.52 0-52.26-21.44Q464-335.89 464-366v-227q0-30.11 21.74-51.56Q507.48-666 538-666h270q30.53 0 52.26 21.44Q882-623.11 882-593v227q0 30.11-21.74 51.56Q838.53-293 808-293H538Zm284-60v-253H524v253h298Zm-124.5-81.96Q716-453.92 716-481q0-26.25-19-44.63Q678-544 652-544t-45 18.37q-19 18.38-19 44.63 0 27.08 18.74 46.04Q625.47-416 652.24-416q26.76 0 45.26-18.96Z'),   // account_balance_wallet
+  note: G('M180-180h400v-170q0-12.75 8.63-21.38Q597.25-380 610-380h170v-400H180v600Zm0 60q-24.75 0-42.37-17.63Q120-155.25 120-180v-600q0-24.75 17.63-42.38Q155.25-840 180-840h600q24.75 0 42.38 17.62Q840-804.75 840-780v395q0 12.44-5 23.72T822-342L618-138q-8 8-19.28 13-11.28 5-23.72 5H180Zm260-300H330q-12.75 0-21.37-8.68-8.63-8.67-8.63-21.5 0-12.82 8.63-21.32 8.62-8.5 21.37-8.5h110q12.75 0 21.38 8.68 8.62 8.67 8.62 21.5 0 12.82-8.62 21.32-8.63 8.5-21.38 8.5Zm190-160H330q-12.75 0-21.37-8.68-8.63-8.67-8.63-21.5 0-12.82 8.63-21.32 8.62-8.5 21.37-8.5h300q12.75 0 21.38 8.68 8.62 8.67 8.62 21.5 0 12.82-8.62 21.32-8.63 8.5-21.38 8.5ZM180-180v-600 600Z'),   // sticky_note_2
   chart: G('M108-255q-12-12-11.5-28.5T108-311l211-214q23-23 57-23t57 23l103 104 208-206h-64q-17 0-28.5-11.5T640-667q0-17 11.5-28.5T680-707h160q17 0 28.5 11.5T880-667v160q0 17-11.5 28.5T840-467q-17 0-28.5-11.5T800-507v-64L593-364q-23 23-57 23t-57-23L376-467 164-255q-11 11-28 11t-28-11Z'),   // trending_up
   scale: G('M480-480q50 0 85-35t35-85q0-50-35-85t-85-35q-50 0-85 35t-35 85q0 50 35 85t85 35Zm-74-106q-6-6-6-14t6-14q6-6 14-6t14 6q6 6 6 14t-6 14q-6 6-14 6t-14-6Zm60 0q-6-6-6-14t6-14q6-6 14-6t14 6q6 6 6 14t-6 14q-6 6-14 6t-14-6Zm60 0q-6-6-6-14t6-14q6-6 14-6t14 6q6 6 6 14t-6 14q-6 6-14 6t-14-6ZM200-120q-33 0-56.5-23.5T120-200v-560q0-33 23.5-56.5T200-840h560q33 0 56.5 23.5T840-760v560q0 33-23.5 56.5T760-120H200Zm0-80h560v-560H200v560Zm0-560v560-560Z'),   // monitor_weight
   steps: G('M216-580q39 0 74 14t64 41l382 365h24q17 0 28.5-11.5T800-200q0-8-1.5-17T788-235L605-418l-71-214-74 18q-38 10-69-14t-31-63v-84l-28-14-154 206q-1 1-1 1.5t-1 1.5h40Zm0 80h-46q3 7 7.5 13t10.5 11l324 295q11 11 25 16t29 5h54L299-467q-17-17-38.5-25t-44.5-8ZM566-80q-30 0-57-11t-50-31L134-417q-46-42-51.5-103T114-631l154-206q17-23 45.5-30.5T368-861l28 14q21 11 32.5 30t11.5 42v84l74-19q30-8 58 7.5t38 44.5l65 196 170 170q20 20 27.5 43t7.5 49q0 50-35 85t-85 35H566Z'),   // steps
@@ -734,6 +737,11 @@ function bootDone() {
   b.classList.add('out');
   setTimeout(() => b.remove(), reducedMotion() ? 0 : 240);
 }
+/** The bar's small title says where you are; when the page heading says the same words, once is enough. */
+function oneTitle(v) {
+  const t = v.querySelector('.topbar .title'), h = v.querySelector('h1');
+  if (t && h && t.textContent.trim() === h.textContent.trim()) t.textContent = '';
+}
 function render() {
   const r = parseRoute();
   const view = VIEWS[r.name] || VIEWS.today;
@@ -755,6 +763,7 @@ function render() {
   if (!skShown) afterRender(r);
   animateChanges(sameRoute && !skShown);
   slideSegments();
+  oneTitle($('#view'));
   wireTabs($('#view'));
   if (pendingSummary) { const s = pendingSummary; pendingSummary = null; showSummary(s); }
 }
@@ -958,7 +967,7 @@ const routineShort = (r) => r.name.replace(/\s*Routine$/i, '');
 const MEAL_SLOTS = ['Breakfast', 'Lunch', 'Dinner', 'Snack'];
 const planLogged = (key, label) => state.meals.some((m) => m.day === key && m.name.startsWith(label + ':'));
 /** "✓ Logged" on a plan meal: tap it to remove that logged meal again (with Undo). */
-const loggedBtn = (key, label) => `<button class="logged" data-action="plan-unlog" data-day="${key}" data-label="${esc(label)}" aria-label="${esc(label)} logged. Remove it">${icon('check', 'class="icon-sm"')} Logged ${icon('x', 'class="icon-sm unlog-x"')}</button>`;
+const loggedBtn = (key, label, name = label) => `<button class="logged" data-action="plan-unlog" data-day="${key}" data-label="${esc(label)}" aria-label="${esc(name)} logged. Remove it">${icon('check', 'class="icon-sm"')} Logged ${icon('x', 'class="icon-sm unlog-x"')}</button>`;
 
 /** Level states for a progression: done levels, the working level, the rest. */
 const levelStates = (p) => [0, 1, 2].map((i) => (levelDone(p.id) > i ? 'done' : i === workingLevel(p.id) - 1 ? 'cur' : 'off'));
@@ -1834,9 +1843,9 @@ function macroTiles(day, T, protein) {
 function planTicks(day) {
   if (!window.PF_MEALS) return '';
   const di = planIdx(day), wk = weekStart(day), dm = dayInfo(di, wk).meals;
-  return `<ul class="meal-ticks mt-3" aria-label="Today's meals">${dm.map((m, j) => {
+  return `<ul class="meal-ticks mt-3" aria-label="Today's meals">${shownMeals(day, dm).map(({ m, j, name }) => {
     const ok = planLogged(day, m.label);
-    return `<li class="${ok ? 'done' : ''}">${ok ? `<span class="rt-tick sm on" aria-label="${m.label} logged">${icon('check')}</span>` : `<button class="rt-tick sm" data-action="plan-log" data-day="${di}" data-wk="${wk}" data-m="${j}" aria-label="Log ${m.label.toLowerCase()}"></button>`}<span class="grow"><b>${m.label}</b><span class="small muted d-block">${esc(m.text.length > 38 ? m.text.slice(0, 37) + '…' : m.text)}</span></span><span class="small muted nowrap">${nf(m.kcal)} kcal</span></li>`;
+    return `<li class="${ok ? 'done' : ''}">${ok ? `<span class="rt-tick sm on" aria-label="${name} logged">${icon('check')}</span>` : `<button class="rt-tick sm" data-action="plan-log" data-day="${di}" data-wk="${wk}" data-m="${j}" aria-label="Log ${name.toLowerCase()}"></button>`}<span class="grow"><b>${name}</b><span class="small muted d-block">${esc(m.text.length > 38 ? m.text.slice(0, 37) + '…' : m.text)}</span></span><span class="small muted nowrap">${nf(m.kcal)} kcal</span></li>`;
   }).join('')}</ul>`;
 }
 /** Today card: fat, sugar and salt so far against the daily amounts, and a link to the full list. */
@@ -1878,8 +1887,8 @@ function trackFoodCard(day, T, thisDay) {
       ${repeatDayBtn(day)}
       ${meals.length ? `<ul class="food-list mt-3">${meals.map((m) => `
         <li>
-          <span class="grow"><span class="fw-bold">${esc(m.name)}</span><span class="d-block muted small">${nf(m.kcal)} kcal${m.protein ? ` · ${nf(m.protein)} g protein` : ''}${nutLine(m)}</span></span>
-          <button class="icon-btn round bare" data-action="track-meal-del" data-id="${esc(m.id)}" aria-label="Delete ${esc(m.name)}">${icon('trash')}</button>
+          <span class="grow"><span class="fw-bold">${esc(foodName(m))}</span><span class="d-block muted small">${nf(m.kcal)} kcal${m.protein ? ` · ${nf(m.protein)} g protein` : ''}${nutLine(m)}</span></span>
+          <button class="icon-btn round bare" data-action="track-meal-del" data-id="${esc(m.id)}" aria-label="Delete ${esc(foodName(m))}">${icon('trash')}</button>
         </li>`).join('')}</ul>` : `<p class="muted small mt-3 m-0">No food logged ${thisDay} yet.</p>`}
     </section>`;
 }
@@ -2437,10 +2446,10 @@ function foodSheet() {
   let planRows = '';
   if (window.PF_MEALS) {
     const di = planIdx(day);
-    planRows = dayInfo(di, weekStart(day)).meals.map((m, j) => (planLogged(day, m.label) ? '' : `
-      <div class="plan-pick" data-name="${esc((m.label + ' ' + m.text).toLowerCase())}">
-        <span class="plan-k accent">${m.label}</span><span class="grow">${esc(m.text)}<span class="d-block small muted">${nf(m.kcal)} kcal · ${nf(m.protein)} g</span></span>
-        <button class="icon-btn round" data-action="plan-log" data-day="${di}" data-wk="${weekStart(day)}" data-m="${j}" aria-label="Log ${m.label.toLowerCase()} from the plan">${icon('plus')}</button>
+    planRows = shownMeals(day, dayInfo(di, weekStart(day)).meals).map(({ m, j, name }) => (planLogged(day, m.label) ? '' : `
+      <div class="plan-pick" data-name="${esc((name + ' ' + m.text).toLowerCase())}">
+        <span class="plan-k accent">${name}</span><span class="grow">${esc(m.text)}<span class="d-block small muted">${nf(m.kcal)} kcal · ${nf(m.protein)} g</span></span>
+        <button class="icon-btn round" data-action="plan-log" data-day="${di}" data-wk="${weekStart(day)}" data-m="${j}" aria-label="Log ${name.toLowerCase()} from the plan">${icon('plus')}</button>
       </div>`)).join('');
   }
   openSheet('Add food', `
@@ -2557,7 +2566,7 @@ function addMeal(name, kcal, protein, nut) {
   const id = newId('m');
   state.meals.push({ id, day: tKey(), at: new Date().toISOString(), name, kcal: Math.round(kcal), ...(protein ? { protein: Math.round(protein * 10) / 10 } : {}), ...(nutOf(nut) || {}) });
   save(); closeSheet(); rerender();
-  toast(`Added ${name} · ${nf(kcal)} kcal`, { label: 'Undo', run: () => { state.meals = state.meals.filter((x) => x.id !== id); save(); rerender(); toast('Removed'); } });
+  toast(`Added ${foodName({ name, day: tKey() })} · ${nf(kcal)} kcal`, { label: 'Undo', run: () => { state.meals = state.meals.filter((x) => x.id !== id); save(); rerender(); toast('Removed'); } });
 }
 
 /** Delete a logged food at once, with Undo (it goes back where it was). */
@@ -2567,7 +2576,7 @@ function deleteMeal(id, after) {
   const [m] = state.meals.splice(i, 1);
   save(); rerender(); if (after) after();
   // A new id on undo: if the delete already synced, its tombstone would otherwise drop the restored item again.
-  toast(`Deleted ${m.name}`, { label: 'Undo', run: () => { state.meals.splice(Math.min(i, state.meals.length), 0, { ...m, id: newId('m') }); save(); rerender(); if (after) after(); } });
+  toast(`Deleted ${foodName(m)}`, { label: 'Undo', run: () => { state.meals.splice(Math.min(i, state.meals.length), 0, { ...m, id: newId('m') }); save(); rerender(); if (after) after(); } });
 }
 
 /** Today's (or the chosen day's) food, each with a delete button. */
@@ -2580,8 +2589,8 @@ function mealsSheet() {
     <p class="small muted m-0 sheet-meta">${meals.length} ${meals.length === 1 ? 'item' : 'items'} · ${nf(total)} kcal</p>
     <ul class="food-list mt-3">${meals.map((m) => `
       <li>
-        <span class="grow"><span class="fw-bold">${esc(m.name)}</span><span class="d-block muted small">${nf(m.kcal)} kcal${m.protein ? ` · ${nf(m.protein)} g protein` : ''}${m.at ? ` · ${esc(time(m.at))}` : ''}</span></span>
-        <button class="icon-btn round bare" data-action="meal-del-sheet" data-id="${esc(m.id)}" aria-label="Delete ${esc(m.name)}">${icon('trash')}</button>
+        <span class="grow"><span class="fw-bold">${esc(foodName(m))}</span><span class="d-block muted small">${nf(m.kcal)} kcal${m.protein ? ` · ${nf(m.protein)} g protein` : ''}${m.at ? ` · ${esc(time(m.at))}` : ''}</span></span>
+        <button class="icon-btn round bare" data-action="meal-del-sheet" data-id="${esc(m.id)}" aria-label="Delete ${esc(foodName(m))}">${icon('trash')}</button>
       </li>`).join('')}</ul>
     <button class="btn ghost block mt-4" data-action="track-food">${icon('plus')} Add food</button>` : `
     <p class="muted m-0">Nothing logged yet.</p>
@@ -3850,6 +3859,22 @@ function goalPlanSheet() {
     <button class="btn ghost block mt-4" data-action="pick-routine">Strength routine: ${esc(routine().name)}</button>`);
 }
 
+/** A day's planned meals as they are shown: { m, j (its place in the plan), name, when }. On a fasting day they carry
+    the names, times and order Routine gives them (suhoor, iftar meal and so on); the plan itself keeps its own labels. */
+function shownMeals(day, meals) {
+  const list = meals.map((m, j) => ({ m, j, name: m.label, when: mealWhen(m), min: j }));
+  if (!window.PF_PLUS || !window.PF_PLUS.fastTimes(day)) return list;
+  const T = dayTimeline(day);
+  list.forEach((x) => { const it = T.find((i) => i.key === `meal:${x.m.label}`); if (it) Object.assign(x, { name: it.title, when: rtClock(it.min), min: it.min }); });
+  return list.sort((a, b) => a.min - b.min);
+}
+/** A logged food's name. A planned meal is stored as "Breakfast: …"; on a fasting day it reads "Suhoor: …". */
+function foodName(m) {
+  const label = MEAL_SLOTS.find((l) => m.name.startsWith(`${l}: `));
+  if (!label || !window.PF_PLUS || !window.PF_PLUS.fastTimes(m.day)) return m.name;
+  const it = dayTimeline(m.day).find((i) => i.key === `meal:${label}`);
+  return it ? it.title + m.name.slice(label.length) : m.name;
+}
 const mealWhen = (m) => (m.at ? `${m.at}${m.note ? ` · ${m.note}` : ''}${m.pack ? ' · lunchbox' : ''}` : '');
 
 /** Plan day i (0 = Monday) of the week starting on Monday `wk`. A new plan is generated for every week.
@@ -3972,10 +3997,10 @@ function planCard(key) {
     <section class="card mt-4" aria-labelledby="planH">
       <div class="row-between"><h2 class="h3" id="planH">Meal plan · ${PLAN_DAYS[i]}</h2><a class="link-btn small" href="#/plan">Week &amp; groceries</a></div>
       ${d.shift ? `<p class="small muted m-0 mt-1">${SHIFTS[d.shift].name}, ${SHIFTS[d.shift].hours}</p>` : ''}
-      <ul class="plan-list mt-3">${d.meals.map((m, j) => `
+      <ul class="plan-list mt-3">${shownMeals(key, d.meals).map(({ m, j, name, when }) => `
         <li>
-          <span class="grow"><span class="plan-k">${m.label}${m.at ? `<span class="plan-t">${mealWhen(m)}</span>` : ''}</span><span class="d-block">${esc(m.text)}</span><span class="d-block muted small">${nf(m.kcal)} kcal · ${nf(m.protein)} g protein</span></span>
-          ${planLogged(key, m.label) ? loggedBtn(key, m.label) : `<button class="btn subtle sm" data-action="plan-log" data-day="${i}" data-wk="${weekStart(key)}" data-m="${j}" aria-label="Log ${m.label.toLowerCase()} ${esc(onDayLabel())}">${icon('plus')} Log</button>`}
+          <span class="grow"><span class="plan-k">${name}${when ? `<span class="plan-t">${when}</span>` : ''}</span><span class="d-block">${esc(m.text)}</span><span class="d-block muted small">${nf(m.kcal)} kcal · ${nf(m.protein)} g protein</span></span>
+          ${planLogged(key, m.label) ? loggedBtn(key, m.label, name) : `<button class="btn subtle sm" data-action="plan-log" data-day="${i}" data-wk="${weekStart(key)}" data-m="${j}" aria-label="Log ${name.toLowerCase()} ${esc(onDayLabel())}">${icon('plus')} Log</button>`}
         </li>`).join('')}</ul>
       <p class="small m-0 mt-3">Plan: <b>${nf(d.kcal)} kcal</b> · <b>${nf(d.protein)} g protein</b>${T ? ` (your target ${nf(T.kcal)} kcal · ${T.protein} g)` : ''}.</p>
       ${upInfo ? `<p class="small muted m-0 mt-1">To reach your target, add: ${esc(topUpText(ups, d.subs))}. That's about +${nf(upInfo.kcal)} kcal, +${nf(upInfo.protein)} g protein.</p>` : ''}
@@ -4257,17 +4282,17 @@ VIEWS.plan = () => {
     const dayK = keyAdd(start, sel), fastT = window.PF_PLUS ? window.PF_PLUS.fastTimes(dayK) : null;
     const ups = topUps(d, T);
     const upInfo = ups.length ? mealInfo(ups, d.subs) : null;
-    const meals = d.meals.map((m, j) => {
+    const meals = shownMeals(dayK, d.meals).map(({ m, j, name, when }) => {
       const logged = isToday && planLogged(tk, m.label);
-      return `<li><span class="plan-k">${m.label}${m.at ? `<span class="plan-t">${mealWhen(m)}</span>` : ''}</span><span class="grow">${dishLinks(m, start)}<span class="d-block small muted">${nf(m.kcal)} kcal · ${nf(m.protein)} g protein</span></span>
-        ${isToday ? (logged ? loggedBtn(tk, m.label) : `<button class="btn subtle sm" data-action="plan-log" data-day="${sel}" data-wk="${start}" data-m="${j}" aria-label="Log ${m.label.toLowerCase()} today">${icon('plus')} Log</button>`) : ''}</li>`;
+      return `<li><span class="plan-k">${name}${when ? `<span class="plan-t">${when}</span>` : ''}</span><span class="grow">${dishLinks(m, start)}<span class="d-block small muted">${nf(m.kcal)} kcal · ${nf(m.protein)} g protein</span></span>
+        ${isToday ? (logged ? loggedBtn(tk, m.label, name) : `<button class="btn subtle sm" data-action="plan-log" data-day="${sel}" data-wk="${start}" data-m="${j}" aria-label="Log ${name.toLowerCase()} today">${icon('plus')} Log</button>`) : ''}</li>`;
     }).join('');
     const nextDays = [1, 2].map((n) => sel + n).filter((i) => i < 7).map((i) => {
       const x = dayInfo(i, start);
       return `<button class="card plan-mini mt-3" data-action="plan-sel" data-i="${i}">
         <span class="row-between"><span class="h3">${PLAN_DAYS[i]}</span><span class="small muted">${nf(x.kcal)} kcal · ${nf(x.protein)} g</span></span>
         ${x.shift ? `<span class="small muted">${SHIFTS[x.shift].name}, ${SHIFTS[x.shift].hours}</span>` : ''}
-        ${x.meals.map((m) => `<span class="pm"><span class="plan-k">${m.label}${m.at ? `<span class="plan-t">${m.at}</span>` : ''}</span><span>${esc(m.text)}</span></span>`).join('')}
+        ${shownMeals(keyAdd(start, i), x.meals).map(({ m, name, when }) => `<span class="pm"><span class="plan-k">${name}${when ? `<span class="plan-t">${m.at && when.startsWith(m.at) ? m.at : when}</span>` : ''}</span><span>${esc(m.text)}</span></span>`).join('')}
       </button>`;
     }).join('');
     const wsh = shiftForWeek(start);

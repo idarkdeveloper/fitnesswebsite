@@ -1,5 +1,6 @@
 package io.github.idarkdeveloper.mizan.ui
 
+import io.github.idarkdeveloper.mizan.data.shownMeals
 import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.text.buildAnnotatedString
@@ -212,9 +213,9 @@ private fun WeekPlan(store: Store, content: Content, today: String, start: Strin
         if (t != null) Text("Target ${thousands(t.kcal)} kcal · ${t.protein} g protein", color = Garden.Muted, fontSize = 14.sp)
         if (shift != null) Text("${shift.name}, ${shift.hours} with travel · break ${shift.pause}", color = Garden.Text, fontSize = 14.sp)
         store.fastTimes(content, day)?.let { FastNote(it, onRoutine) }
-        meals.forEach { m ->
+        shownMeals(store, content, day, meals).forEach { (m, name, whenText) ->
             Spacer(Modifier.height(14.dp))
-            Text(m.slot + (if (m.whenText.isEmpty()) "" else " · ${m.whenText}"), color = Garden.Apricot, fontWeight = FontWeight.Bold, fontSize = 14.sp)
+            Text(name + (if (whenText.isEmpty()) "" else " · $whenText"), color = Garden.Apricot, fontWeight = FontWeight.Bold, fontSize = 14.sp)
             FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp), modifier = Modifier.padding(top = 4.dp)) {
                 m.dishes.forEach { (dish, n) ->
                     Text(qtyName(n, dish.name), color = Garden.Text, modifier = Modifier.clip(RoundedCornerShape(12.dp)).border(BorderStroke(1.dp, Garden.Border), RoundedCornerShape(12.dp))
@@ -223,7 +224,7 @@ private fun WeekPlan(store: Store, content: Content, today: String, start: Strin
             }
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Text("${thousands(m.kcal)} kcal · ${thousands(m.protein)} g protein", color = Garden.Muted, fontSize = 14.sp, modifier = Modifier.weight(1f))
-                if (isToday) LogButton(store, content, day, m)
+                if (isToday) LogButton(store, content, day, m, name)
             }
         }
     }
@@ -242,8 +243,8 @@ private fun WeekPlan(store: Store, content: Content, today: String, start: Strin
                 Text("${thousands(plans[i].sumOf { it.kcal })} kcal · ${thousands(plans[i].sumOf { it.protein })} g", color = Garden.Muted, fontSize = 14.sp)
             }
             shifts[i]?.let { Text("${it.name}, ${it.hours}", color = Garden.Muted, fontSize = 14.sp) }
-            plans[i].forEach { m ->
-                Text(m.slot + (m.at?.let { " · $it" } ?: ""), color = Garden.Apricot, fontSize = 13.sp, fontWeight = FontWeight.Bold, modifier = Modifier.padding(top = 8.dp))
+            shownMeals(store, content, days[i].toString(), plans[i]).forEach { (m, name, whenText) ->
+                Text(name + ((m.at?.takeIf { whenText.startsWith(it) } ?: whenText).let { if (it.isEmpty()) "" else " · $it" }), color = Garden.Apricot, fontSize = 13.sp, fontWeight = FontWeight.Bold, modifier = Modifier.padding(top = 8.dp))
                 Text(m.title, color = Garden.Text, fontSize = 14.sp)
             }
         }
@@ -288,9 +289,9 @@ private fun DayNavigator(day: String, today: String, onDay: (String) -> Unit) {
 
 /** "Log" on today's meals, or "Logged" to take it back. */
 @Composable
-private fun LogButton(store: Store, content: Content, day: String, m: PlannedMeal) {
+private fun LogButton(store: Store, content: Content, day: String, m: PlannedMeal, name: String) {
     val on = isDone(store, day, "meal:${m.slot}")
-    val label = if (on) "${m.slot} logged. Remove it" else "Log ${m.slot.lowercase()} today"
+    val label = if (on) "$name logged. Remove it" else "Log ${name.lowercase()} today"
     OutlinedButton(onClick = { toggleMeal(store, content, day, m.slot) }, modifier = Modifier.heightIn(min = 48.dp).semantics { contentDescription = label }) {
         Text(if (on) "✓ Logged ✕" else "+ Log", color = if (on) Garden.Leaf else Garden.Apricot, fontWeight = FontWeight.Bold)
     }

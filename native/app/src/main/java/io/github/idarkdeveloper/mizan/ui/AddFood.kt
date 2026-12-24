@@ -189,13 +189,13 @@ internal fun AddFoodScreen(store: Store, content: Content, day: String, scanned:
         GroupLabel("Recent")
         Chips { recent.forEach { m -> Chip("${m.str("name")} · ${thousands(m.optDouble("kcal", 0.0))}") { logFood(store, day, m.str("name"), m.optDouble("kcal", 0.0), protein(m), nutOf(m)); back() } } }
     }
-    val planned = content.meals(day, store).filter { !store.planLogged(day, it.slot) && hit("${it.slot} ${it.title}") }; shown += planned.size
+    val planned = io.github.idarkdeveloper.mizan.data.shownMeals(store, content, day).filter { !store.planLogged(day, it.meal.slot) && hit("${it.name} ${it.meal.title}") }; shown += planned.size
     if (planned.isNotEmpty()) {
         GroupLabel("From ${if (day == io.github.idarkdeveloper.mizan.data.todayKey()) "today's" else "this day's"} plan")
-        RowGroup(planned.map { m ->
+        RowGroup(planned.map { (m, name) ->
             {
-                ListRow(m.slot, "${m.title} · ${thousands(m.kcal)} kcal · ${thousands(m.protein)} g") {
-                    OutlinedButton(onClick = { toggleMeal(store, content, day, m.slot); back() }, modifier = Modifier.heightIn(min = 48.dp).semantics { contentDescription = "Log ${m.slot.lowercase()} from the plan" }) { Text("+") }
+                ListRow(name, "${m.title} · ${thousands(m.kcal)} kcal · ${thousands(m.protein)} g") {
+                    OutlinedButton(onClick = { toggleMeal(store, content, day, m.slot); back() }, modifier = Modifier.heightIn(min = 48.dp).semantics { contentDescription = "Log ${name.lowercase()} from the plan" }) { Text("+") }
                 }
             }
         })

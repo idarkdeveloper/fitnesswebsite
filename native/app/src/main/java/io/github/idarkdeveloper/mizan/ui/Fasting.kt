@@ -133,7 +133,7 @@ internal fun FastCard(store: Store, content: Content, day: String, onFasting: ()
                     Text(t.countdown(time.hour * 60 + time.minute), color = Garden.Muted, fontSize = 14.sp)
                 }
                 Times(t)
-                if (v != 3) FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                if (v != 3) FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     listOf(1 to "I fasted", 2 to "I can't fast today").forEach { (n, label) ->
                         FilterChip(selected = v == n, onClick = { mark(n) }, label = { Text(label) }, modifier = Modifier.heightIn(min = 48.dp),
                             leadingIcon = if (v == n) ({ Icon(Icons.Outlined.Check, contentDescription = null, Modifier.size(16.dp)) }) else null)
@@ -200,7 +200,7 @@ internal fun FastingScreen(store: Store, content: Content, back: () -> Unit, tod
         Text("${dateInFull(r.start)} to ${dateInFull(r.end)}, ${r.days} days, by the calculated calendar.", color = Garden.Text, fontSize = 14.sp, modifier = Modifier.padding(top = 12.dp))
         Text("Your mosque decides by the moon. Move the dates if it announced something else.", color = Garden.Muted, fontSize = 14.sp, modifier = Modifier.padding(top = 4.dp))
         val shift = store.ramadanShift()
-        FlowRow(Modifier.padding(top = 4.dp).semantics { contentDescription = "Start of Ramadan" }, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        FlowRow(Modifier.padding(top = 4.dp).semantics { contentDescription = "Start of Ramadan" }, horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             SHIFT_CHOICES.forEach { (n, label) ->
                 FilterChip(selected = shift == n, onClick = { store.setRamadan("shift" to n) }, label = { Text(label) }, modifier = Modifier.heightIn(min = 48.dp),
                     leadingIcon = if (shift == n) ({ Icon(Icons.Outlined.Check, contentDescription = null, Modifier.size(16.dp)) }) else null)
@@ -241,7 +241,7 @@ internal fun FastingScreen(store: Store, content: Content, back: () -> Unit, tod
         }
         Text((if (owed > 0) "Counted from the days marked not fasted." else "Nothing owed.") +
             " Fasting on another day, like a Monday or Thursday? Add it here and that day's plan moves too.", color = Garden.Muted, fontSize = 14.sp, modifier = Modifier.padding(top = 4.dp))
-        FlowRow(Modifier.padding(top = 8.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        FlowRow(Modifier.padding(top = 8.dp), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             listOf(today to "Today", LocalDate.parse(today).plusDays(1).toString() to "Tomorrow").forEach { (k, word) ->
                 if (!(now && k <= r.end)) {
                     val added = store.fastMark(k) == 3

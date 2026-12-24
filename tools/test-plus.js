@@ -63,6 +63,31 @@ const BASE = process.env.BASE || 'http://localhost:8765/index.html';
   await go('report'); const txt = await p.textContent('.page');
   assert(/1\.0 kg down from the week before/.test(txt), 'weight sentence'); assert(/4,300/.test(txt), 'steps'); n += 2;
 
+  // The same meal names everywhere on a fasting day, in the order they are eaten; the plan's own names on other days
+  const names = async (r, sel) => { await go(r); return p.$$eval(sel, (e) => e.map((x) => x.firstChild.textContent)); };
+  const fastNames = await p.evaluate(() => dayTimeline('2027-02-10').filter((i) => i.meal).map((i) => i.title));
+  assert(fastNames.includes('Suhoor') && fastNames.includes('Iftar meal'), 'routine names'); n++;
+  ok('names on Today', await names('today', '.meal-ticks b'), fastNames);
+  ok('names under Meal', await names('meals', '.pt-list .plan-k, #panel-1 .plan-list .plan-k'), fastNames);
+  await go('today'); await p.click('.meal-ticks button'); await p.clock.runFor(300);
+  ok('first tick logs suhoor, stored as breakfast', await p.evaluate(() => [planLogged('2027-02-10', 'Breakfast'), foodName(state.meals[state.meals.length - 1]).split(':')[0]]), [true, 'Suhoor']);
+  await p.evaluate(() => { state.meals = []; state.hprofile.ramadan.on = false; save(); });
+  ok('names on another day', (await names('today', '.meal-ticks b')).slice().sort(), ['Breakfast', 'Dinner', 'Lunch', 'Snack']);
+  await p.evaluate(() => { state.hprofile.ramadan.on = true; save(); });
+
+  // Layout: plant names, exercise names, the side menu, and keyboard focus above the bottom bar
+  await p.evaluate(() => { ['Meditate', 'Quran', 'Stretch'].forEach((name, i) => { state.life[`hab:${i}`] = { id: `hab:${i}`, name, at: i }; }); state.trainingDays = [0, 1, 2, 3, 4, 5, 6]; save(); });
+  for (const width of [320, 360, 412]) { await p.setViewportSize({ width, height: 900 }); await go('today');
+    ok(`plant names apart at ${width}`, await p.evaluate(() => { const r = [...document.querySelectorAll('.garden-hero svg text')].map((e) => e.getBoundingClientRect()), h = document.querySelector('.garden-hero').getBoundingClientRect(); const hit = r.some((a, i) => r.some((b, j) => j > i && a.left < b.right && b.left < a.right && a.top + 2 < b.bottom && b.top + 2 < a.bottom)); return [r.length, hit, r.some((a) => a.left < h.left || a.right > h.right || a.bottom > h.bottom)]; }), [9, false, false]); }
+  await go('progress'); ok('exercise names in full', await p.$$eval('.lad-row .nm', (e) => [e.length > 30, e.filter((x) => x.scrollWidth > x.clientWidth).length]), [true, 0]);
+  await go('fasting'); const hidden = [];
+  for (let i = 0; i < 40; i++) { await p.keyboard.press('Tab'); await p.clock.runFor(50); const h = await p.evaluate(() => { const e = document.activeElement, q = e.getBoundingClientRect(), t = document.querySelector('.tabbar'); return !t.contains(e) && e !== document.body && e.id !== 'main' && q.bottom > t.getBoundingClientRect().top + 1 ? e.innerText : null; }); if (h) hidden.push(h); }
+  ok('focus never behind the bottom bar', hidden, []);
+  await go('records'); ok('one title', await p.$eval('.topbar .title', (e) => e.textContent), '');
+  await p.setViewportSize({ width: 1440, height: 900 }); await go('today');
+  ok('side menu icons in line', await p.$$eval('.sidebar .tab svg', (e) => new Set(e.map((x) => Math.round(x.getBoundingClientRect().left))).size), 1);
+  await p.setViewportSize({ width: 412, height: 900 });
+
   // Records
   const rec = await p.evaluate(() => { const ids = Object.keys(PROG).filter((k) => PROG[k].p.weight === 10), id = ids[0]; const e = (v) => [{ progId: id, level: 1, values: v, passed: false }];
     state.workouts = [{ id: 'a', at: '2027-02-01T10:00:00Z', routineName: 'x', entries: e([8, 8]) }, { id: 'b', at: '2027-02-08T10:00:00Z', routineName: 'x', entries: e([10, 9]) }]; save();

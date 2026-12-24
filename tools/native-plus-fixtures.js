@@ -109,6 +109,8 @@ report('empty week', '2027-02-10', -1);
   const log = {};
   week(log, '2027-03-08', 'sleep', [400, 401, 402, 403, 404, 405, 406]); week(log, '2027-03-08', 'water', [2375, 2375, 2375]);
   report('sunday', '2027-03-14', 0, { log, workouts: [workout('2027-03-09', [['db-bench-5', [8]]])] });
+  report('sunday, today still open', '2027-03-14', 0, { log, trainingDays: [2, 0], workouts: [] });
+  report('sunday, only today left', '2027-03-14', 0, { log, trainingDays: [2, 0], workouts: [workout('2027-03-09', [['db-bench-5', [8]]])] });
   report('monday, week before', '2027-03-15', -1, { log });
 }
 report('saturday, still to go', '2027-03-12', 0, { log: { '2027-03-10|sleep': 500, '2027-03-11|sleep': 505 } });
@@ -127,19 +129,21 @@ function record(name, today, workouts) {
       .map((m) => ({ progId: m[1], name: m[2], sub: m[3], big: m[4], max: m[5] ?? '' }));
   };
   const news = [...html.matchAll(/<div class="list-item static gap-3"><span class="grow">(.*?)<span class="li-sub">(.*?)<\/span><\/span><b>(.*?)<\/b>/g)].map((m) => ({ name: m[1], sub: m[2], big: m[3] }));
-  const moved = html.match(/Weight moved this week<\/h2><b class="num-lg">(.*?)<\/b><\/div><p class="small muted m-0 mt-1">(.*?)<\/p>\s*<div class="wk-bars" role="img" aria-label="(.*?)"/);
+  const moved = html.match(/(Weight moved this week.*?)<\/h2><b class="num-lg">(.*?)<\/b><\/div><p class="small muted m-0 mt-1">(.*?)<\/p>\s*<div class="wk-bars" role="img" aria-label="(.*?)"/);
   const ids = [...new Set(workouts.flatMap((w) => w.entries.map((e) => e.progId))), 'db-row-5'];
   records.push({ name, today, workouts,
     news: r.news.map((x) => ({ progId: x.p.id, v: x.v, was: x.was, at: x.at })),
     best: r.best.map((b) => ({ cat: b.cat.id, top: b.top.id, by: Object.fromEntries(Object.entries(b.by).map(([k, s]) => [k, s.v])), est: b.est ? b.est.v : null })),
     volume: PLUS.volume(8).map((v) => ({ mon: v.mon, kg: v.kg })),
     sets: ids.map((id) => ({ id, best: PLUS.bestSet(id), beats: [1, 8, 11, 13, 31, 100].map((v) => [v, PLUS.beats(id, v)]) })),
-    page: { empty: !r.best.length, news, moved: moved ? { big: moved[1], sub: moved[2], spoken: moved[3] } : null, dumbbells: lines('Dumbbells'), bodyweight: lines('Bodyweight') } });
+    page: { empty: !r.best.length, news, moved: moved ? { title: moved[1], big: moved[2], sub: moved[3], spoken: moved[4] } : null, dumbbells: lines('Dumbbells'), bodyweight: lines('Bodyweight') } });
 }
 const pick = (f) => Object.values(PROG).find(({ p, cat }) => f(p, cat)).p.id;
 const oneSided = pick((p) => p.weight > 0 && p.perSide), hold = pick((p) => p.type === 'hold' && p.weight == null), zero = pick((p) => p.weight === 0), body = pick((p, c) => !c.id.startsWith('db-') && p.type !== 'hold');
 record('nothing yet', '2027-02-10', []);
 record('first time only', '2027-02-10', [workout('2027-02-09', [[body, [12, 10]]])]);
+record('sunday, a whole week', '2027-02-14', [workout('2027-02-03', [['db-bench-5', [10]]]), workout('2027-02-12', [['db-bench-5', [8]]])]);
+record('monday morning', '2027-02-15', [workout('2027-02-12', [['db-bench-5', [8]]])]);
 record('a long history', '2027-02-10', [
   workout('2026-12-01', [['db-bench-5', [8, 8, 8]], [body, [5, 6]]]),
   workout('2026-12-20', [['db-bench-5', [12, 12, 12]], [hold, [20, 25]], [oneSided, [8, 8]]]),

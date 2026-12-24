@@ -14,6 +14,9 @@ import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import com.github.takahirom.roborazzi.captureRoboImage
+import io.github.idarkdeveloper.mizan.data.rtClock
+import io.github.idarkdeveloper.mizan.data.shownFood
+import io.github.idarkdeveloper.mizan.data.shownMeals
 import io.github.idarkdeveloper.mizan.data.Content
 import io.github.idarkdeveloper.mizan.data.ReminderSettings
 import io.github.idarkdeveloper.mizan.data.Store
@@ -111,6 +114,20 @@ class FastingTest {
         val iftar = items.first { it.key == "iftar" }; val maghrib = items.first { it.key == "pray:maghrib" }
         assertEquals(maghrib.min, iftar.min, 0.0)
         assertEquals(store.fastTimes(content, "2027-02-10", zone)!!.maghrib.toDouble(), iftar.min, 0.0)
+    }
+
+    @Test fun mealsHaveRoutinesNamesOnAFastingDay() {
+        store.setRamadan("on" to true)
+        val day = "2027-02-10"
+        val routine = dayTimeline(store, content, day, zone = zone).filter { it.meal != null }.map { it.title to rtClock(it.min) }
+        val shown = shownMeals(store, content, day, zone = zone)
+        assertEquals(routine, shown.map { it.name to it.whenText })
+        assertTrue(shown.first().name == "Suhoor" && shown.any { it.name == "Iftar meal" })
+        assertEquals("Suhoor: Oats", shownFood(store, content, day, "Breakfast: Oats", zone))
+        assertEquals("Kebab", shownFood(store, content, day, "Kebab", zone))
+        // any other day keeps the plan's own names, order and times
+        assertEquals(content.meals("2027-03-20", store).map { it.slot to it.whenText }, shownMeals(store, content, "2027-03-20", zone = zone).map { it.name to it.whenText })
+        assertEquals("Breakfast: Oats", shownFood(store, content, "2027-03-20", "Breakfast: Oats", zone))
     }
 
     @Test fun noWaterReminderInsideTheFast() {

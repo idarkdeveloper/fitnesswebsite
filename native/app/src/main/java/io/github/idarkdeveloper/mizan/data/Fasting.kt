@@ -201,3 +201,23 @@ internal fun fastDay(store: Store, content: Content, items: List<TimelineItem>, 
         "moon", pin = true))
     return out
 }
+
+/** A planned meal as it is shown: on a fasting day with the name and time Routine gives it, otherwise with the plan's own. */
+data class ShownMeal(val meal: PlannedMeal, val name: String, val whenText: String)
+
+/** The day's planned meals in the order you eat them. The plan keeps its own names ("Breakfast"), which is what a logged meal is stored under. */
+fun shownMeals(store: Store, content: Content, day: String, meals: List<PlannedMeal> = content.meals(day, store), zone: ZoneId = ZoneId.systemDefault()): List<ShownMeal> {
+    if (store.fastTimes(content, day, zone) == null) return meals.map { ShownMeal(it, it.slot, it.whenText) }
+    val at = dayTimeline(store, content, day, zone = zone).associateBy { it.key }
+    return meals.sortedBy { at["meal:${it.slot}"]?.min ?: 0.0 }.map { m -> at["meal:${m.slot}"].let { ShownMeal(m, it?.title ?: m.slot, it?.let { i -> rtClock(i.min) } ?: m.whenText) } }
+}
+
+private val SLOTS = listOf("Breakfast", "Lunch", "Dinner", "Snack")
+
+/** A logged food's name: "Breakfast: …" reads "Suhoor: …" on a fasting day. */
+fun shownFood(store: Store, content: Content, day: String, name: String, zone: ZoneId = ZoneId.systemDefault()): String {
+    val slot = SLOTS.firstOrNull { name.startsWith("$it: ") } ?: return name
+    if (store.fastTimes(content, day, zone) == null) return name
+    val title = dayTimeline(store, content, day, zone = zone).firstOrNull { it.key == "meal:$slot" }?.title ?: return name
+    return title + name.removePrefix(slot)
+}

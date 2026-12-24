@@ -79,9 +79,11 @@ class AppLockTest {
         assertEquals(View.INVISIBLE, c.get().window.decorView.visibility)
         val next = shadowOf(c.get()).nextStartedActivity
         assertEquals(LockActivity::class.java.name, next.component!!.className); assertFalse(next.getBooleanExtra(LockActivity.CONFIRM, true))
+        assertTrue("the launch screen waits", c.get().booting && c.get().locked)
         c.resume(); assertEquals("still hidden", View.INVISIBLE, c.get().window.decorView.visibility)
         c.pause().stop(); AppLock.unlocked()
         c.restart().resume(); assertEquals(View.VISIBLE, c.get().window.decorView.visibility)
+        assertTrue("and plays after the fingerprint", c.get().booting && !c.get().locked)
         c.pause().stop(); now += 60_000; c.restart()
         assertEquals("away for a minute", View.INVISIBLE, c.get().window.decorView.visibility)
         assertTrue("and the lock screen opens again", generateSequence { shadowOf(c.get()).nextStartedActivity }.any { it.component?.className == LockActivity::class.java.name })

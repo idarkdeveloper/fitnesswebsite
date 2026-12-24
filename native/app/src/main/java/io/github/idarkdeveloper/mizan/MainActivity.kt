@@ -33,7 +33,8 @@ class MainActivity : ComponentActivity() {
     private lateinit var store: Store
     private lateinit var content: Content
     private var open by mutableStateOf<String?>(null)     // "today", "plan" or "account": set by a tapped reminder or sign-in link
-    private var booting by mutableStateOf(false)          // the launch screen is drawing itself
+    internal var booting by mutableStateOf(false); private set    // the launch screen covers the app
+    internal var locked by mutableStateOf(false); private set     // it waits with drawing itself until you are let in
     private var firstResume = false                       // the app was just opened
 
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -51,8 +52,8 @@ class MainActivity : ComponentActivity() {
         val r = store.reminders
         if (Build.VERSION.SDK_INT >= 33 && (r.daily.enabled || r.plan.enabled || r.water.enabled) && store.firstNotificationAsk())
             requestPermissions(arrayOf(Manifest.permission.POST_NOTIFICATIONS), 1)
-        booting = savedInstanceState == null && !AppLock.needed(this)      // a locked app starts with the lock screen instead
-        setContent { Garden.use(store.theme); MizanTheme { Box { MizanApp(store, content, open) { open = null }; if (booting) BootScreen { booting = false } } } }
+        booting = savedInstanceState == null
+        setContent { Garden.use(store.theme); MizanTheme { Box { MizanApp(store, content, open) { open = null }; if (booting) BootScreen(play = !locked) { booting = false } } } }
         guard()
         firstResume = savedInstanceState == null
         if (savedInstanceState == null) sync(2000)     // a little later: the first screen adds the starter foods
@@ -60,7 +61,8 @@ class MainActivity : ComponentActivity() {
 
     /** App lock: nothing is drawn until you are let in, and the list of recent apps never shows a picture of a locked app's data. */
     private fun guard(): Boolean {
-        val locked = AppLock.needed(this)
+        locked = AppLock.needed(this)
+        if (locked) booting = true      // it plays right after the fingerprint, each time you unlock
         window.decorView.visibility = if (locked) android.view.View.INVISIBLE else android.view.View.VISIBLE
         if (Build.VERSION.SDK_INT >= 33) setRecentsScreenshotEnabled(!AppLock.on)
         else if (AppLock.on) window.addFlags(android.view.WindowManager.LayoutParams.FLAG_SECURE) else window.clearFlags(android.view.WindowManager.LayoutParams.FLAG_SECURE)

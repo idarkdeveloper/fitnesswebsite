@@ -100,6 +100,29 @@ fun Store.replaceWithBackup(file: JSONObject) = quietly {
     markFoodsSeeded()
 }
 
+/**
+ * Bring back what one of the copies in files/sync/ has and this phone doesn't: nothing here is removed or overwritten.
+ * A copy is either the account's document or this app's own export. Workouts and meals that were deleted stay deleted,
+ * because the account would remove them again. Returns how many entries came back, or null when [text] can't be read.
+ */
+fun Store.bringBack(text: String): Int? {
+    val raw = runCatching { JSONObject(text) }.getOrNull() ?: return null
+    val file = readBackup((raw.optJSONObject("data")?.takeIf { raw.has("schema") } ?: raw).toString()) ?: return null
+    val state = SyncState(syncDir).load()
+    val gone = state.tombstones.keys + listOf(raw, state.base).flatMap { d -> d?.optJSONObject("deleted")?.keys()?.asSequence()?.toList().orEmpty() }
+    for (c in SyncCore.COLLECTIONS) file.optJSONArray(c)?.let { a ->
+        file.put(c, JSONArray((0 until a.length()).mapNotNull { a.optJSONObject(it) }.filter { it.str("id") !in gone }))
+    }
+    fun size() = logEntries().size + lifeEntries().size + mealLog.size + savedFoods.size
+    val before = size()
+    mergeBackup(file)
+    // the planner: journal, calendar, habits, goals, books, money, notes
+    file.optJSONObject("life")?.let { l ->
+        for (k in l.keys()) if (syncedLifeKey(k) && life(k) == null) l.optJSONObject(k)?.let { lifePut(k, if (k == "cfg") it.with("routineId" to null, "trainingDays" to null) else copyOf(it)) }
+    }
+    return size() - before
+}
+
 /** The web app's mergeImport: add what this phone doesn't have; levels keep the higher one; your settings stay. */
 fun Store.mergeBackup(file: JSONObject) {
     fun addMissing(key: String, theirs: JSONObject?) {

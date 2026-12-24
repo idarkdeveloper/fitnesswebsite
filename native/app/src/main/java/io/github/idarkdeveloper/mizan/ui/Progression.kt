@@ -21,9 +21,6 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.outlined.Check
-import androidx.compose.material.icons.outlined.PlayArrow
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
@@ -52,7 +49,6 @@ import androidx.compose.ui.unit.sp
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.asPaddingValues
 import androidx.compose.foundation.layout.statusBars
-import androidx.compose.material.icons.automirrored.outlined.ArrowBack
 import androidx.compose.material3.IconButton
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.SideEffect
@@ -178,7 +174,7 @@ private fun Hero(
         Box(Modifier.fillMaxSize().background(Brush.verticalGradient(0f to Color(0x40000000), 0.3f to Color.Transparent, 0.45f to Color.Transparent, 1f to Garden.BgTop)))
         Row(Modifier.fillMaxWidth().padding(start = 16.dp, end = 16.dp, top = statusTop + 16.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween) {
             IconButton(onClick = back, modifier = Modifier.size(48.dp).clip(CircleShape).background(GLASS)) {
-                Icon(Icons.AutoMirrored.Outlined.ArrowBack, contentDescription = "Back", tint = Color.White)
+                Icon(Sym.Back, contentDescription = "Back", tint = Color.White)
             }
             Text(
                 "${l.name} · ${index + 1} of ${l.steps.size}", color = Color.White, fontSize = 13.sp, fontWeight = FontWeight.Bold,
@@ -190,7 +186,7 @@ private fun Hero(
                 .clickable(role = Role.Button, onClick = watch).heightIn(min = 48.dp).padding(horizontal = 14.dp),
             verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp),
         ) {
-            Icon(Icons.Outlined.PlayArrow, contentDescription = null, tint = Color.White, modifier = Modifier.size(18.dp))
+            Icon(Sym.Play, contentDescription = null, tint = Color.White, modifier = Modifier.size(18.dp))
             Text(if (clipOpen) "Close the clip" else "Watch how", color = Color.White, fontSize = 13.sp, fontWeight = FontWeight.Bold)
         }
         Column(Modifier.align(Alignment.BottomStart).padding(start = 16.dp, end = 16.dp, bottom = 12.dp)) {
@@ -286,7 +282,7 @@ internal fun SwapScreen(t: Training, l: Ladder, picked: (Int) -> Unit, back: () 
                     verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp),
                 ) {
                     Box(Modifier.size(26.dp).clip(CircleShape).background(if (t.isMastered(s)) Garden.Leaf else Garden.Surface2).border(2.dp, if (t.isMastered(s)) Garden.Leaf else Garden.Muted, CircleShape), contentAlignment = Alignment.Center) {
-                        if (t.isMastered(s)) Icon(Icons.Outlined.Check, null, tint = Garden.Ink, modifier = Modifier.size(16.dp))
+                        if (t.isMastered(s)) Icon(Sym.Check, null, tint = Garden.Ink, modifier = Modifier.size(16.dp))
                     }
                     Column(Modifier.weight(1f)) {
                         Text("${i + 1}. ${s.name}", color = Garden.Text, fontSize = 17.sp)

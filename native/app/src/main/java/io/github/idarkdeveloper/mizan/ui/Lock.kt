@@ -18,9 +18,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawingPadding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.selection.toggleable
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.outlined.Check
-import androidx.compose.material.icons.outlined.Lock
 import androidx.compose.material3.Button
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
@@ -51,7 +48,7 @@ internal fun LockView(message: String, confirm: Boolean, onUnlock: () -> Unit) {
         Modifier.fillMaxSize().background(Brush.verticalGradient(listOf(Garden.BgTop, Garden.Bg))).safeDrawingPadding().padding(24.dp),
         horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center,
     ) {
-        Icon(Icons.Outlined.Lock, contentDescription = null, tint = Garden.Apricot, modifier = Modifier.size(44.dp))
+        Icon(Sym.Lock, contentDescription = null, tint = Garden.Apricot, modifier = Modifier.size(44.dp))
         Text(if (confirm) "Confirm it is you" else "Mizan is locked", style = MaterialTheme.typography.headlineMedium, color = Garden.Text, modifier = Modifier.padding(top = 16.dp))
         Text("Use your fingerprint, face or phone PIN.", color = Garden.Muted, textAlign = TextAlign.Center, modifier = Modifier.padding(top = 6.dp))
         if (message.isNotEmpty()) Text(message, color = Garden.Text, textAlign = TextAlign.Center, modifier = Modifier.padding(top = 16.dp).semantics { liveRegion = LiveRegionMode.Polite })
@@ -97,7 +94,7 @@ internal fun LockPage(back: () -> Unit) {
         FlowRow(Modifier.padding(top = 8.dp), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             AppLock.CHOICES.forEach { (n, label) ->
                 FilterChip(selected = AppLock.after == n, onClick = { AppLock.changeAfter(context, n) }, label = { Text(label) }, modifier = Modifier.heightIn(min = 48.dp),
-                    leadingIcon = if (AppLock.after == n) { { Icon(Icons.Outlined.Check, contentDescription = null, modifier = Modifier.size(18.dp)) } } else null)
+                    leadingIcon = if (AppLock.after == n) { { Icon(Sym.Check, contentDescription = null, modifier = Modifier.size(18.dp)) } } else null)
             }
         }
     }

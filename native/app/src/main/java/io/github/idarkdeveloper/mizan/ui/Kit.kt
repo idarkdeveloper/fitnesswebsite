@@ -44,10 +44,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.outlined.ArrowBack
-import androidx.compose.material.icons.automirrored.outlined.KeyboardArrowRight
-import androidx.compose.material.icons.outlined.Check
 import androidx.compose.material3.Button
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
@@ -79,7 +75,7 @@ internal fun ScreenHeader(title: String, sub: String, onBack: () -> Unit, sectio
 private fun Header(title: String, sub: String, onBack: (() -> Unit)?, section: String) {
     Column {
         if (onBack != null) Row(verticalAlignment = Alignment.CenterVertically) {
-            IconButton(onClick = onBack) { Icon(Icons.AutoMirrored.Outlined.ArrowBack, contentDescription = "Back", tint = Garden.Text) }
+            IconButton(onClick = onBack) { Icon(Sym.Back, contentDescription = "Back", tint = Garden.Text) }
             if (section.isNotEmpty() && section != title) Text(section, color = Garden.Muted, fontWeight = FontWeight.Bold)
         }
         Text(title, style = MaterialTheme.typography.displaySmall, color = Garden.Text)
@@ -120,7 +116,7 @@ internal fun ListRow(
 }
 
 @Composable
-internal fun Chevron() = Icon(Icons.AutoMirrored.Outlined.KeyboardArrowRight, contentDescription = null, tint = Garden.Muted)
+internal fun Chevron() = Icon(Sym.Next, contentDescription = null, tint = Garden.Muted)
 
 @Composable
 internal fun IconBadge(icon: ImageVector, label: String? = null) {
@@ -135,7 +131,7 @@ internal fun Tick(on: Boolean) {
     Box(
         Modifier.popOnChange(on, on).size(26.dp).clip(CircleShape).background(if (on) Garden.Leaf else Color.Transparent).border(2.dp, if (on) Garden.Leaf else Garden.Muted, CircleShape),
         contentAlignment = Alignment.Center,
-    ) { if (on) Icon(Icons.Outlined.Check, contentDescription = null, tint = Garden.SuccessInk, modifier = Modifier.size(16.dp)) }
+    ) { if (on) Icon(Sym.Check, contentDescription = null, tint = Garden.SuccessInk, modifier = Modifier.size(16.dp)) }
 }
 
 @Composable

@@ -1,7 +1,5 @@
 package io.github.idarkdeveloper.mizan.ui
 
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.outlined.MilitaryTech
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.input.pointer.pointerInput
@@ -153,7 +151,7 @@ private fun Strength(t: Training, content: Content, workouts: List<Workout>, ope
         }
         Text("Green: mastered · Apricot, taller: current · Grey: not yet", color = Garden.Muted, fontSize = 13.sp, modifier = Modifier.padding(top = 8.dp))
     }
-    RowGroup(listOf({ ListRow("Your strength records", onClick = { open("records") }, leading = { IconBadge(Icons.Outlined.MilitaryTech) }) { Chevron() } }))
+    RowGroup(listOf({ ListRow("Your strength records", onClick = { open("records") }, leading = { IconBadge(Sym.Award) }) { Chevron() } }))
     Heading("Challenges", "${t.challenges.count { t.joined(it) }} joined")
     t.challenges.forEach { c ->
         val steps = t.challengeSteps(c); val total = steps.size * 3; val done = steps.sumOf { t.levelsDone(it) }

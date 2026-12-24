@@ -25,9 +25,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.outlined.KeyboardArrowLeft
-import androidx.compose.material.icons.automirrored.outlined.KeyboardArrowRight
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -261,13 +258,13 @@ internal fun DislikesView(store: Store, content: Content, back: () -> Unit) {
 private fun DayNavigator(day: String, today: String, onDay: (String) -> Unit) {
     Panel {
         Row(verticalAlignment = Alignment.CenterVertically) {
-            IconButton(onClick = { onDay(LocalDate.parse(day).minusDays(1).toString()) }) { Icon(Icons.AutoMirrored.Outlined.KeyboardArrowLeft, contentDescription = "Previous day", tint = Garden.Text) }
+            IconButton(onClick = { onDay(LocalDate.parse(day).minusDays(1).toString()) }) { Icon(Sym.Back, contentDescription = "Previous day", tint = Garden.Text) }
             Column(Modifier.weight(1f), horizontalAlignment = Alignment.CenterHorizontally) {
                 Text(if (day == today) "Today" else shortDate(day), color = Garden.Text, fontWeight = FontWeight.Bold)
                 if (day == today) Text(shortDate(day), color = Garden.Muted, fontSize = 14.sp)
                 else TextButton(onClick = { onDay(today) }) { Text("Back to today") }
             }
-            IconButton(enabled = day < today, onClick = { onDay(LocalDate.parse(day).plusDays(1).toString()) }) { Icon(Icons.AutoMirrored.Outlined.KeyboardArrowRight, contentDescription = "Next day", tint = if (day < today) Garden.Text else Garden.Border) }
+            IconButton(enabled = day < today, onClick = { onDay(LocalDate.parse(day).plusDays(1).toString()) }) { Icon(Sym.Next, contentDescription = "Next day", tint = if (day < today) Garden.Text else Garden.Border) }
         }
     }
 }

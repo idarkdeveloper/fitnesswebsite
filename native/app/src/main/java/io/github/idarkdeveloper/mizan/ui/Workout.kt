@@ -33,15 +33,6 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.outlined.VolumeOff
-import androidx.compose.material.icons.automirrored.outlined.VolumeUp
-import androidx.compose.material.icons.outlined.Add
-import androidx.compose.material.icons.outlined.Close
-import androidx.compose.material.icons.outlined.EmojiEvents
-import androidx.compose.material.icons.outlined.Lock
-import androidx.compose.material.icons.outlined.PlayArrow
-import androidx.compose.material.icons.outlined.Remove
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.Icon
@@ -239,13 +230,13 @@ internal fun WorkoutScreen(t: Training, content: Content, onSaved: (Summary?) ->
 
         // Top bar
         Row(verticalAlignment = Alignment.CenterVertically) {
-            IconButton(onClick = ::cancel) { Icon(Icons.Outlined.Close, "Cancel workout", tint = Garden.Text) }
+            IconButton(onClick = ::cancel) { Icon(Sym.Close, "Cancel workout", tint = Garden.Text) }
             Column(Modifier.weight(1f), horizontalAlignment = Alignment.CenterHorizontally) {
                 Text(if (d.quick) "Log ${step.name}" else t.plan.name, color = Garden.Text, fontWeight = FontWeight.Bold, textAlign = TextAlign.Center)
                 Text("${clockText(maxOf(0L, (now - d.started) / 1000))} elapsed", color = Garden.Muted, fontSize = 13.sp)
             }
             IconButton(onClick = { store.changeVoice(!store.voice); if (store.voice) coach.say("Voice coach on.") else coach.hush(); toast(context, if (store.voice) "Voice coach on" else "Voice coach off") }) {
-                Icon(if (store.voice) Icons.AutoMirrored.Outlined.VolumeUp else Icons.AutoMirrored.Outlined.VolumeOff, "Voice coach ${if (store.voice) "on" else "off"}", tint = Garden.Text)
+                Icon(if (store.voice) Sym.Volume else Sym.Mute, "Voice coach ${if (store.voice) "on" else "off"}", tint = Garden.Text)
             }
         }
         Segments(d.entries.mapIndexed { i, x -> if (x.done.all { it }) 2 else if (i == ei && cur != null) 1 else 0 }, label = "Exercise ${ei + 1} of ${d.entries.size}")
@@ -260,7 +251,7 @@ internal fun WorkoutScreen(t: Training, content: Content, onSaved: (Summary?) ->
             OutlinedButton(onClick = { howTo = !howTo }, modifier = Modifier.heightIn(min = 48.dp)) { Text(if (howTo) "Close" else "How to") }
         }
         if (howTo) Panel {
-            t.videoId(step.id)?.let { id -> OutlinedButton(onClick = { openVideo(context, id) }, modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)) { Icon(Icons.Outlined.PlayArrow, null); Text(" Watch how (video)") } }
+            t.videoId(step.id)?.let { id -> OutlinedButton(onClick = { openVideo(context, id) }, modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)) { Icon(Sym.Play, null); Text(" Watch how (video)") } }
             step.steps.forEachIndexed { i, x -> Text("${i + 1}. $x", color = Garden.Text, modifier = Modifier.padding(top = 6.dp)) }
             if (step.cues.isNotEmpty()) Text("Form cues", color = Garden.Text, style = MaterialTheme.typography.titleMedium, modifier = Modifier.padding(top = 12.dp))
             step.cues.forEach { Text("• $it", color = Garden.Text, modifier = Modifier.padding(top = 4.dp)) }
@@ -329,7 +320,7 @@ internal fun WorkoutScreen(t: Training, content: Content, onSaved: (Summary?) ->
                 }
             }
         })
-        TextButton(onClick = { put(d.addSet(ei)) }, modifier = Modifier.heightIn(min = 48.dp)) { Icon(Icons.Outlined.Add, null); Text(" Add a set") }
+        TextButton(onClick = { put(d.addSet(ei)) }, modifier = Modifier.heightIn(min = 48.dp)) { Icon(Sym.Plus, null); Text(" Add a set") }
         Row(verticalAlignment = Alignment.CenterVertically) {
             Text("${d.doneCount} of ${d.allSets().size} sets done", color = Garden.Muted, modifier = Modifier.weight(1f))
             if (cur != null) TextButton(onClick = ::finish, enabled = d.doneCount > 0 || d.quick, modifier = Modifier.heightIn(min = 48.dp)) { Text(if (d.quick) "Save sets" else "Finish early") }
@@ -346,7 +337,7 @@ private fun WarmupView(
     val m = t.moves[w.list[w.i]]!!
     val running = w.end > 0
     Row(verticalAlignment = Alignment.CenterVertically) {
-        IconButton(onClick = cancel) { Icon(Icons.Outlined.Close, "Cancel workout", tint = Garden.Text) }
+        IconButton(onClick = cancel) { Icon(Sym.Close, "Cancel workout", tint = Garden.Text) }
         Column(Modifier.weight(1f), horizontalAlignment = Alignment.CenterHorizontally) {
             Text("Warm-up", color = Garden.Text, fontWeight = FontWeight.Bold)
             Text("${w.i + 1} of ${w.list.size} · about ${t.warmupMinutes(w.list)} min", color = Garden.Muted, fontSize = 13.sp)
@@ -394,7 +385,7 @@ private fun StatBox(label: String, value: String, modifier: Modifier) {
 private fun Stepper(value: Int, by: Int, label: String, less: String, more: String, onChange: (Int) -> Unit) {
     var text by remember(value) { mutableStateOf(value.toString()) }
     Row(Modifier.fillMaxWidth().padding(vertical = 8.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.Center) {
-        OutlinedIconButton(onClick = { onChange(value - by) }, modifier = Modifier.size(56.dp), shape = CircleShape) { Icon(Icons.Outlined.Remove, less, tint = Garden.Text) }
+        OutlinedIconButton(onClick = { onChange(value - by) }, modifier = Modifier.size(56.dp), shape = CircleShape) { Icon(Sym.Minus, less, tint = Garden.Text) }
         BasicTextField(
             value = text,
             onValueChange = { s -> val digits = s.filter(Char::isDigit).take(3); if (digits.isEmpty()) text = "" else onChange(digits.toInt()).also { text = digits.toInt().toString() } },
@@ -402,7 +393,7 @@ private fun Stepper(value: Int, by: Int, label: String, less: String, more: Stri
             textStyle = MaterialTheme.typography.displaySmall.merge(TextStyle(color = Garden.Text, textAlign = TextAlign.Center)),
             modifier = Modifier.width(132.dp).heightIn(min = 56.dp).padding(horizontal = 12.dp, vertical = 6.dp).semantics { contentDescription = label },
         )
-        OutlinedIconButton(onClick = { onChange(value + by) }, modifier = Modifier.size(56.dp), shape = CircleShape) { Icon(Icons.Outlined.Add, more, tint = Garden.Text) }
+        OutlinedIconButton(onClick = { onChange(value + by) }, modifier = Modifier.size(56.dp), shape = CircleShape) { Icon(Sym.Plus, more, tint = Garden.Text) }
     }
 }
 
@@ -414,7 +405,7 @@ private fun Stepper(value: Int, by: Int, label: String, less: String, more: Stri
 private fun HoldTimer(d: Draft, now: Long, target: Int, put: (Draft) -> Unit, record: (Int) -> Unit) {
     if (d.holdStart == 0L && d.holdMillis == 0L) {
         OutlinedButton(onClick = { put(d.copy(holdStart = System.currentTimeMillis(), holdMillis = 0, restEnd = 0)) }, modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)) {
-            Icon(Icons.Outlined.PlayArrow, null); Text(" Time this hold")
+            Icon(Sym.Play, null); Text(" Time this hold")
         }
         return
     }
@@ -533,7 +524,7 @@ internal fun Medal(b: Badge) {
         ) {
             Column(horizontalAlignment = Alignment.CenterHorizontally) {
                 b.num?.let { Text("$it", color = if (b.earned) Garden.Apricot else Garden.Muted, fontWeight = FontWeight.Bold, fontSize = 18.sp) }
-                Icon(if (b.earned) Icons.Outlined.EmojiEvents else Icons.Outlined.Lock, null, tint = if (b.earned) Garden.Apricot else Garden.Muted, modifier = Modifier.size(if (b.num != null) 18.dp else 30.dp))
+                Icon(if (b.earned) Sym.Trophy else Sym.Lock, null, tint = if (b.earned) Garden.Apricot else Garden.Muted, modifier = Modifier.size(if (b.num != null) 18.dp else 30.dp))
             }
         }
         Text(b.name, color = if (b.earned) Garden.Text else Garden.Muted, fontSize = 13.sp, textAlign = TextAlign.Center, modifier = Modifier.padding(top = 6.dp).clearAndSetSemantics { })

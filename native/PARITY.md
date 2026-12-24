@@ -190,7 +190,7 @@ The "New app" column is what the audit found; **Status** is where it stands now.
 | # | Where (old) | Old app | New app | Size | Data | Status |
 |---|---|---|---|---|---|---|
 | ML15 | app.js:3100-3133 | **Recipe sheet per dish**: title = dish; meta "2 servings, 1 bowl each · 620 kcal · 44 g protein · about 25 min"; "Made with turkey mince instead of chicken, from what you bought."; **Ingredients (for N)** — bold amount (rounded to 5 g; "½ tin", "¼ lemon", "3 eggs", app.js:3090-3099) + ingredient + **how to cut it** (", finely chopped", from `PF_CUT` / recipe `cut`); spices line; **Method** numbered, with `{ingredient}` replaced by a friendly name (RECIPE_NAMES app.js:3086) and `{cook:ingredient}` replaced by a cooking time/phrase (`PF_COOK`); tip box | Meals.kt:95-109: one panel per dish with name, "serving · kcal · protein · min" (per single serving, not × portions), "You need" list (amount via Content.kt:98-101: exact grams, "1.5 pieces", no fractions, no cut instructions), "Spices: …", "How to make it" steps where `{ing}` becomes "**250 g chicken**" (amount + lower-cased name, Content.kt:104-107) — different from the old wording; **`{cook:xxx}` placeholders are not handled** (the regex `\{(\w+)\}` does not match the colon, so the raw text "{cook:chicken}" is shown); tip | M | **Export `PF_COOK`, `PF_CUT` (recipes.js:169-221, 482-485) and each recipe's `cut` map**; export script drops them (export-native.js:20) | Done (inner screen) |
-| ML16 | app.js:3080-3085, 3106-3121 | A swapped protein borrows the matching dish's method (RECIPE_STYLES) and extra steps are appended for left-over ingredients | no swaps exist | M (after ML25) | – | **Done** (MealParityTest). Partly: recipes opened from Routine still show the dish without the week's stand-ins (`ui/Routine.kt` does not pass them) |
+| ML16 | app.js:3080-3085, 3106-3121 | A swapped protein borrows the matching dish's method (RECIPE_STYLES) and extra steps are appended for left-over ingredients | no swaps exist | M (after ML25) | – | **Done** (MealParityTest). Recipes opened from Routine use the week's stand-ins too |
 | ML17 | (searched app.js for "cooking mode"/"start cooking") | "Start cooking" in the old app is the **Routine step** "Start cooking <meal>" (app.js:3592, see R17); there is **no step-by-step cooking mode screen** in the old app's recipe sheet | – | – | – | Nothing to do |
 
 ### 4.5 Grocery tab
@@ -292,7 +292,7 @@ Old: `app.js:3389-3403` (times), `3532-3689` (`dayTimeline`), `3690-3730` (view)
 | R25 | app.js:3691 | Done rule per item: care → `care:<id>`; meal → a logged meal named "<Slot>: …"; workout → a saved workout that day; everything else → `rt:<key>` | everything → `rt:<key>` (Routine.kt:41) | – | see C5, R9, R10 |
 | R26 | app.js:3379 | "My day" count excludes info rows (work block, rest-day note, events) | Routine.kt:44-45 excludes only events (it has no other info rows) | – | – |
 | R27 | app.js:3404-3480 | Room thermometer (SwitchBot meter over Bluetooth): reading in the Routine subtitle, Today header, wind-down hint; sheet "Room thermometer" (Find my meter / Read now / pick from meters nearby / advice lines / "Stop using this meter") | **Done**: screen under Profile, readings in the Routine subtitle, Today header and wind-down hint, quiet refresh when the app opens (`data/RoomMeter.kt`, `ui/RoomMeter.kt`). Parser and advice tested against the web functions; not tried with a real meter. | L | none |
-| R28 | app.js:3482-3514, 3528-3531 | Weather outside (Open-Meteo) in Routine subtitle and Today header ("Outside 4°, cloudy · Room 21.5°, 48% humidity") | **Partly**: outside weather in the Today header and the Routine subtitle; no room reading (BT1) | M | none |
+| R28 | app.js:3482-3514, 3528-3531 | Weather outside (Open-Meteo) in Routine subtitle and Today header ("Outside 4°, cloudy · Room 21.5°, 48% humidity") | **Done**: outside weather in the Today header and the Routine subtitle, and the room reading from the room meter | M | none |
 
 ## 7. Daily log / Track (`#/track`) — body, food and "Steps & sleep" tabs, charts, history sheets
 
@@ -494,3 +494,13 @@ Nothing was run on a device, so visual spacing and runtime behaviour (notificati
 | No water reminders while fasting | done (`data/Reminders.kt`); notification delivery needs a real phone |
 | Storage and sync: `hprofile.ramadan`, `hlog` `<day>\|fast` | done (allow-list version 3) |
 | Fasts in the weekly report | part of the weekly report, not of this section |
+
+## 18. Later additions
+
+| Item | Status |
+|---|---|
+| Daily prayers (`plus.js`) | done (`data/PrayerLog.kt`, `ui/Prayers.kt`). Prayer time notifications exist only in the app |
+| Icons | the website's own symbols: `ui/Sym.kt`, written by `tools/native-icons.js`. The arrows up and down, and the widget icon, are Compose's |
+| Floating menu | done (`TabBar` in `ui/App.kt`). Pages end above it instead of scrolling underneath |
+| Bring back a sync backup | only in the app (`bringBack` in `data/Backup.kt`): adds what is missing, never removes or overwrites |
+| "Delete cloud data" (A5), signing up a new email (A2) | left to the website on purpose |

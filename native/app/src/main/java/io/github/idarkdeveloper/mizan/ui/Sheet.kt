@@ -14,8 +14,6 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.outlined.Close
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -55,7 +53,7 @@ internal fun SheetBody(title: String, close: () -> Unit, body: @Composable Colum
     ) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Text(title, style = MaterialTheme.typography.titleLarge, color = Garden.Text, modifier = Modifier.weight(1f).semantics { heading() })
-            IconButton(onClick = close, modifier = Modifier.size(48.dp)) { Icon(Icons.Outlined.Close, contentDescription = "Close", tint = Garden.Text) }
+            IconButton(onClick = close, modifier = Modifier.size(48.dp)) { Icon(Sym.Close, contentDescription = "Close", tint = Garden.Text) }
         }
         body()
     }

@@ -884,4 +884,21 @@ class SyncTest {
         rule.onNodeWithText("Sync now").performScrollTo()
         rule.onRoot().captureRoboImage("build/outputs/roborazzi/account-sync-on.png")
     }
+
+    @Test fun bringingBackACopyOnlyAddsWhatIsMissing() {
+        val store = Store(rule.activity); store.reset(); store.signedIn("me@example.com", "r")
+        store.set(day, "weight", 79f)                                       // newer than the copy: stays
+        val n = store.bringBack(rich)!!
+        assertEquals(79f, store.get(day, "weight")!!, 0f); assertEquals(437f, store.get(day, "sleep")!!, 0f)
+        assertEquals("A calm day.", store.life("j:$day")!!.getString("text")); assertEquals(2, store.lifeList("wo:").size)
+        assertTrue(n > 10); assertEquals("a second time there is nothing left to add", 0, store.bringBack(rich))
+        // a workout that the account knows as deleted stays deleted
+        store.lifePut("wo:w1", null); store.lifePut("j:$day", null)
+        val state = SyncState(store.syncDir)
+        state.save(SyncState.Data("me@example.com", 4, JSONObject(rich).put("deleted", JSONObject().put("w1", "2026-12-21T09:00:00.000Z"))))
+        assertEquals(1, store.bringBack(rich)); assertEquals(null, store.life("wo:w1")); assertEquals("A calm day.", store.life("j:$day")!!.getString("text"))
+        // this phone's own copy, and something that is no backup
+        val mine = store.export(); store.lifePut("n:n1", null)
+        assertEquals(1, store.bringBack(mine)); assertEquals(null, store.bringBack("nonsense")); assertEquals(null, store.bringBack("{}"))
+    }
 }

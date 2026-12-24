@@ -10,9 +10,6 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.outlined.Download
-import androidx.compose.material.icons.outlined.Notifications
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -65,7 +62,7 @@ internal fun UpdateBanner() {
     // Straight on to the installer, but only while you are looking at Mizan (Android blocks it otherwise).
     LifecycleResumeEffect(UpdateInstall.openNow) { if (UpdateInstall.openNow) install(); onPauseOrDispose { } }
     Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-        Banner(Icons.Outlined.Download, when (state) {
+        Banner(Sym.Download, when (state) {
             is UpdateInstall.State.Loading -> "Downloading the update…" + if (state.percent >= 0) " ${state.percent}%" else ""
             is UpdateInstall.State.Failed -> state.message
             UpdateInstall.State.Ready -> "The update is downloaded."
@@ -115,6 +112,6 @@ internal fun TodayBanners(store: Store, content: Content, modifier: Modifier = M
     if (!update && !late) return
     Column(modifier, verticalArrangement = Arrangement.spacedBy(8.dp)) {
         if (update) UpdateBanner()
-        if (late) Banner(Icons.Outlined.Notifications, "It's past ${daily.time}. Today's session is still waiting for you.")
+        if (late) Banner(Sym.Bell, "It's past ${daily.time}. Today's session is still waiting for you.")
     }
 }

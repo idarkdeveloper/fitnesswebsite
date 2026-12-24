@@ -1,8 +1,5 @@
 package io.github.idarkdeveloper.mizan.ui
 
-import androidx.compose.material.icons.automirrored.outlined.ShowChart
-import androidx.compose.material.icons.outlined.MilitaryTech
-import androidx.compose.material.icons.outlined.Mosque
 import androidx.compose.material.icons.outlined.Person
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.animateFloatAsState
@@ -23,26 +20,7 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.outlined.AccountBalanceWallet
-import androidx.compose.material.icons.outlined.PhotoCamera
-import androidx.compose.material.icons.outlined.StickyNote2
-import androidx.compose.material.icons.outlined.Cloud
-import androidx.compose.material.icons.outlined.DarkMode
 import androidx.compose.material.icons.automirrored.outlined.TrendingUp
-import androidx.compose.material.icons.outlined.Yard
-import androidx.compose.material.icons.automirrored.outlined.KeyboardArrowLeft
-import androidx.compose.material.icons.automirrored.outlined.KeyboardArrowRight
-import androidx.compose.material.icons.outlined.AccountCircle
-import androidx.compose.material.icons.outlined.Add
-import androidx.compose.material.icons.outlined.CalendarMonth
-import androidx.compose.material.icons.outlined.CheckCircle
-import androidx.compose.material.icons.outlined.Delete
-import androidx.compose.material.icons.outlined.Edit
-import androidx.compose.material.icons.outlined.EmojiEvents
-import androidx.compose.material.icons.outlined.FavoriteBorder
-import androidx.compose.material.icons.outlined.Refresh
-import androidx.compose.material.icons.outlined.Remove
-import androidx.compose.material.icons.outlined.StarBorder
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -92,7 +70,6 @@ import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.material.icons.outlined.Timer
 import androidx.compose.material.icons.outlined.Widgets
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -188,40 +165,40 @@ private fun MoreMenu(store: Store, go: (String) -> Unit) {
     Page {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Box(Modifier.weight(1f)) { ScreenHeader("More", "Journal, goals, books, money, notes and settings") }
-            IconButton(onClick = { go("profile") }, modifier = Modifier.size(48.dp)) { IconBadge(Icons.Outlined.AccountCircle, "Profile and settings") }
+            IconButton(onClick = { go("profile") }, modifier = Modifier.size(48.dp)) { IconBadge(Sym.User, "Profile and settings") }
         }
         GroupLabel("Your day")
         RowGroup(listOf(
-            { ListRow("Journal", mood?.let { "Today: ${MOODS[it]}" } ?: "How are you, really?", { go("journal") }, leading = { IconBadge(Icons.Outlined.Edit) }) { Chevron() } },
-            { ListRow("Calendar", if (coming > 0) "$coming coming up" else "Appointments and plans, shown in your Routine", { go("calendar") }, leading = { IconBadge(Icons.Outlined.CalendarMonth) }) { Chevron() } },
-            { ListRow("Ramadan and fasting", if (store.isFast(today)) "Fasting today" else "Suhoor, iftar and days to make up", { go("fasting") }, leading = { IconBadge(Icons.Outlined.DarkMode) }) { Chevron() } },
-            { ListRow("Daily prayers", "${store.prayerCount(today)} of 5 today", { go("prayers") }, leading = { IconBadge(Icons.Outlined.Mosque) }) { Chevron() } },
-            { ListRow("My habits", if (habits > 0) "$habits of your own in My day" else "Add your own, like reading or calling family", { go("habits") }, leading = { IconBadge(Icons.Outlined.CheckCircle) }) { Chevron() } },
+            { ListRow("Journal", mood?.let { "Today: ${MOODS[it]}" } ?: "How are you, really?", { go("journal") }, leading = { IconBadge(Sym.Edit) }) { Chevron() } },
+            { ListRow("Calendar", if (coming > 0) "$coming coming up" else "Appointments and plans, shown in your Routine", { go("calendar") }, leading = { IconBadge(Sym.Calendar) }) { Chevron() } },
+            { ListRow("Ramadan and fasting", if (store.isFast(today)) "Fasting today" else "Suhoor, iftar and days to make up", { go("fasting") }, leading = { IconBadge(Sym.Moon) }) { Chevron() } },
+            { ListRow("Daily prayers", "${store.prayerCount(today)} of 5 today", { go("prayers") }, leading = { IconBadge(Sym.Prayer) }) { Chevron() } },
+            { ListRow("My habits", if (habits > 0) "$habits of your own in My day" else "Add your own, like reading or calling family", { go("habits") }, leading = { IconBadge(Sym.Check) }) { Chevron() } },
         ))
         GroupLabel("Your progress")
         RowGroup(listOf(
-            { ListRow("Weekly report", "Your week against the one before", { go("report") }, leading = { IconBadge(Icons.AutoMirrored.Outlined.ShowChart) }) { Chevron() } },
-            { ListRow("Strength records", "Best sets and weight moved", { go("records") }, leading = { IconBadge(Icons.Outlined.MilitaryTech) }) { Chevron() } },
-            { ListRow("Progress photos", "Before and after, only on this device", { go("photos") }, leading = { IconBadge(Icons.Outlined.PhotoCamera) }) { Chevron() } },
+            { ListRow("Weekly report", "Your week against the one before", { go("report") }, leading = { IconBadge(Sym.Chart) }) { Chevron() } },
+            { ListRow("Strength records", "Best sets and weight moved", { go("records") }, leading = { IconBadge(Sym.Award) }) { Chevron() } },
+            { ListRow("Progress photos", "Before and after, only on this device", { go("photos") }, leading = { IconBadge(Sym.Camera) }) { Chevron() } },
         ))
         GroupLabel("Plan and reflect")
         RowGroup(listOf(
-            { ListRow("Goals", "What you are working towards", { go("goals") }, leading = { IconBadge(Icons.Outlined.EmojiEvents) }) { Chevron() } },
-            { ListRow("Library", "Books you are reading, want to read and finished", { go("library") }, leading = { IconBadge(Icons.Outlined.Yard) }) { Chevron() } },
-            { ListRow("Money", "Spending against your budget", { go("money") }, leading = { IconBadge(Icons.Outlined.AccountBalanceWallet) }) { Chevron() } },
-            { ListRow("Vision board", "The life you are building", { go("vision") }, leading = { IconBadge(Icons.Outlined.StarBorder) }) { Chevron() } },
-            { ListRow("Notes", "Quick notes and lists", { go("notes") }, leading = { IconBadge(Icons.Outlined.StickyNote2) }) { Chevron() } },
-            { ListRow("Sunday reset", "A short weekly check-in", { go("reset") }, leading = { IconBadge(Icons.Outlined.Refresh) }) { Chevron() } },
-            { ListRow("Life areas", "How balanced your life feels", { go("areas") }, leading = { IconBadge(Icons.Outlined.FavoriteBorder) }) { Chevron() } },
-            { ListRow("Breathe", "In for 4, out for 6", { go("breathe") }, leading = { IconBadge(Icons.Outlined.Cloud) }) { Chevron() } },
+            { ListRow("Goals", "What you are working towards", { go("goals") }, leading = { IconBadge(Sym.Trophy) }) { Chevron() } },
+            { ListRow("Library", "Books you are reading, want to read and finished", { go("library") }, leading = { IconBadge(Sym.Sprout) }) { Chevron() } },
+            { ListRow("Money", "Spending against your budget", { go("money") }, leading = { IconBadge(Sym.Wallet) }) { Chevron() } },
+            { ListRow("Vision board", "The life you are building", { go("vision") }, leading = { IconBadge(Sym.Star) }) { Chevron() } },
+            { ListRow("Notes", "Quick notes and lists", { go("notes") }, leading = { IconBadge(Sym.Note) }) { Chevron() } },
+            { ListRow("Sunday reset", "A short weekly check-in", { go("reset") }, leading = { IconBadge(Sym.Refresh) }) { Chevron() } },
+            { ListRow("Life areas", "How balanced your life feels", { go("areas") }, leading = { IconBadge(Sym.Heart) }) { Chevron() } },
+            { ListRow("Breathe", "In for 4, out for 6", { go("breathe") }, leading = { IconBadge(Sym.Cloud) }) { Chevron() } },
         ))
         GroupLabel("You")
         RowGroup(listOfNotNull<@Composable () -> Unit>(
-            { ListRow("Profile & settings", store.name.ifEmpty { "Training, targets, appearance, data" }, { go("profile") }, leading = { IconBadge(Icons.Outlined.AccountCircle) }) { Chevron() } },
+            { ListRow("Profile & settings", store.name.ifEmpty { "Training, targets, appearance, data" }, { go("profile") }, leading = { IconBadge(Sym.User) }) { Chevron() } },
             { ListRow("Home screen widget", "Your streak and today's session", { go("widget") }, leading = { IconBadge(Icons.Outlined.Widgets) }) { Chevron() } },
             if (reminding && !exact) ({
                 ListRow("Deliver reminders on time", "Android may deliver them a few minutes late. Opens Android's \"Alarms and reminders\" switch for Mizan.",
-                    { Reminders.askExact(context) }, leading = { IconBadge(Icons.Outlined.Timer) }) { Chevron() }
+                    { Reminders.askExact(context) }, leading = { IconBadge(Sym.Timer) }) { Chevron() }
             }) else null,
         ))
     }
@@ -290,8 +267,8 @@ private fun JournalScreen(store: Store, back: () -> Unit) {
                     Text(if (day == today) "Today" else "Earlier", color = Garden.Muted, fontSize = 13.sp)
                     Text(longDate(day), style = MaterialTheme.typography.titleMedium, color = Garden.Text)
                 }
-                IconButton(onClick = { day = LocalDate.parse(day).minusDays(1).toString() }) { Icon(Icons.AutoMirrored.Outlined.KeyboardArrowLeft, "Previous day", tint = Garden.Text) }
-                IconButton(onClick = { day = LocalDate.parse(day).plusDays(1).toString() }, enabled = day < today) { Icon(Icons.AutoMirrored.Outlined.KeyboardArrowRight, "Next day", tint = if (day < today) Garden.Text else Garden.Border) }
+                IconButton(onClick = { day = LocalDate.parse(day).minusDays(1).toString() }) { Icon(Sym.Back, "Previous day", tint = Garden.Text) }
+                IconButton(onClick = { day = LocalDate.parse(day).plusDays(1).toString() }, enabled = day < today) { Icon(Sym.Next, "Next day", tint = if (day < today) Garden.Text else Garden.Border) }
             }
             Row(Modifier.fillMaxWidth().padding(top = 8.dp), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                 MOODS.forEachIndexed { i, label ->
@@ -437,7 +414,7 @@ private fun HabitsScreen(store: Store, back: () -> Unit) {
         if (habits.isNotEmpty()) RowGroup(habits.map { (id, h) ->
             val done = store.get(today, "rt:hab:$id") == 1f;
             { ListRow(h.str("name"), h.str("at").let { if (it.isEmpty()) "any time" else "at $it" }, { store.set(today, "rt:hab:$id", if (done) null else 1f) }, done = done, leading = { Tick(done) }) {
-                IconButton(onClick = { store.lifePut("hab:$id", null); note = "Habit removed." }) { Icon(Icons.Outlined.Delete, "Remove ${h.str("name")}", tint = Garden.Muted) }
+                IconButton(onClick = { store.lifePut("hab:$id", null); note = "Habit removed." }) { Icon(Sym.Trash, "Remove ${h.str("name")}", tint = Garden.Muted) }
             } }
         })
         BigButton("+ Add habit") { adding = true }
@@ -494,8 +471,8 @@ private fun GoalsScreen(store: Store, back: () -> Unit) {
                 } else Row(verticalAlignment = Alignment.CenterVertically) {
                     val value = g.optDouble("value", 0.0)
                     Text("${plainNumber(value)} of ${plainNumber(g.optDouble("target", 1.0))} ${g.str("unit")}".trim(), color = Garden.Text, modifier = Modifier.weight(1f))
-                    IconButton(onClick = { store.lifePut("g:$id", goalCount(g, -1)) }, enabled = value > 0) { Icon(Icons.Outlined.Remove, "One less", tint = Garden.Text) }
-                    IconButton(onClick = { store.lifePut("g:$id", goalCount(g, 1)) }) { Icon(Icons.Outlined.Add, "One more", tint = Garden.Text) }
+                    IconButton(onClick = { store.lifePut("g:$id", goalCount(g, -1)) }, enabled = value > 0) { Icon(Sym.Minus, "One less", tint = Garden.Text) }
+                    IconButton(onClick = { store.lifePut("g:$id", goalCount(g, 1)) }) { Icon(Sym.Plus, "One more", tint = Garden.Text) }
                 }
                 TextButton(onClick = { store.lifePut("g:$id", null); Toasts.show("Goal removed") }, modifier = Modifier.heightIn(min = 48.dp)) { Text("Remove goal", color = Garden.Muted) }
             }
@@ -537,7 +514,7 @@ private fun LibraryScreen(store: Store, back: () -> Unit) {
                         "want" -> TextButton(onClick = { store.lifePut("b:$id", b.with("status" to "reading")); Toasts.show("Started") }) { Text("Start") }
                         "reading" -> TextButton(onClick = { store.lifePut("b:$id", b.with("status" to "done", "done" to todayKey())); Toasts.show("Finished. Well done.") }) { Text("Finished") }
                     }
-                    IconButton(onClick = { store.lifePut("b:$id", null); Toasts.show("Book removed") }) { Icon(Icons.Outlined.Delete, "Remove ${b.str("title")}", tint = Garden.Muted) }
+                    IconButton(onClick = { store.lifePut("b:$id", null); Toasts.show("Book removed") }) { Icon(Sym.Trash, "Remove ${b.str("title")}", tint = Garden.Muted) }
                 } }
             })
         }
@@ -577,8 +554,8 @@ private fun MoneyScreen(store: Store, back: () -> Unit) {
     Page {
         ScreenHeader(month.format(DateTimeFormatter.ofPattern("MMMM yyyy", Locale.UK)), "Calm money: what came in, what went out.", back, "Money")
         Row(verticalAlignment = Alignment.CenterVertically) {
-            IconButton(onClick = { offset-- }) { Icon(Icons.AutoMirrored.Outlined.KeyboardArrowLeft, "Previous month", tint = Garden.Text) }
-            IconButton(onClick = { offset++ }, enabled = offset < 0) { Icon(Icons.AutoMirrored.Outlined.KeyboardArrowRight, "Next month", tint = if (offset < 0) Garden.Text else Garden.Border) }
+            IconButton(onClick = { offset-- }) { Icon(Sym.Back, "Previous month", tint = Garden.Text) }
+            IconButton(onClick = { offset++ }, enabled = offset < 0) { Icon(Sym.Next, "Next month", tint = if (offset < 0) Garden.Text else Garden.Border) }
             Box(Modifier.weight(1f))
             OutlinedButton(onClick = { dialog = "entry" }, modifier = Modifier.heightIn(min = 48.dp)) { Text("+ Add entry") }
         }
@@ -605,7 +582,7 @@ private fun MoneyScreen(store: Store, back: () -> Unit) {
         else RowGroup(rows.map { (id, m) ->
             { ListRow(m.str("label"), shortDate(m.str("day"))) {
                 Text((if (m.str("kind") == "in") "+" else "−") + euro(m.optDouble("amount", 0.0)), color = if (m.str("kind") == "in") Garden.Leaf else Garden.Text, fontWeight = FontWeight.Bold)
-                IconButton(onClick = { store.lifePut("m:$id", null); Toasts.show("Entry deleted") }) { Icon(Icons.Outlined.Delete, "Delete ${m.str("label")}", tint = Garden.Muted) }
+                IconButton(onClick = { store.lifePut("m:$id", null); Toasts.show("Entry deleted") }) { Icon(Sym.Trash, "Delete ${m.str("label")}", tint = Garden.Muted) }
             } }
         })
     }
@@ -699,7 +676,7 @@ private fun VisionScreen(store: Store, back: () -> Unit) {
                         if (picture != null) Image(picture, contentDescription = null, contentScale = ContentScale.Crop, modifier = Modifier.fillMaxWidth().aspectRatio((picture.width.toFloat() / picture.height).coerceIn(0.6f, 1.6f)))
                         else Box(Modifier.fillMaxWidth().height(70.dp).background(TONES[(r * 2 + c) % TONES.size]))
                         Text(v.str("text"), style = MaterialTheme.typography.titleMedium, color = Garden.Text, modifier = Modifier.padding(14.dp))
-                        IconButton(onClick = { store.lifePut("v:$id", null); Toasts.show("Card removed") }, modifier = Modifier.align(Alignment.End)) { Icon(Icons.Outlined.Delete, "Remove ${v.str("text")}", tint = Garden.Muted) }
+                        IconButton(onClick = { store.lifePut("v:$id", null); Toasts.show("Card removed") }, modifier = Modifier.align(Alignment.End)) { Icon(Sym.Trash, "Remove ${v.str("text")}", tint = Garden.Muted) }
                     }
                 }
                 if (pair.size == 1) Box(Modifier.weight(1f))

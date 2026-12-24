@@ -184,9 +184,9 @@ class MoreParityTest {
         assertFalse(lateWorkout(LocalTime.of(20, 0), daily, false, false))
         assertFalse(lateWorkout(LocalTime.of(20, 0), daily.copy(enabled = false), true, false))
 
-        assertEquals(57L, AppUpdate.buildOf("""{"name":"Mizan Native (Kotlin, in progress) · build 57","draft":false}"""))
-        assertNull(AppUpdate.buildOf("""{"name":"Mizan Native · build 57","draft":true}"""))
-        assertNull(AppUpdate.buildOf("""{"name":"Mizan Native (Kotlin, in progress)"}"""))
+        assertEquals(57L, AppUpdate.buildOf("""{"name":"Mizan · build 57","draft":false}"""))
+        assertNull(AppUpdate.buildOf("""{"name":"Mizan · build 57","draft":true}"""))
+        assertNull(AppUpdate.buildOf("""{"name":"Mizan"}"""))
         assertNull(AppUpdate.buildOf("not json"))
         assertFalse(AppUpdate.newer(rule.activity))
 

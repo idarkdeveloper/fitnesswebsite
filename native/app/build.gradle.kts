@@ -5,7 +5,7 @@ plugins {
     id("io.github.takahirom.roborazzi")
 }
 
-// The native (Kotlin + Jetpack Compose) Mizan app. It installs beside the web-based app until it has caught up.
+// The Mizan Android app (Kotlin + Jetpack Compose).
 val mzVersionCode = (project.findProperty("mzVersionCode") as String?)?.toIntOrNull() ?: 1
 val ksFile = System.getenv("PF_KEYSTORE_FILE")
 val ksPass = System.getenv("PF_KEYSTORE_PASSWORD")

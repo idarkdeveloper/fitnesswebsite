@@ -137,7 +137,7 @@ internal fun AccountScreen(store: Store, cloud: Cloud, back: () -> Unit) {
         val remote = cloud.getDoc(Sync.freshAccess(store, cloud))
         val data = remote?.doc?.optJSONObject("data")
         if (store.epoch != epoch) return@withLock
-        if (data == null) note = "Your account has no saved data yet. Open the Mizan app or website and sign in there first."
+        if (data == null) note = "Your account has no saved data yet. Sign in on the Mizan website, or in the old Mizan app, first."
         else {
             val state = SyncState(store.syncDir)
             Sync(store, { error("not used") }).note()                  // keep the time of changes made before this
@@ -155,7 +155,7 @@ internal fun AccountScreen(store: Store, cloud: Cloud, back: () -> Unit) {
     }
 
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
-        ScreenHeader("Account", "Bring your data from the Mizan app into this one.", back)
+        ScreenHeader("Account", "Bring in your data from the Mizan website or the old Mizan app.", back)
         when {
             !cloud.available -> EmptyNote("This build has no account settings, so sign-in is not available.")
             store.email.isNotEmpty() -> {
@@ -195,7 +195,7 @@ internal fun AccountScreen(store: Store, cloud: Cloud, back: () -> Unit) {
                 OutlinedTextField(value = email, onValueChange = { email = it.trim() }, label = { Text("Email of your Mizan account") }, singleLine = true,
                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Email), modifier = Modifier.fillMaxWidth())
                 if (sent) {
-                    Text("The email has a button. Tap it and choose Mizan Native if your phone asks which app. If that opens a website instead: press and hold the button, choose \"Copy link\", and paste it below.", color = Garden.Muted, modifier = Modifier.padding(top = 10.dp))
+                    Text("The email has a button. Tap it to open Mizan. If your phone lists two apps called Mizan, or a website opens instead: press and hold the button, choose \"Copy link\", and paste it below.", color = Garden.Muted, modifier = Modifier.padding(top = 10.dp))
                     OutlinedTextField(value = link, onValueChange = { link = it.trim() }, label = { Text("Paste the link from the email") }, singleLine = true,
                         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Uri), modifier = Modifier.fillMaxWidth().padding(top = 10.dp))
                     OutlinedTextField(value = code, onValueChange = { code = it.filter(Char::isDigit).take(8) }, label = { Text("Or the code, if the email has one") }, singleLine = true,

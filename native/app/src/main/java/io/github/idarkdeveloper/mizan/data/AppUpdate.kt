@@ -22,7 +22,7 @@ object AppUpdate {
     var latest by mutableLongStateOf(0L)
         private set
 
-    /** "Mizan Native (Kotlin, in progress) · build 57" -> 57; null for a draft or a title without a number. */
+    /** "Mizan · build 57" -> 57; null for a draft or a title without a number. */
     fun buildOf(release: String): Long? = runCatching {
         val o = JSONObject(release)
         if (o.optBoolean("draft")) null else Regex("build (\\d+)", RegexOption.IGNORE_CASE).find(o.optString("name"))?.groupValues?.get(1)?.toLong()

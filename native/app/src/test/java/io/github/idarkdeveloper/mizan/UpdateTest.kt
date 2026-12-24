@@ -49,7 +49,7 @@ class UpdateTest {
         androidx.core.content.FileProvider::class.java.getDeclaredField("sCache").apply { isAccessible = true }.let { (it.get(null) as MutableMap<*, *>).clear() }
         shadowOf(context.packageManager).getInternalMutablePackageInfo(context.packageName).longVersionCode = 62
         reset(); UpdateInstall.inspect = { _, _ -> null }
-        AppUpdate.fetch = { """{"name":"Mizan Native · build 63","draft":false}""" }
+        AppUpdate.fetch = { """{"name":"Mizan · build 63","draft":false}""" }
     }
     @After fun tidy() { reset(); UpdateInstall.open = open; UpdateInstall.inspect = inspect; AppUpdate.fetch = fetch }
     private fun reset() {

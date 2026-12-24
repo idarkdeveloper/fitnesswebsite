@@ -1,9 +1,9 @@
 name: Native app (Kotlin)
 
-# Builds the Kotlin + Jetpack Compose rewrite of Mizan (the native/ folder). It installs beside the
-# current app as "Mizan Native" until it has caught up. On main the APK is published as the "native"
-# pre-release:  https://github.com/idarkdeveloper/fitnesswebsite/releases/download/native/mizan-native.apk
-# Signing uses the same two repository secrets as the Android workflow; without them each build gets
+# Builds the Mizan Android app (Kotlin + Jetpack Compose, the native/ folder). On main the APK is published as
+# the "native" release:  https://github.com/idarkdeveloper/fitnesswebsite/releases/download/native/mizan-native.apk
+# Keep that tag and file name: installed copies look for updates there.
+# Signing uses the repository secrets ANDROID_KEYSTORE_BASE64 and ANDROID_KEYSTORE_PASSWORD; without them each build gets
 # a throwaway key, and installing a newer build means uninstalling the old one first.
 on:
   push:
@@ -65,12 +65,12 @@ jobs:
             mizan-native.apk
             native/app/build/outputs/roborazzi/*.png
 
-      - name: Publish pre-release
+      - name: Publish release
         if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
           gh release delete native --yes --cleanup-tag || true
-          gh release create native mizan-native.apk --prerelease --latest=false \
-            --title "Mizan Native (Kotlin, in progress) · build ${{ github.run_number }}" \
-            --notes "The Kotlin rewrite of Mizan, built stage by stage. It installs beside the current app. Stage 1: Today (garden, mood, weight, steps, sleep, water). Built from ${{ github.sha }}."
+          gh release create native mizan-native.apk --latest \
+            --title "Mizan · build ${{ github.run_number }}" \
+            --notes "The Mizan Android app. Open this page on your Android phone, download mizan-native.apk and open it to install. New builds install over old ones and keep your data. Built from ${{ github.sha }}."

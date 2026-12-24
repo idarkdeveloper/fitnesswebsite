@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 /* Writes the day timeline the web app itself computes ("My day"), for the native app's tests to compare against:
      node tools/native-timeline-fixtures.js
-   It loads the web app's data files and life.js and runs the real dayTimeline cut out of app.js, not a copy.
+   It loads the web app's data files, life.js and plus.js (fasting) and runs the real dayTimeline cut out of app.js, not a copy.
    Pinned: "today" is 2026-12-22 and the time zone (for the prayer times) is Europe/Berlin. No weather and no room
    thermometer (the native app has neither).
    Output: native/app/src/test/resources/web-timeline.json */
@@ -21,19 +21,19 @@ function grab(name) {
   throw new Error('not found in app.js: ' + name);
 }
 
-const ctx = { window: {}, console, document: { addEventListener() {} } };   // life.js listens for typing
+const ctx = { window: {}, console, document: { addEventListener() {} }, setInterval: () => 0 };   // life.js and plus.js listen and tick
 vm.createContext(ctx);
-for (const f of ['mealplan.js', 'recipes.js', 'care.js', 'prayer.js', 'life.js', 'data.js', 'dumbbells.js', 'moves.js']) vm.runInContext(fs.readFileSync(path.join(root, f), 'utf8'), ctx, { filename: f });
+for (const f of ['mealplan.js', 'recipes.js', 'care.js', 'prayer.js', 'life.js', 'data.js', 'dumbbells.js', 'moves.js', 'plus.js']) vm.runInContext(fs.readFileSync(path.join(root, f), 'utf8'), ctx, { filename: f });
 const names = ['pad', 'DAY_MS', 'dayKey', 'fromKey', 'addDays', 'keyAdd', 'mondayIndex', 'WEEKDAY_LONG', 'hk', 'hget', 'hp', 'dislikes', 'HDEF', 'nf', 'fmtSleep',
   'planIdx', 'weekStart', 'qtyName', 'dishOf', 'r1', 'r2', 'NUT_KEYS', 'nutOf', 'mealInfo', 'SHIFTS', 'shiftWorkDays', 'shiftForWeek', 'shiftOn', 'autoStandIn', 'subsFor',
   'blockedFor', 'swapBlocked', 'dinnerItems', 'dayInfo', 'ROUTINES', 'ROUTINE', 'focusOf', 'routine', 'isTrainingDay', 'sessionFor', 'routineShort', 'CARE_KIND',
-  'rtMin', 'rtClock', 'rtPreview', 'rtShift', 'dayTimes', 'prayerCfg', 'prayerFor', 'dayTimeline'];
+  'rtMin', 'rtClock', 'rtPreview', 'rtShift', 'dayTimes', 'prayerCfg', 'prayerFor', 'dayTimeline', 'L1', 'waterGoal'];
 const src = `const state = { hprofile: {}, hlog: {}, meals: [], grocery: {}, life: {}, routineId: 'dumbbell-full', trainingDays: [2, 4, 6] };
 const todayKey = () => '2026-12-22';
 const CAT = Object.fromEntries(window.PF_DATA.categories.map((c) => [c.id, c]));
 const esc = (s) => s, icon = () => '';
 const walkWeather = () => '', roomFresh = () => null;\n`
-  + names.map(grab).join('\n') + `\nthis.web = { state, dayTimeline, dayTimes, shiftOn, preview: (v) => { rtPreview = v; }, hset: (d, k, v) => { state.hlog[hk(d, k)] = v; } };`;
+  + names.map(grab).join('\n') + `\nthis.web = { state, dayTimeline, dayTimes, shiftOn, preview: (v) => { rtPreview = v; }, ramadan: (k) => window.PF_PLUS.ramadan(k), hset: (d, k, v) => { state.hlog[hk(d, k)] = v; } };`;
 vm.runInContext(src, ctx, { filename: 'app.js (extracted)' });
 const W = ctx.web, M = ctx.window.PF_MEALS;
 M.setDislikes(['cabbage', 'tea']); M.setBread('durum');
@@ -47,15 +47,16 @@ const pad2 = (n) => String(n).padStart(2, '0');
 const range = (from, n) => Array.from({ length: n }, (_, i) => { const [y, m, d] = from.split('-').map(Number), x = new Date(y, m - 1, d + i); return `${x.getFullYear()}-${pad2(x.getMonth() + 1)}-${pad2(x.getDate())}`; });
 
 const cases = [];
-function add(name, days, { hp = {}, life = {}, trainingDays = [2, 4, 6], preview = null } = {}) {
+function add(name, days, { hp = {}, life = {}, trainingDays = [2, 4, 6], preview = null, log = {} } = {}) {
   for (const day of days) {
     W.state.hprofile = { ...BASE, ...hp };
     W.state.life = life;
+    W.state.hlog = { ...log };
     W.state.trainingDays = trainingDays;
     W.preview(preview);
     const items = W.dayTimeline(day).map((it) => ({ min: Math.round(it.min * 100) / 100, key: it.key, title: it.title, sub: it.sub, icon: it.icon,
       info: !!it.info, ...(it.care ? { care: it.care } : {}), ...(it.meal ? { meal: it.meal.label } : {}), ...(it.cookFor ? { cookFor: it.cookFor } : {}) }));
-    cases.push({ name, day, preview, hp: W.state.hprofile, life, trainingDays, shift: W.shiftOn(day), times: W.dayTimes(day), items });
+    cases.push({ name, day, preview, hp: W.state.hprofile, life, trainingDays, shift: W.shiftOn(day), times: W.dayTimes(day), items, ...(Object.keys(log).length ? { log } : {}) });
     W.preview(null);
   }
 }
@@ -88,6 +89,35 @@ add('prayers, habits and a late bedtime', ['2027-06-19'], { life, hp: { sleepAt:
 // The preview chips: how another kind of day would go.
 for (const preview of ['off', 'morning', 'evening']) add(`preview ${preview}`, ['2026-12-09', '2026-12-22', '2026-12-29'], { preview });
 
+// Fasting (plus.js). Ramadan 2027 is 29 days from 8 February: alternating early and late shifts with weekends off.
+const fasting = (shift = 0, extra = {}) => ({ prayer: berlin, ramadan: { on: true, shift }, ...extra });
+const everyDay = [0, 1, 2, 3, 4, 5, 6];
+add('ramadan', range('2027-02-08', 29), { hp: fasting() });
+add('ramadan, training every day', range('2027-02-08', 14), { hp: fasting(), trainingDays: everyDay });
+add('ramadan, no shifts, late riser', range('2027-02-08', 7), { hp: fasting(0, { shiftDays: '', wake: '09:30', sleepAt: '23:45', stepGoal: 12000, waterGoal: 3000 }) });
+add('ramadan, no shifts, early riser', range('2027-02-10', 4), { hp: fasting(0, { shiftDays: '', wake: '05:00', sleepAt: '00:30' }), trainingDays: everyDay });
+add('ramadan, prayers hidden', range('2027-02-09', 8), { hp: fasting(0, { prayer: { ...berlin, on: false } }) });
+add('ramadan, no city', ['2027-02-09'], { hp: { ramadan: { on: true, shift: 0 } } });
+add('ramadan, a day earlier', ['2027-02-06', '2027-02-07', '2027-03-07', '2027-03-08'], { hp: fasting(-1) });
+add('ramadan, a day later', ['2027-02-08', '2027-02-09', '2027-03-09', '2027-03-10'], { hp: fasting(1) });
+add('ramadan, events and habits', ['2027-02-13', '2027-02-16', '2027-02-23'], { hp: fasting(), life: { ...life, 'ev:e3': { title: 'Doctor', day: '2027-02-16', start: '17:30', end: '18:00' } } });
+add('ramadan, marked not fasting', ['2027-02-10', '2027-02-17'], { hp: fasting(), log: { '2027-02-10|fast': 2, '2027-02-17|fast': 2 } });
+add('ramadan, previews', ['2027-02-13'], { hp: fasting(), preview: 'evening' });
+add('ramadan, previews', ['2027-02-16'], { hp: fasting(), preview: 'off' });
+add('make-up fasts outside Ramadan', ['2027-03-22', '2027-03-27', '2027-06-20', '2027-06-21', '2026-12-09'], { hp: { prayer: berlin }, log: { '2027-03-22|fast': 3, '2027-03-27|fast': 3, '2027-06-20|fast': 3, '2027-06-21|fast': 3, '2026-12-09|fast': 3 } });
+add('fasted with the mode off', ['2027-04-05'], { hp: { prayer: berlin }, log: { '2027-04-05|fast': 1 } });
+
+// The calendar: every Ramadan that ramadan() names for the days of 2024 to 2035, as [start, end, days].
+W.state.hprofile = {};
+const calendar = [];
+for (const day of range('2024-01-01', 4383)) {
+  const r = W.ramadan(day);
+  if (!calendar.length || calendar[calendar.length - 1][0] !== r.start) calendar.push([r.start, r.end, r.days]);
+}
+
+// A fast through the whole year, every shift, with and without training (short winter days, late summer iftar).
+{ const days = Array.from({ length: 41 }, (_, i) => new Date(Date.UTC(2027, 0, 1 + i * 9)).toISOString().slice(0, 10)), log = Object.fromEntries(days.map((d) => [`${d}|fast`, 3]));
+  for (const training of [[0, 1, 2, 3, 4, 5, 6], []]) add(`a fast through the year, ${training.length ? 'training' : 'no training'}`, days, { hp: { prayer: berlin }, log, trainingDays: training }); }
 // The prayer maths on its own: every method and Asr rule, through a year.
 const prayer = [];
 for (const method of Object.keys(ctx.window.PF_PRAYER.METHODS)) for (const asr of ['hanafi', 'standard']) for (const [lat, lon] of [[52.52, 13.405], [53.551, 9.994], [48.137, 11.575]]) {
@@ -98,5 +128,5 @@ for (const method of Object.keys(ctx.window.PF_PRAYER.METHODS)) for (const asr o
 }
 
 const out = path.join(root, 'native', 'app', 'src', 'test', 'resources', 'web-timeline.json');
-fs.writeFileSync(out, JSON.stringify({ zone: 'Europe/Berlin', cases, prayer }));
-console.log(`web-timeline.json: ${cases.length} days, ${prayer.length} prayer checks, ${(fs.statSync(out).size / 1024).toFixed(0)} KB`);
+fs.writeFileSync(out, JSON.stringify({ zone: 'Europe/Berlin', cases, prayer, calendar }));
+console.log(`web-timeline.json: ${cases.length} days, ${prayer.length} prayer checks, ${calendar.length} Ramadans, ${(fs.statSync(out).size / 1024).toFixed(0)} KB`);

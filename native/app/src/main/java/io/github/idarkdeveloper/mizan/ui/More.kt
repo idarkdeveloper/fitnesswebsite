@@ -1,5 +1,8 @@
 package io.github.idarkdeveloper.mizan.ui
 
+import androidx.compose.material.icons.automirrored.outlined.ShowChart
+import androidx.compose.material.icons.outlined.MilitaryTech
+import androidx.compose.material.icons.outlined.Person
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
@@ -20,6 +23,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Cloud
+import androidx.compose.material.icons.outlined.DarkMode
 import androidx.compose.material.icons.automirrored.outlined.TrendingUp
 import androidx.compose.material.icons.outlined.Yard
 import androidx.compose.material.icons.automirrored.outlined.KeyboardArrowLeft
@@ -107,6 +111,7 @@ import java.io.ByteArrayInputStream
 import java.io.ByteArrayOutputStream
 import io.github.idarkdeveloper.mizan.data.Cloud
 import io.github.idarkdeveloper.mizan.data.Content
+import io.github.idarkdeveloper.mizan.data.isFast
 import io.github.idarkdeveloper.mizan.data.Store
 import io.github.idarkdeveloper.mizan.data.newId
 import io.github.idarkdeveloper.mizan.data.obj
@@ -140,8 +145,11 @@ private fun Page(scroll: ScrollState = rememberScrollState(), content: @Composab
  * [go] opens a screen on top of this one and [back] returns to the one before.
  */
 @Composable
-fun MoreSection(store: Store, content: Content, route: String, go: (String) -> Unit, back: () -> Unit) {
+fun MoreSection(store: Store, content: Content, route: String, go: (String) -> Unit, back: () -> Unit, openExercise: (String) -> Unit = {}) {
     when (route) {
+        "report" -> WeekReportScreen(store, content, back)
+        "records" -> content.training(store).let { t -> RecordsScreen(t, { id -> t.find(id)?.let { openExercise("step:${it.ladder.id}:${it.index}:records") } }, back) }
+        "photos" -> PhotosScreen(store, back)
         "journal" -> JournalScreen(store, back)
         "calendar" -> CalendarScreen(store, back)
         "habits" -> HabitsScreen(store, back)
@@ -153,6 +161,7 @@ fun MoreSection(store: Store, content: Content, route: String, go: (String) -> U
         "reset" -> ResetScreen(store, back)
         "areas" -> AreasScreen(store, back) { go("goals") }
         "breathe" -> BreatheScreen(back)
+        "fasting" -> Page { FastingScreen(store, content, back) }
         "widget" -> WidgetScreen(store, content, back)
         "profile" -> ProfileScreen(store, content, back) { go("account") }
         "account" -> AccountScreen(store, remember(content) { Cloud(content.syncUrl, content.syncKey) }, back)
@@ -176,7 +185,14 @@ private fun MoreMenu(store: Store, go: (String) -> Unit) {
         RowGroup(listOf(
             { ListRow("Journal", mood?.let { "Today: ${MOODS[it]}" } ?: "How are you, really?", { go("journal") }, leading = { IconBadge(Icons.Outlined.Edit) }) { Chevron() } },
             { ListRow("Calendar", if (coming > 0) "$coming coming up" else "Appointments and plans, shown in your Routine", { go("calendar") }, leading = { IconBadge(Icons.Outlined.CalendarMonth) }) { Chevron() } },
+            { ListRow("Ramadan and fasting", if (store.isFast(today)) "Fasting today" else "Suhoor, iftar and days to make up", { go("fasting") }, leading = { IconBadge(Icons.Outlined.DarkMode) }) { Chevron() } },
             { ListRow("My habits", if (habits > 0) "$habits of your own in My day" else "Add your own, like reading or calling family", { go("habits") }, leading = { IconBadge(Icons.Outlined.CheckCircle) }) { Chevron() } },
+        ))
+        GroupLabel("Your progress")
+        RowGroup(listOf(
+            { ListRow("Weekly report", "Your week against the one before", { go("report") }, leading = { IconBadge(Icons.AutoMirrored.Outlined.ShowChart) }) { Chevron() } },
+            { ListRow("Strength records", "Best sets and weight moved", { go("records") }, leading = { IconBadge(Icons.Outlined.MilitaryTech) }) { Chevron() } },
+            { ListRow("Progress photos", "Before and after, only on this device", { go("photos") }, leading = { IconBadge(Icons.Outlined.Person) }) { Chevron() } },
         ))
         GroupLabel("Plan and reflect")
         RowGroup(listOf(

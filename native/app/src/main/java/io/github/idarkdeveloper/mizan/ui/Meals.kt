@@ -1,5 +1,9 @@
 package io.github.idarkdeveloper.mizan.ui
 
+import androidx.compose.ui.text.style.TextDecoration
+import androidx.compose.ui.text.withStyle
+import androidx.compose.ui.text.buildAnnotatedString
+import androidx.compose.ui.text.SpanStyle
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.ScrollState
@@ -48,6 +52,9 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import io.github.idarkdeveloper.mizan.data.Content
+import io.github.idarkdeveloper.mizan.data.FastTimes
+import io.github.idarkdeveloper.mizan.data.fastTimes
+import io.github.idarkdeveloper.mizan.data.rtClock
 import io.github.idarkdeveloper.mizan.data.PlannedMeal
 import io.github.idarkdeveloper.mizan.data.ShiftInfo
 import io.github.idarkdeveloper.mizan.data.Store
@@ -95,7 +102,7 @@ internal fun Segmented(options: List<String>, selected: Int, role: Role = Role.T
 
 /** The Meal tab: this week's and next week's plan day by day with recipes, and the grocery list for each week. */
 @Composable
-fun MealsScreen(store: Store, content: Content) {
+fun MealsScreen(store: Store, content: Content, onRoutine: () -> Unit = {}) {
     val today = todayKey(); val ti = LocalDate.parse(today).dayOfWeek.value - 1
     var tab by rememberSaveable { mutableIntStateOf(0) }            // 0 = Meals, 1 = Grocery
     var weekPick by rememberSaveable { mutableIntStateOf(-1) }      // -1 = automatic: the Grocery tab shows next week from Friday
@@ -154,7 +161,7 @@ fun MealsScreen(store: Store, content: Content) {
                 FoodCard(store, content, logDay, planTicks = false) { food = it }
                 RowGroup(listOf({ ListRow("History", "Calories and protein, last 14 days", onClick = { food = "history" }) { Chevron() } }))
             }
-            WeekPlan(store, content, today, start, sel, onPick = { picked = it }, onShift = { inner = "shift" }, onDislikes = { inner = "dislikes" }, onRecipe = { id, n -> inner = "recipe|$id|$n" })
+            WeekPlan(store, content, today, start, sel, onPick = { picked = it }, onShift = { inner = "shift" }, onDislikes = { inner = "dislikes" }, onRecipe = { id, n -> inner = "recipe|$id|$n" }, onRoutine = onRoutine)
         }
         Text("General healthy-eating guidance, not medical advice. If you have diabetes, kidney problems or take regular medication, check the plan with your doctor or a dietitian first.", color = Garden.Muted, fontSize = 13.sp)
     }
@@ -162,7 +169,7 @@ fun MealsScreen(store: Store, content: Content) {
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-private fun WeekPlan(store: Store, content: Content, today: String, start: String, sel: Int, onPick: (Int) -> Unit, onShift: () -> Unit, onDislikes: () -> Unit, onRecipe: (String, Double) -> Unit) {
+private fun WeekPlan(store: Store, content: Content, today: String, start: String, sel: Int, onPick: (Int) -> Unit, onShift: () -> Unit, onDislikes: () -> Unit, onRecipe: (String, Double) -> Unit, onRoutine: () -> Unit) {
     Text("Meal plan", style = MaterialTheme.typography.headlineSmall, color = Garden.Text)
     val weekShift = content.shifts[store.shiftForWeek(start)]
     RowGroup(listOf({
@@ -204,6 +211,7 @@ private fun WeekPlan(store: Store, content: Content, today: String, start: Strin
         val t = store.targets(today)
         if (t != null) Text("Target ${thousands(t.kcal)} kcal · ${t.protein} g protein", color = Garden.Muted, fontSize = 14.sp)
         if (shift != null) Text("${shift.name}, ${shift.hours} with travel · break ${shift.pause}", color = Garden.Text, fontSize = 14.sp)
+        store.fastTimes(content, day)?.let { FastNote(it, onRoutine) }
         meals.forEach { m ->
             Spacer(Modifier.height(14.dp))
             Text(m.slot + (if (m.whenText.isEmpty()) "" else " · ${m.whenText}"), color = Garden.Apricot, fontWeight = FontWeight.Bold, fontSize = 14.sp)
@@ -286,4 +294,20 @@ private fun LogButton(store: Store, content: Content, day: String, m: PlannedMea
     OutlinedButton(onClick = { toggleMeal(store, content, day, m.slot) }, modifier = Modifier.heightIn(min = 48.dp).semantics { contentDescription = label }) {
         Text(if (on) "✓ Logged ✕" else "+ Log", color = if (on) Garden.Leaf else Garden.Apricot, fontWeight = FontWeight.Bold)
     }
+}
+
+/** The note on a fasting day's card: when suhoor ends and iftar starts. Tapping it opens Routine. */
+@Composable
+internal fun FastNote(t: FastTimes, onRoutine: () -> Unit) {
+    Text(
+        buildAnnotatedString {
+            withStyle(SpanStyle(fontWeight = FontWeight.Bold)) { append("Fasting day.") }
+            append(" Suhoor until ${rtClock(t.fajr)}, iftar at ${rtClock(t.maghrib)}. ")
+            withStyle(SpanStyle(color = Garden.Lilac, textDecoration = TextDecoration.Underline)) { append("Routine") }
+            append(" moves the meals to those times.")
+        },
+        color = Garden.Text, fontSize = 14.sp,
+        modifier = Modifier.padding(top = 10.dp).fillMaxWidth().clip(RoundedCornerShape(14.dp)).background(Garden.Surface2)
+            .clickable(onClickLabel = "Open Routine", role = Role.Button, onClick = onRoutine).heightIn(min = 48.dp).padding(12.dp),
+    )
 }

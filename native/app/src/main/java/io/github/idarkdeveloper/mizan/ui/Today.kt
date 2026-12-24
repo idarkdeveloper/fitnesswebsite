@@ -125,6 +125,7 @@ fun TodayScreen(store: Store, content: Content, onRoutine: () -> Unit, onWorkout
     food?.let { route -> FoodPages(store, content, day, route) { food = it }; return }
     log?.let { route -> TrackScreen(store, content, route) { log = null }; return }
     val training = content.training(store)
+    if (inner == "report") { WeekReportScreen(store, content) { inner = null }; return }
     inner?.let { route ->
         val back = { inner = null }
         BackHandler { if (route.startsWith("care:")) inner = "care" else back() }
@@ -134,6 +135,8 @@ fun TodayScreen(store: Store, content: Content, onRoutine: () -> Unit, onWorkout
                 route == "routine" -> RoutinePicker(training, back)
                 route == "intro" -> IntroPage(store, back)
                 route == "health" -> HealthPage(store, content, back)
+                route == "fasting" -> FastingScreen(store, content, back)
+                route == "city" -> PrayerView(store, content, back)
                 route == "care" -> SelfCarePage(store, content, day, back) { inner = "care:$it" }
                 route.startsWith("care:") -> content.care(store).routine(route.removePrefix("care:"))
                     ?.let { CareRoutineView(store, content, it, day) { inner = "care" } } ?: back()
@@ -179,6 +182,8 @@ fun TodayScreen(store: Store, content: Content, onRoutine: () -> Unit, onWorkout
         planBanner(store, day)?.let { (text, week) ->
             Banner(Icons.Outlined.Notifications, text) { OutlinedButton(onClick = { inner = "grocery:$week" }, modifier = Modifier.heightIn(min = 48.dp)) { Text("Groceries") } }
         }
+        ReportBanner(store, training, day) { inner = "report" }
+        FastCard(store, content, day, onFasting = { inner = "fasting" }, onCity = { inner = "city" })
         MyDayCard(store, content, day, onRoutine)
         val written = journal.str("text").isNotBlank() || (journal.optJSONArray("good")?.let { a -> (0 until a.length()).any { a.optString(it).isNotBlank() } } == true)
         MoodCard(mood, if (written) "Today's entry" else "Write a few lines", onJournal) { m ->

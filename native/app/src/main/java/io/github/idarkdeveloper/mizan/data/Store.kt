@@ -19,6 +19,8 @@ fun todayKey(): String = LocalDate.now().toString()
  * without converting anything: weight (kg), steps, sleep (minutes), water (ml), mood (0 rough .. 4 great).
  */
 class Store(context: Context) {
+    /** Progress photos: only on this phone, outside everything that is backed up, synced or exported (see Photos.kt). */
+    val photos = Photos(java.io.File(context.noBackupFilesDir, "photos"), java.io.File(context.cacheDir, "capture"))
     private val prefs = context.getSharedPreferences("mizan", Context.MODE_PRIVATE)
     private val log = mutableStateMapOf<String, Float>()
 
@@ -366,7 +368,7 @@ class Store(context: Context) {
 
     /** Delete everything and start again. */
     fun reset() {
-        epoch++; syncDir.deleteRecursively(); removed.clear(); syncOn = false; lastSync = 0L; lastSyncResult = ""
+        epoch++; photos.wipe(); syncDir.deleteRecursively(); removed.clear(); syncOn = false; lastSync = 0L; lastSyncResult = ""
         log.clear(); life.clear(); eaten.clear(); myFoods.clear(); grocery = JSONObject(); stock = JSONObject(); careshop = JSONObject(); weatherCache = null; healthState = JSONObject(); prefs.edit().clear().apply()
         restSeconds = 90; rate = 1f; warmup = true; voice = true; draft = null
         name = ""; email = ""; lastImport = 0L; reminders = ReminderSettings(); healthConnected = false; goalWeight = null; waterGoal = 2500f; stepGoal = 9000f; sleepGoal = 450f; theme = "garden"
@@ -492,7 +494,7 @@ class Store(context: Context) {
 /** Entries of the planner map that are this app's own: the account's "life" never replaces them and they are never written to it. */
 internal val NATIVE_LIFE = setOf("cur", "lv", "hp", "tr", "joined", "videos", "wo-del")
 
-private val IMPORTED_PROFILE = setOf("shiftDays", "dislikes", "bread", "sex", "age", "height", "activity", "rate", "adaptive", "wake", "sleepAt", "prayer", "planStepsSet")
+private val IMPORTED_PROFILE = setOf("shiftDays", "dislikes", "bread", "sex", "age", "height", "activity", "rate", "adaptive", "wake", "sleepAt", "prayer", "ramadan", "planStepsSet")
 
 /** A short random id for new entries. */
 fun newId(): String = java.util.UUID.randomUUID().toString().replace("-", "").take(8)

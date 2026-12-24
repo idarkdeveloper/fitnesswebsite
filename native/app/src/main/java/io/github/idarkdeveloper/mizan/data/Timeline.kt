@@ -14,7 +14,7 @@ import kotlin.math.min
  * rule for rule. TimelineTest compares it item for item with what the web code itself produces.
  *
  * The walk ends with the weather of its hour when it is known (Weather.kt). A warm room adds the
- * thermometer's hint to "Wind down" (RoomMeter.kt).
+ * thermometer's hint to "Wind down" (RoomMeter.kt). A fasting day is rearranged before sorting (Fasting.kt).
  *
  * Wake and sleep on days off are hprofile.wake / hprofile.sleepAt ("HH:MM", default 07:00 and 22:00).
  */
@@ -23,7 +23,7 @@ private const val WORKOUT_MIN = 35
 
 /** One entry of the day. [min] counts from midnight and goes past 1440 for the hours after it. */
 data class TimelineItem(
-    var min: Double, val key: String, val title: String, var sub: String,
+    var min: Double, val key: String, var title: String, var sub: String,
     /** The web app's icon name, which also says what kind of entry it is. */
     val icon: String,
     /** Information only (the work block, a rest day, a calendar event): not ticked, not counted. */
@@ -31,6 +31,8 @@ data class TimelineItem(
     val care: String? = null, val meal: String? = null, val workout: Boolean = false, val prayer: Boolean = false,
     /** On a "Start cooking" step: how many minutes the cooking takes. */
     val cookFor: Int = 0,
+    /** Stays at its own time and nothing moves for it (iftar and the start of a fast). */
+    var pin: Boolean = false,
 ) {
     val time: String get() = rtClock(min)
 }
@@ -202,30 +204,33 @@ fun dayTimeline(store: Store, content: Content, day: String, preview: String? = 
                 if (notes.isNotEmpty()) notes.joinToString(" · ").replaceFirstChar { it.uppercase(Locale.UK) } else "$name time starts", prayer = true)
         }
     }
+    // A fasting day: meals move to suhoor and iftar, the workout to just before iftar (Fasting.kt).
+    items = fastDay(store, content, items, day, w, s, sh, zone).toMutableList()
     fun sort() { items = items.sortedBy { it.min }.toMutableList() }
     sort()
     // Nothing else starts while you are working out: what falls inside those 35 minutes moves to the end of them.
     val wo = items.firstOrNull { it.workout }
     fun clearWorkout() {
         if (wo == null) return
-        items.forEach { if (it !== wo && it.meal == null && !it.prayer && !it.info && it.key != "sleep" && it.min >= wo.min && it.min < wo.min + WORKOUT_MIN) it.min = wo.min + WORKOUT_MIN }
+        items.forEach { if (it !== wo && it.meal == null && !it.prayer && !it.info && !it.pin && it.key != "sleep" && it.min >= wo.min && it.min < wo.min + WORKOUT_MIN) it.min = wo.min + WORKOUT_MIN }
         sort()
     }
     clearWorkout()
     // Nor while you are cooking a meal: a step that fell between "Start cooking" and the meal comes 20 minutes after the meal.
     fun clearCooking() {
         items.filter { it.cookFor > 0 }.forEach { c ->
-            items.forEach { if (it !== c && it.meal == null && !it.prayer && !it.info && !it.workout && it.cookFor == 0 && it.key != "sleep" && it.min >= c.min && it.min < c.min + c.cookFor) it.min = c.min + c.cookFor + 20 }
+            items.forEach { if (it !== c && it.meal == null && !it.prayer && !it.info && !it.pin && !it.workout && it.cookFor == 0 && it.key != "sleep" && it.min >= c.min && it.min < c.min + c.cookFor) it.min = c.min + c.cookFor + 20 }
         }
         sort()
     }
     clearCooking()
     // Two things at the same time: keep meals, prayers and the workout where they are and move the other one on by 15 minutes.
-    fun pinned(it: TimelineItem) = it.meal != null || it.prayer || it.workout || it.cookFor > 0 || it.event
+    fun pinned(it: TimelineItem) = it.meal != null || it.prayer || it.workout || it.cookFor > 0 || it.event || it.pin
     for (i in 1 until items.size) {
         if (items[i].min - items[i - 1].min < 5 && items[i].key != "sleep" && items[i].key != "rest" && items[i - 1].key != "rest") {   // the rest-day note takes no time
             // "Start cooking" is tied to its meal, so it stays put like the meal; a prayer can sit next to it (the pot keeps going).
             if ((items[i].prayer && items[i - 1].cookFor > 0) || (items[i].cookFor > 0 && items[i - 1].prayer)) continue
+            if (items[i].pin || items[i - 1].pin) continue   // iftar and Maghrib are the same minute, and neither waits
             if (pinned(items[i]) && !pinned(items[i - 1]) && i > 1 && items[i].min - items[i - 2].min >= 5) { val t = items[i - 1]; items[i - 1] = items[i]; items[i] = t }
             items[i].min = items[i - 1].min + 15
         }
@@ -236,15 +241,17 @@ fun dayTimeline(store: Store, content: Content, day: String, preview: String? = 
     items.filter { it.cookFor > 0 }.forEach { c ->
         val meal = items.firstOrNull { it.key == c.key.replaceFirst("cookm:", "meal:") }
         if (meal != null && c.min >= meal.min) c.min = meal.min - c.cookFor
+        // On a fasting day the meal waits for its cooking: starting earlier could mean cooking at work or during the workout.
+        if (meal != null && c.key == "cookm:Dinner" && items.any { it.key == "iftar" } && meal.min - c.min < c.cookFor) meal.min = c.min + c.cookFor
     }
     sort()
     return items
 }
 
 /** The minute of the day the web app compares with [now] (the clock): the small hours belong to the evening before. */
-internal fun nowOnTimeline(store: Store, day: String, now: java.time.LocalTime, preview: String? = null): Int {
+internal fun nowOnTimeline(store: Store, day: String, now: java.time.LocalTime, preview: String? = null, fajr: Int? = null): Int {
     val m = now.hour * 60 + now.minute; val w = rtMin(store.dayTimes(day, preview).first) ?: 420
-    return if (m < w - 60) m + 1440 else m
+    return if (m < w - 60 && !(fajr != null && m < fajr)) m + 1440 else m      // on a fasting day the hours before Fajr are for suhoor
 }
 
 /* ---------- Care routines with steps (the web app's careMask / careSet) ----------

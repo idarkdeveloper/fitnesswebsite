@@ -32,6 +32,21 @@ const BASE = process.env.BASE || 'http://localhost:8765/index.html';
       for (const c2 of T.filter((i) => i.cookFor)) if (c2.min >= at(c2.key.replace('cookm:', 'meal:')).min) out.push(`${k} cooks after eating`); }
     return out; });
   ok('29 fasting days, with and without training', bad, []);
+  // A make-up or extra fast on any day of the year, on every shift: long summer days and short winter ones
+  const year = await p.evaluate(() => { const out = [];
+    for (let k = '2027-01-01'; k <= '2027-12-31'; k = keyAdd(k, 1)) for (const days of [[0, 1, 2, 3, 4, 5, 6], []]) { state.trainingDays = days; state.hlog[`${k}|fast`] = 3;
+      const f = PF_PLUS.fastTimes(k), T = dayTimeline(k), at = (x) => T.find((i) => i.key === x), sh = shiftOn(k), tag = `${k} ${sh || 'off'} ${days.length ? 'training' : ''}`, bed = at('sleep').min;
+      const work = sh ? SHIFTS[sh].hours.split('–').map(toMin) : null; if (work && work[1] < work[0]) work[1] += 1440;
+      for (const i of T.filter((x) => x.meal)) { if (i.min >= f.fajr && i.min < f.maghrib) out.push(`${tag}: ${i.title} at ${rtClock(i.min)} during the fast`); if (i.min > bed) out.push(`${tag}: ${i.title} after bedtime`); }
+      if (at('iftar').min !== f.maghrib) out.push(`${tag}: iftar moved`);
+      const c2 = T.find((i) => i.key === 'cookm:Dinner'), d = at('meal:Dinner'), w = at('workout');
+      if (c2 && c2.cookFor && d.min - c2.min < c2.cookFor) out.push(`${tag}: ${d.min - c2.min} of ${c2.cookFor} min to cook`);
+      if (c2 && sh === 'morning' && c2.min < work[1]) out.push(`${tag}: cooks at work`);
+      if (w && c2 && c2.cookFor && c2.min < w.min + 35 && c2.min >= w.min) out.push(`${tag}: cooks while training`);
+      if (bed - d.min < 45) out.push(`${tag}: bed ${bed - d.min} min after iftar meal`);
+      delete state.hlog[`${k}|fast`]; }
+    return [out.length, out.slice(0, 8)]; });
+  ok('a fast on any day of the year', year, [0, []]);
   ok('normal after Ramadan', await p.evaluate(() => dayTimeline('2027-03-09').some((i) => i.key === 'iftar')), false);
   ok('no water reminder while fasting', await p.evaluate(() => ['05:00', '12:00', '17:30'].map((t) => PF_PLUS.dryAt('2027-02-10', toMin(t)))), [false, true, false]);
 

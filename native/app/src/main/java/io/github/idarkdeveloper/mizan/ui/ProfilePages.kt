@@ -162,7 +162,7 @@ internal fun PrivacyPage(content: Content, back: () -> Unit) {
 @Composable
 internal fun ResetPage(store: Store, content: Content, back: () -> Unit, export: () -> Unit) {
     val context = LocalContext.current
-    ScreenHeader("Reset everything?", "All progress, workouts, health logs and settings are deleted. This cannot be undone." +
+    ScreenHeader("Reset everything?", "All progress, workouts, health logs, progress photos and settings are deleted. This cannot be undone." +
         if (store.email.isNotEmpty()) " You are signed out. Your account is not touched." else "", back)
     TextButton(onClick = export, modifier = Modifier.heightIn(min = 48.dp)) { Text("Export a backup first") }
     BigButton("Keep my data", back)

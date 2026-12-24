@@ -1,6 +1,6 @@
 # Mizan — your day in balance
 
-> Formerly PulseFit. The Android package id, the APK file name (`pulsefit.apk`), storage keys and the `pulsefit://` link scheme keep the old name so installed apps and saved data carry over.
+> Formerly PulseFit. Storage keys and the `pulsefit://` link scheme keep the old name so saved data and sign-in links carry over.
 
 A mobile-first fitness web app for mastering bodyweight training one
 progression at a time. Each movement family is a ladder of exercises from
@@ -45,44 +45,24 @@ streak.
 The old standalone tracker (`tracker.html`) now redirects to the Track tab. Its saved profile, steps, sleep and meals are imported once, automatically, the first time Mizan opens on that device.
 
 
-## Android app: Galaxy Watch & Samsung Health
+## Android app: Mizan Native
 
-A website can't read Health Connect, so Mizan also comes as a small Android app. It is the same site inside a
-[Capacitor](https://capacitorjs.com) shell (`android/`, `capacitor.config.json`), so every site update reaches the app
-without a new install. Inside the app, Mizan reads **Health Connect**, where Samsung Health stores what your Galaxy
-Watch records:
-
-| From Health Connect | Goes to |
-| --- | --- |
-| Steps (daily total) | Steps on Today and in the daily log |
-| Sleep sessions (time asleep, without awake stages) | Sleep, on the day you woke up |
-| Weight | Weight log |
-| Body fat % (from a smart scale's app, app build 19 or newer) | Body fat & muscle on the Body tab |
-| Exercise sessions, active calories | "Watch today" line on Today (this phone only) |
-
-The last 14 days are read when the app opens and when it comes back to the front. A value you typed in yourself is
-never overwritten. Mizan only reads; every Health Connect write permission is removed in `AndroidManifest.xml`.
-
-**Muscle mass and visceral fat** are not in Health Connect. Share the report image from the scale's app (Renpho:
-Share → Mizan) and the app reads weight, body fat, muscle mass and visceral fat from it on the phone
-(`ShareBridgePlugin.java`, ML Kit text recognition, no network), then opens the body sheet filled in for you to check and save.
-Privacy page: `privacy.html`.
-
-**Reminders:** in the app, the training reminder and the weekly meal plan reminder are real Android notifications (`@capacitor/local-notifications`), so they arrive while Mizan is closed. They are inexact (Android may delay them a few minutes) unless you turn on Android's "Alarms and reminders" for Mizan (Profile → Reminder → Deliver reminders on time); the app never opens that screen on its own. Profile → Reminder → Send a test notification checks the setup. **Water reminder** (Profile → Body & targets): every 1–4 hours in a time window, stopping for the day once your water goal is reached; the notification has a **+ Glass (250 ml)** button that logs a glass without opening the app. The next 4 weeks are scheduled ahead and rebuilt whenever you open the app or change a setting; a training day you've already done is skipped. In a browser they still only fire while the page is open.
-
-**Home-screen widget:** a Day Streak widget (`StreakWidget.java`) shows your streak, today's session or "Done today ✓", and calories left and steps. The page sends it fresh numbers through the `PulseFitWidget` plugin whenever your data changes; add it from Profile → Home screen widget.
+A website can't read Health Connect, so there is also an Android app, written in Kotlin and Compose, in `native/`.
+It reads steps, sleep, weight, body fat and workouts that Samsung Health and a Galaxy Watch put into Health Connect, sends real
+notifications, and has a home-screen widget, app lock and in-app updates. Privacy page: `privacy.html`.
 
 **Install:** on the phone, open
-[the latest APK](https://github.com/idarkdeveloper/fitnesswebsite/releases/latest/download/pulsefit.apk), open the file
-and allow installing from your browser. In Mizan: Profile → Account to sign in, then Profile → Galaxy Watch &
-Samsung Health → Connect. In Samsung Health: Settings → Health Connect, allow Steps, Sleep, Weight and Exercise.
+[the latest APK](https://github.com/idarkdeveloper/fitnesswebsite/releases/download/native/mizan-native.apk), open the file
+and allow installing from your browser. Then More → Profile & settings → Account to sign in.
 
-**Sign-in inside the app** uses the email link, which comes back to the app through `pulsefit://login`. Add
-`pulsefit://login` to Supabase → Authentication → URL Configuration → Redirect URLs once.
+**Sign-in** uses the email link, which comes back to the app through `pulsefit://login` (Supabase → Authentication → URL Configuration → Redirect URLs).
 
-**Builds:** `.github/workflows/android.yml` builds the APK on every change to the Android shell and publishes it as the
-`android` release. To let new builds install over the old one, add repository secrets `ANDROID_KEYSTORE_BASE64` and
-`ANDROID_KEYSTORE_PASSWORD` (key alias `pulsefit`); without them each build has its own key and needs an uninstall first.
+**Builds:** `.github/workflows/native.yml` tests, builds and publishes the APK as the `native` release. Repository secrets
+`ANDROID_KEYSTORE_BASE64` and `ANDROID_KEYSTORE_PASSWORD` (key alias `pulsefit`) sign it, so new builds install over old ones.
+
+**The first Android app** (`pulsefit.apk`, a Capacitor shell around this site) was removed on 24 December 2026; its source is in the git
+history before that date. Copies still installed load this site, so `app.js` keeps its bridge code and `vendor/capacitor-8.6.0.js`,
+and Today shows how to move to Mizan Native.
 
 ## Project structure
 

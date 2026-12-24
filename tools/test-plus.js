@@ -88,6 +88,13 @@ const BASE = process.env.BASE || 'http://localhost:8765/index.html';
   ok('side menu icons in line', await p.$$eval('.sidebar .tab svg', (e) => new Set(e.map((x) => Math.round(x.getBoundingClientRect().left))).size), 1);
   await p.setViewportSize({ width: 412, height: 900 });
 
+  // The old Android app is retired: nothing in a browser, a way to move inside the old shell, and one download address
+  await go('today'); ok('no moving notice in a browser', await p.$$eval('[data-action="move-app"]', (e) => e.length), 0);
+  await p.evaluate(() => { window.androidBridge = {}; rerender(); }); await p.click('[data-action="move-app"]'); await p.clock.runFor(600);
+  ok('old app says how to move', await p.evaluate(() => [/not signed in here/.test(document.body.innerText), [...document.querySelectorAll('a[href$=".apk"]')].map((a) => a.href)]), [true, ['https://github.com/idarkdeveloper/fitnesswebsite/releases/download/native/mizan-native.apk']]);
+  if (process.env.SHOT) await p.screenshot({ path: process.env.SHOT });
+  await p.evaluate(() => { delete window.androidBridge; }); await p.reload(); await p.clock.runFor(900);
+
   // Records
   const rec = await p.evaluate(() => { const ids = Object.keys(PROG).filter((k) => PROG[k].p.weight === 10), id = ids[0]; const e = (v) => [{ progId: id, level: 1, values: v, passed: false }];
     state.workouts = [{ id: 'a', at: '2027-02-01T10:00:00Z', routineName: 'x', entries: e([8, 8]) }, { id: 'b', at: '2027-02-08T10:00:00Z', routineName: 'x', entries: e([10, 9]) }]; save();

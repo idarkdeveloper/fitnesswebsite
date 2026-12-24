@@ -892,53 +892,26 @@ function planBannerDue() {
 }
 /** Next week's plan comes out on Friday: Friday–Sunday the reminder and Groceries are about next week. */
 const planReminderWeek = () => (planIdx(todayKey()) >= 4 ? 1 : 0);
-/* ---------- App update (Android) ----------
-   The screens update with the website; the Android shell itself only changes with a new APK. The newest APK's
-   build number is in the title of the project's "android" release on GitHub. When it is higher than the installed
-   build, Today shows a banner: one tap downloads it and opens Android's installer (UpdateBridgePlugin.java). */
-const UPDATE_BUILD = 32;      // first Android build that can download and install an update itself
-const RELEASE_API = 'https://api.github.com/repos/idarkdeveloper/fitnesswebsite/releases/tags/android';
-let latestBuild = 0, updateBusy = false;
-try { latestBuild = Number(JSON.parse(localStorage.getItem('pf-latest-build') || '{}').n) || 0; } catch { /* ignore */ }
-/** Ask GitHub for the newest build, at most every 6 hours. Quiet on any failure. */
-async function checkAppUpdate() {
-  if (!isNativeApp()) return;
-  let seen = {};
-  try { seen = JSON.parse(localStorage.getItem('pf-latest-build') || '{}'); } catch { /* ignore */ }
-  if (Date.now() - (seen.at || 0) < 6 * 3600e3) return;
-  try {
-    const r = await fetch(RELEASE_API, { headers: { Accept: 'application/vnd.github+json' } });
-    if (!r.ok) return;
-    const j = await r.json(), m = /build (\d+)/i.exec(j.name || '');
-    if (j.draft || !m) return;
-    const before = latestBuild;
-    latestBuild = Number(m[1]);
-    try { localStorage.setItem('pf-latest-build', JSON.stringify({ n: latestBuild, at: Date.now() })); } catch { /* ignore */ }
-    if (latestBuild !== before && parseRoute().name === 'today' && !sheetOpen()) rerender();
-  } catch { /* offline */ }
+/* ---------- The old Android app is retired ----------
+   The first Android app was this site in a Capacitor shell. Mizan Native (native/) replaced it. A copy that is still
+   installed keeps working, so there Today says how to move. Export can't save a file inside that shell: signing in is the way. */
+function movedBanner() {
+  if (!isNativeApp()) return '';
+  return `<div class="banner">${icon('download')}<span class="grow">This app no longer gets updates. Mizan Native replaces it.</span>
+    <button class="btn subtle sm" data-action="move-app">Move</button></div>`;
 }
-function updateBanner() {
-  if (!isNativeApp() || !appBuild || latestBuild <= appBuild) return '';
-  return `<div class="banner">${icon('download')}<span class="grow" id="updMsg">${updateBusy ? 'Downloading the update…' : 'A new version of the app is ready.'}</span>
-    <button class="btn subtle sm" data-action="app-update"${updateBusy ? ' disabled' : ''}>Update</button></div>`;
-}
-async function appUpdate() {
-  if (updateBusy) return;
-  const viaBrowser = () => { window.open(APK_URL, '_blank'); toast('Downloading in your browser. Open the file when it finishes, then tap Install.'); };
-  if (appBuild < UPDATE_BUILD) { viaBrowser(); return; }   // older app: no installer bridge yet
-  updateBusy = true; rerender();
-  let sub = null;
-  try {
-    const { Update } = await hcLoad();
-    sub = await Update.addListener('progress', ({ percent }) => { const el = $('#updMsg'); if (el && percent >= 0) el.textContent = `Downloading the update… ${percent}%`; });
-    await Update.install({ url: APK_URL });
-    toast('Tap Install to finish. Your data stays.');
-  } catch {
-    viaBrowser();
-  } finally {
-    try { sub && sub.remove && sub.remove(); } catch { /* ignore */ }
-    updateBusy = false; rerender();
-  }
+function moveSheet() {
+  const on = !!(window.PFSync && window.PFSync.signedIn());
+  openSheet('Move to Mizan Native', `
+    <p class="m-0">Keep this app until your data shows in the new one. Uninstalling deletes everything saved only here.</p>
+    <ol class="recipe-steps small mt-4">
+      <li>${on ? 'You are signed in here. Open Profile → Account and check that it says your data is synced.' : '<b>You are not signed in here.</b> Open Profile → Account and sign in, so your data is saved to your account.'}</li>
+      <li>Download Mizan Native below and install it. It sits beside this app.</li>
+      <li>In Mizan Native: More → Profile &amp; settings → Account. Sign in with the same email and bring in your data.</li>
+      <li>Check your workouts, meals and weight there, then uninstall this app.</li>
+    </ol>
+    <p class="small muted mt-3">Progress photos are only on this phone and don't move. Take a screenshot of any you want to keep.</p>
+    <a class="btn block lg mt-4" href="${APK_URL}">${icon('download')} Download Mizan Native</a>`);
 }
 
 function planBanner() {
@@ -1086,7 +1059,7 @@ VIEWS.today = () => {
         <button class="streak-pill" data-action="info-streak" aria-label="${streak} day streak">${icon('flame')} ${streak}</button>
       </div>
     </section>
-    ${updateBanner()}
+    ${movedBanner()}
     ${reminderBanner()}
     ${planBanner()}
     ${window.PF_PLUS ? window.PF_PLUS.reportBanner(tk) + window.PF_PLUS.fastCard(tk) : ''}
@@ -2332,7 +2305,7 @@ async function startScan() {
     const old = isNativeApp() && appBuild && appBuild < CAMERA_BUILD;
     const help = $('#scanHelp');
     if (help) help.innerHTML = old
-      ? `<div class="note-box"><b>Update the app to scan with the camera.</b> This version of Mizan can't use the camera yet. Install the latest build from <a href="https://github.com/idarkdeveloper/fitnesswebsite/releases/tag/android" target="_blank" rel="noopener">the Mizan release page</a>, or type the number below.</div>`
+      ? `<div class="note-box"><b>The new app scans with the camera.</b> This version of Mizan can't use the camera yet. <a href="${APK_URL}">Get Mizan Native</a>, or type the number below.</div>`
       : `<div class="note-box"><b>Camera blocked.</b> ${isNativeApp()
           ? 'On your phone: <b>Settings → Apps → Mizan → Permissions → Camera → Allow only while using the app</b>. Then come back and tap Try again.'
           : 'Tap the lock or camera icon next to the address bar, allow the camera for this site, then tap Try again.'}
@@ -2965,7 +2938,7 @@ const TRACK_ACTIONS = {
     $(`[data-action="rt-open"][data-id="${id}"]`)?.focus({ preventScroll: true });
   },
   'comp-edit': (el) => compSheet(el.dataset.day),
-  'app-update': appUpdate,
+  'move-app': moveSheet,
   'room-sheet': roomSheet,
   'room-scan': async () => {
     const c = meterCfg();
@@ -3487,7 +3460,7 @@ function roomSheet() {
   openSheet('Room thermometer', `
     <p class="muted small m-0">Shows your room's temperature and humidity from a SwitchBot meter. The app listens to what the meter broadcasts over Bluetooth while your phone is near it. No hub, account or internet needed.</p>
     ${!isNativeApp() ? '<p class="small mt-3 m-0">This works in the Android app, not in a browser.</p>'
-    : !can ? `<p class="small mt-3 m-0">This version of the app can't listen yet. <a href="${APK_URL}">Download the latest app</a> and install it.</p>`
+    : !can ? `<p class="small mt-3 m-0">This version of the app can't listen yet. <a href="${APK_URL}">Get Mizan Native</a>.</p>`
     : `${c ? `<div class="card mt-3" role="status"><div class="fw-bold">${r ? `${r.t}° · ${r.h}% humidity` : 'No recent reading'}</div>
         <p class="small muted m-0 mt-1">${r ? `${esc(r.model)}${r.batt != null ? ` · battery ${r.batt}%` : ''} · read at ${fmtTime(new Date(r.at))}` : 'Bring the phone near the meter and tap Read now.'}</p>
         ${r ? roomAdvice(r).map((x) => `<p class="small m-0 mt-2">${esc(x)}</p>`).join('') : ''}</div>` : ''}
@@ -5307,7 +5280,7 @@ function codeSheet(email) {
    Samsung Health (and the Galaxy Watch) recorded: steps, sleep, weight, workouts and active calories.
    Values fill your daily log; anything you typed in yourself is never overwritten.
    --------------------------------------------------------------- */
-const APK_URL = 'https://github.com/idarkdeveloper/fitnesswebsite/releases/latest/download/pulsefit.apk';
+const APK_URL = 'https://github.com/idarkdeveloper/fitnesswebsite/releases/download/native/mizan-native.apk';
 const HC_READ = ['steps', 'sleep', 'weight', 'calories', 'workouts'];
 const BODYFAT_BUILD = 19;     // first Android build with the READ_BODY_FAT permission (body fat % from a smart scale's app)
 /** What this installed app may ask Health Connect for: older builds can't read body fat. */
@@ -5451,7 +5424,7 @@ async function hcConnect() {
 
 /** Body fat from Health Connect: needs a newer app build, your permission, and a scale app that shares it. */
 function hcFatStatus(h) {
-  if (appBuild && appBuild < BODYFAT_BUILD) return `<p class="small m-0 mt-3"><b>Body fat:</b> this version of the app can't read it yet. <a href="${APK_URL}">Download the latest app</a>, install it, then allow Body fat here.</p>`;
+  if (appBuild && appBuild < BODYFAT_BUILD) return `<p class="small m-0 mt-3"><b>Body fat:</b> this version of the app can't read it yet. <a href="${APK_URL}">Get Mizan Native</a> for that.</p>`;
   if ((h.denied || []).includes('bodyFat')) return `<div class="card flat soft mt-3"><p class="m-0"><b>Body fat: not allowed</b></p>
     <p class="small muted m-0 mt-1">Allow it and the body fat % your smart scale's app saves to Health Connect fills in by itself. Muscle and visceral fat are not in Health Connect, so those stay typed in.</p>
     <button class="btn block mt-3" data-action="health-connect">Allow body fat</button></div>`;
@@ -5487,12 +5460,12 @@ function healthSheet() {
   const h = hcState();
   if (!isNativeApp()) {
     openSheet('Galaxy Watch & Samsung Health', `
-      <p class="m-0">Your watch syncs to <b>Samsung Health</b>, and Samsung Health shares with <b>Health Connect</b> on your phone. The <b>Mizan Android app</b> reads Health Connect and fills in your steps, sleep and weight every time you open it, and shows your watch workouts on Today.</p>
-      <p class="small muted">A website can't read Health Connect, so this needs the app. It is this same Mizan, with the same data once you sign in.</p>
-      <a class="btn block lg mt-4" href="${APK_URL}">${icon('download')} Download the Android app (APK)</a>
+      <p class="m-0">Your watch syncs to <b>Samsung Health</b>, and Samsung Health shares with <b>Health Connect</b> on your phone. The Android app, <b>Mizan Native</b>, reads Health Connect and fills in your steps, sleep and weight every time you open it, and shows your watch workouts on Today.</p>
+      <p class="small muted">A website can't read Health Connect, so this needs the app. It has the same features, and your data once you sign in.</p>
+      <a class="btn block lg mt-4" href="${APK_URL}">${icon('download')} Download Mizan Native (APK)</a>
       <ol class="recipe-steps small mt-4">
         <li>Open the downloaded file and allow "Install unknown apps" for your browser when Android asks.</li>
-        <li>Open Mizan, go to Profile → Account and sign in, so your data comes along.</li>
+        <li>Open Mizan Native, go to More → Profile &amp; settings → Account and sign in, so your data comes along.</li>
         <li>Profile → Galaxy Watch &amp; Samsung Health → Connect, and allow access.</li>
         <li>In Samsung Health: Settings → Health Connect, and allow Samsung Health to share Steps, Sleep, Weight and Exercise.</li>
       </ol>`);
@@ -5555,8 +5528,8 @@ async function widgetSheet() {
   openSheet('Home screen widget', `
     <p class="m-0">Your streak and today's session on your home screen, so you never miss a day. Tap it to open Mizan.</p>
     ${card}
-    ${!st ? `<p class="small m-0">This needs the latest Mizan app. Download it, uninstall the old app, install the new one and sign in again; your synced data comes back.</p>
-      <a class="btn block lg mt-4" href="${APK_URL}">${icon('download')} Download the latest app</a>`
+    ${!st ? `<p class="small m-0">This needs Mizan Native, the new Android app.</p>
+      <a class="btn block lg mt-4" href="${APK_URL}">${icon('download')} Download Mizan Native</a>`
     : st.canPin ? `<button class="btn block lg mt-2" data-action="widget-pin">${icon('plus')} Add widget</button>
       ${st.count ? `<p class="small muted mt-3 m-0">${st.count === 1 ? 'One Mizan widget is' : `${st.count} Mizan widgets are`} on your home screen.</p>` : ''}`
     : ''}
@@ -5659,7 +5632,6 @@ async function hcBoot() {
     App.addListener('appStateChange', ({ isActive }) => {
       if (!isActive) return;
       checkForUpdate();
-      checkAppUpdate();
       widgetPush(true);
       syncNativeReminders();
       if (Date.now() - Date.parse(state.health?.last || 0) > 5 * 60e3) hcSync();
@@ -5681,10 +5653,7 @@ async function hcBoot() {
   let asked = false;
   try { asked = localStorage.getItem('pf-notif-asked') === '1'; localStorage.setItem('pf-notif-asked', '1'); } catch { /* ignore */ }
   try { const { App } = await hcLoad(); appBuild = Number((await App.getInfo()).build) || 0; } catch { /* ignore */ }
-  // Now that the installed build is known: is there a newer APK? Show the banner if one was already seen.
-  checkAppUpdate();
   roomRefresh();
-  if (latestBuild > appBuild && appBuild && parseRoute().name === 'today' && !sheetOpen()) rerender();
   try {
     const { Notif } = await hcLoad();
     // One Android notification category per kind, so each can be muted on its own in the phone's settings.

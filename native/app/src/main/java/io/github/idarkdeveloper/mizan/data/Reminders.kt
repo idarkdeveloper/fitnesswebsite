@@ -95,6 +95,31 @@ fun nextWater(now: LocalDateTime, s: ReminderSettings.Water, reachedToday: Boole
 /** Is [at] inside a fast? */
 fun Store.dryAt(content: Content, at: LocalDateTime): Boolean = dryAt(content, at.toLocalDate().toString(), at.hour * 60 + at.minute)
 
+/** One prayer of one day, and when it begins. */
+data class PrayerCall(val day: String, val prayer: String, val at: LocalDateTime)
+
+/**
+ * The next prayer to announce after [now]: not one you have already prayed. It starts with yesterday, because in
+ * summer yesterday's Isha can begin after midnight. Null when switched off or without a city.
+ */
+fun Store.nextPrayerCall(content: Content, now: LocalDateTime, zone: ZoneId = ZoneId.systemDefault()): PrayerCall? {
+    if (!prayerAlerts) return null
+    for (i in -1L..3L) {
+        val date = now.toLocalDate().plusDays(i); val day = date.toString()
+        val times = prayerTimes(content, day, zone) ?: return null
+        PRAYERS.map { PrayerCall(day, it, date.atStartOfDay().plusMinutes(times.getValue(it).toLong())) }
+            .firstOrNull { it.at.isAfter(now) && !prayerKept(prayerMark(day, it.prayer)) }?.let { return it }
+    }
+    return null
+}
+
+/** Still worth announcing: not prayed yet, and at most an hour late (the phone may have been off or dozing). */
+fun Store.prayerCallDue(content: Content, day: String, prayer: String, now: LocalDateTime, zone: ZoneId = ZoneId.systemDefault()): Boolean {
+    if (!prayerAlerts || prayer !in PRAYERS || prayerKept(prayerMark(day, prayer))) return false
+    val at = LocalDate.parse(day).atStartOfDay().plusMinutes((prayerTimes(content, day, zone) ?: return false).getValue(prayer).toLong())
+    return !now.isBefore(at.minusMinutes(1)) && now.isBefore(at.plusHours(1))
+}
+
 /* ---------- Wording, from the web app ---------- */
 
 fun trainText(names: List<String>): String = if (names.isEmpty()) "Today's session is waiting. A few sets is all it takes!"
@@ -117,24 +142,29 @@ private const val WORKOUT = "io.github.idarkdeveloper.mizan.REMIND_WORKOUT"
 private const val PLAN = "io.github.idarkdeveloper.mizan.REMIND_PLAN"
 private const val WATER = "io.github.idarkdeveloper.mizan.WATER_TICK"
 private const val GLASS = "io.github.idarkdeveloper.mizan.WATER_GLASS"
+private const val PRAYER = "io.github.idarkdeveloper.mizan.PRAYER_TIME"
+private const val PRAYED_NOW = "io.github.idarkdeveloper.mizan.PRAYER_PRAYED"
+private const val DAY = "day"
+private const val WHICH = "prayer"
 
 private enum class Channel(val id: String, val title: String, val about: String, val high: Boolean, val note: Int, val opens: String) {
     WORKOUT_C("workout", "Workout reminders", "On your training days, at the time you chose", true, 1000, "today"),
     WATER_C("water", "Water reminders", "Every few hours until you reach your water goal", false, 3000, "today"),
     PLAN_C("mealplan", "Meal plan reminder", "Once a week, to plan meals and groceries", false, 2000, "plan"),
+    PRAYER_C("prayer", "Prayer times", "When each of the five prayers begins", true, 4000, "prayers"),
 }
 
 /**
- * Workout, meal plan and water reminders. Each kind has one alarm set for its next time; when it goes off the
+ * Workout, meal plan, water and prayer time reminders. Each kind has one alarm set for its next time; when it goes off the
  * notification is shown (if still wanted) and the next one is set. Alarms are exact only when you switched on
  * Android's "Alarms and reminders" for Mizan; otherwise Android may deliver them a few minutes late.
  */
 object Reminders {
     /** The extra on the notification's intent that says which tab to open. */
-    const val OPEN = "open"      // what a tapped reminder opens: "today" or "plan"
+    const val OPEN = "open"      // what a tapped reminder opens: "today", "plan" or "prayers"
 
-    private fun broadcast(context: Context, action: String, code: Int) = PendingIntent.getBroadcast(
-        context, code, Intent(context, ReminderReceiver::class.java).setAction(action), PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE)
+    private fun broadcast(context: Context, action: String, code: Int, day: String? = null, prayer: String? = null) = PendingIntent.getBroadcast(
+        context, code, Intent(context, ReminderReceiver::class.java).setAction(action).putExtra(DAY, day).putExtra(WHICH, prayer), PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE)
 
     /** May reminders fire at the exact minute? Before Android 12 there is nothing to allow. */
     fun exactAllowed(context: Context): Boolean =
@@ -146,15 +176,15 @@ object Reminders {
         runCatching { context.startActivity(Intent(Settings.ACTION_REQUEST_SCHEDULE_EXACT_ALARM, Uri.parse("package:${context.packageName}")).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }
     }
 
-    /** Set (or cancel) all three alarms from the settings. Safe to call any time. */
+    /** Set (or cancel) all the alarms from the settings. Safe to call any time. */
     fun schedule(context: Context, store: Store = Store(context.applicationContext), content: Content = Content(context.applicationContext)) {
         runCatching {
             channels(context)
             val alarms = context.getSystemService(Context.ALARM_SERVICE) as AlarmManager
             val now = LocalDateTime.now()
             val s = store.reminders
-            fun set(action: String, code: Int, at: LocalDateTime?) {
-                val pending = broadcast(context, action, code)
+            fun set(action: String, code: Int, at: LocalDateTime?, call: PrayerCall? = null) {
+                val pending = broadcast(context, action, code, call?.day, call?.prayer)
                 if (at == null) alarms.cancel(pending)
                 else {
                     val millis = at.atZone(ZoneId.systemDefault()).toInstant().toEpochMilli()
@@ -166,6 +196,7 @@ object Reminders {
             set(WORKOUT, 10, training?.let { t -> nextWorkout(now, s.daily, t.days) { t.didWorkout(it.toString()) } })
             set(PLAN, 11, nextPlan(now, s.plan))
             set(WATER, 1, nextWater(now, s.water, (store.get(todayKey(), "water") ?: 0f) >= store.waterGoal) { store.dryAt(content, it) })
+            store.nextPrayerCall(content, now).let { set(PRAYER, 12, it?.at, it) }
         }
     }
 
@@ -214,21 +245,35 @@ object Reminders {
             Notification.Action.Builder(null, "+ Glass (250 ml)", broadcast(context, GLASS, 3)).build())
     }
 
+    internal fun prayer(context: Context, store: Store, content: Content, day: String, prayer: String, now: LocalDateTime = LocalDateTime.now(), zone: ZoneId = ZoneId.systemDefault()) {
+        if (!store.prayerCallDue(content, day, prayer, now, zone)) return
+        val at = store.prayerTimes(content, day, zone)!!.getValue(prayer)
+        val place = store.prayerCfg()?.optString("place").orEmpty()
+        post(context, Channel.PRAYER_C, "Time for ${prayerName(content, day, prayer)}",
+            rtClock(at % 1440) + if (place.isEmpty()) "" else if (place == "My location") " at your location" else " in $place",
+            Notification.Action.Builder(null, "Prayed", broadcast(context, PRAYED_NOW, 4, day, prayer)).build())
+    }
+
+    /** Take away the prayer notification: it was answered, or the switch was turned off. */
+    fun clearPrayer(context: Context) = (context.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager).cancel(Channel.PRAYER_C.note)
+
     /** Handle one alarm, button press or system event. */
-    internal fun receive(context: Context, action: String?) {
+    internal fun receive(context: Context, action: String?, forDay: String? = null, prayer: String? = null) {
         val store = Store(context); val content = Content(context)
         when (action) {
             WORKOUT -> workout(context, store, content)
             PLAN -> plan(context, store)
             // a very late alarm (the phone was off or dozing) must not nudge in the middle of the night
             WATER -> if (inWaterHours(store.reminders.water, LocalTime.now())) water(context, store, content)
+            PRAYER -> if (forDay != null && prayer != null) prayer(context, store, content, forDay, prayer)
+            PRAYED_NOW -> { if (forDay != null && prayer in PRAYERS) store.setPrayerMark(forDay, prayer!!, PRAYED); clearPrayer(context); DayWidget.refresh(context) }
             GLASS -> { val day = todayKey(); store.set(day, "water", (store.get(day, "water") ?: 0f) + 250f); water(context, store, content); DayWidget.refresh(context) }
         }
         schedule(context, store, content)
     }
 }
 
-/** Alarms, the "+ Glass" button, and setting the alarms again after a restart, an update or a clock change. */
+/** Alarms, the "+ Glass" and "Prayed" buttons, and setting the alarms again after a restart, an update or a clock change. */
 class ReminderReceiver : BroadcastReceiver() {
-    override fun onReceive(context: Context, intent: Intent) = Reminders.receive(context.applicationContext, intent.action)
+    override fun onReceive(context: Context, intent: Intent) = Reminders.receive(context.applicationContext, intent.action, intent.getStringExtra(DAY), intent.getStringExtra(WHICH))
 }

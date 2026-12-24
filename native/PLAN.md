@@ -10,7 +10,7 @@ The web app stays live until this app has caught up. Data keys match the web app
 6. Done: Profile and settings, themes, sign-in, and bringing the account data in, and two-way sync (off until switched on in Account; only an allow-list of values is written, see data/SyncState.kt).
 7. Done: water reminder notification with "+ Glass", Health Connect (steps, sleep, weight, read only). Home-screen widget (My day and water).
 8. Done: the old web-shell app is retired, and this app is the main download, named "Mizan".
-9. Done: daily prayer tracker, built with the web app at the same time (data/PrayerLog.kt, ui/Prayers.kt; plus.js "Daily prayers").
+9. Done: daily prayer tracker, built with the web app at the same time (data/PrayerLog.kt, ui/Prayers.kt; plus.js "Daily prayers"). Prayer time notifications exist only here (data/Reminders.kt); their switch stays on the phone and is not synced.
 
 ## Where it stands
 

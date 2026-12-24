@@ -1,5 +1,7 @@
 package io.github.idarkdeveloper.mizan
 
+import android.app.AlarmManager
+import android.app.NotificationManager
 import androidx.activity.ComponentActivity
 import androidx.compose.foundation.layout.Column
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
@@ -14,8 +16,12 @@ import io.github.idarkdeveloper.mizan.data.MADE_UP
 import io.github.idarkdeveloper.mizan.data.MISSED
 import io.github.idarkdeveloper.mizan.data.PRAYED
 import io.github.idarkdeveloper.mizan.data.PRAYERS
+import io.github.idarkdeveloper.mizan.data.ReminderReceiver
+import io.github.idarkdeveloper.mizan.data.Reminders
 import io.github.idarkdeveloper.mizan.data.Store
 import io.github.idarkdeveloper.mizan.data.nextPrayer
+import io.github.idarkdeveloper.mizan.data.nextPrayerCall
+import io.github.idarkdeveloper.mizan.data.prayerTimes
 import io.github.idarkdeveloper.mizan.data.prayedTheRest
 import io.github.idarkdeveloper.mizan.data.prayerCount
 import io.github.idarkdeveloper.mizan.data.prayerMark
@@ -29,6 +35,7 @@ import io.github.idarkdeveloper.mizan.data.tapPrayer
 import io.github.idarkdeveloper.mizan.data.tracksPrayers
 import io.github.idarkdeveloper.mizan.ui.Garden
 import io.github.idarkdeveloper.mizan.ui.MealPage
+import io.github.idarkdeveloper.mizan.ui.MizanApp
 import io.github.idarkdeveloper.mizan.ui.MizanTheme
 import io.github.idarkdeveloper.mizan.ui.PrayerCard
 import io.github.idarkdeveloper.mizan.ui.PrayersScreen
@@ -42,8 +49,10 @@ import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
+import org.robolectric.Shadows.shadowOf
 import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
+import java.time.LocalDateTime
 import java.time.LocalTime
 import java.time.ZoneId
 
@@ -98,6 +107,56 @@ class PrayersTest {
         shot("card")
         rule.onNodeWithContentDescription("Fajr, 05:37: prayed, tap to undo").performClick(); assertNull(store.prayerMark(today, "fajr"))
         rule.onNodeWithText("Prayers").performClick(); assertEquals(1, opened)
+    }
+
+    @Test fun nextCall() {
+        fun next(at: String) = store.nextPrayerCall(content, LocalDateTime.parse(at), zone)?.let { "${it.day} ${it.prayer} ${it.at}" }
+        place(); assertNull("off until switched on", next("2027-02-10T13:00"))
+        store.changePrayerAlerts(true); assertTrue(Store(rule.activity).prayerAlerts)
+        assertEquals("2027-02-10 asr 2027-02-10T15:18", next("2027-02-10T13:00"))
+        assertEquals("not twice at the same minute", "2027-02-10 maghrib 2027-02-10T17:09", next("2027-02-10T15:18"))
+        store.setPrayerMark(today, "asr", PRAYED); assertEquals("2027-02-10 maghrib 2027-02-10T17:09", next("2027-02-10T13:00"))
+        assertTrue("tomorrow's Fajr after Isha", next("2027-02-10T23:00")!!.startsWith("2027-02-11 fajr"))
+        // midsummer: the Isha of the 20th begins on the 21st and still belongs to the 20th
+        val isha = store.nextPrayerCall(content, LocalDateTime.parse("2027-06-21T00:01"), zone)!!
+        val late = store.prayerTimes(content, "2027-06-20", zone)!!.getValue("isha")
+        if (late > 1441) assertEquals("2027-06-20" to "isha", isha.day to isha.prayer) else assertEquals("fajr", isha.prayer)
+        store.reset(); assertFalse(store.prayerAlerts); store.changePrayerAlerts(true); assertNull("no city", next("2027-02-10T13:00"))
+    }
+
+    @Test fun notifiesWithAPrayedButton() {
+        val manager = shadowOf(rule.activity.getSystemService(NotificationManager::class.java))
+        val alarms = shadowOf(rule.activity.getSystemService(AlarmManager::class.java))
+        fun alert(prayer: String, at: String) = Reminders.prayer(rule.activity, store, content, today, prayer, LocalDateTime.parse(at), zone)
+        place(); alert("asr", "2027-02-10T15:18"); assertEquals("switched off", 0, manager.size())
+        store.changePrayerAlerts(true)
+        alert("asr", "2027-02-10T17:00"); assertEquals("far too late", 0, manager.size())
+        alert("asr", "2027-02-10T15:21"); assertEquals(1, manager.size())
+        val note = manager.allNotifications.single()
+        assertEquals("Time for Asr", note.extras.getString("android.title")); assertEquals("15:18 in Berlin", note.extras.getString("android.text"))
+        assertEquals("Prayed", note.actions.single().title)
+        val pressed = shadowOf(note.actions.single().actionIntent).savedIntent
+        ReminderReceiver().onReceive(rule.activity, pressed)
+        assertEquals(PRAYED, Store(rule.activity).prayerMark(today, "asr")); assertEquals("answered", 0, manager.size())
+        // the alarm for the next prayer is set, and taken away with the switch
+        val prayerAlarms = { alarms.scheduledAlarms.count { shadowOf(it.operation).savedIntent.action!!.endsWith("PRAYER_TIME") } }
+        Reminders.schedule(rule.activity, store, content); assertEquals(1, prayerAlarms())
+        store.changePrayerAlerts(false); Reminders.schedule(rule.activity, store, content); assertEquals(0, prayerAlarms())
+    }
+
+    @Test fun switchOnTheScreen() {
+        rule.setContent { MizanTheme { androidx.compose.material3.Surface(color = Garden.Bg) { MealPage { PrayersScreen(store, content, {}, today, zone) } } } }
+        rule.onNodeWithText("Prayer time notifications").performScrollTo().performClick()
+        assertTrue(store.prayerAlerts)
+        rule.onNodeWithText("Or pick a city").assertExists()          // no city yet, so it asks for one
+        place(); rule.runOnUiThread { rule.activity.onBackPressedDispatcher.onBackPressed() }
+        rule.onNodeWithText("Prayer time notifications").performScrollTo(); shot("alerts")
+        rule.onNodeWithText("Prayer time notifications").performClick(); assertFalse(store.prayerAlerts)
+    }
+
+    @Test fun tappedNotificationOpensThePage() {
+        rule.setContent { MizanTheme { MizanApp(store, content, "prayers") } }
+        rule.onNodeWithText("Prayers to make up").assertExists()
     }
 
     @Test fun screen() {

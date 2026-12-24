@@ -21,7 +21,7 @@ internal fun FoodPages(store: Store, content: Content, day: String, route: Strin
             "add" -> AddFoodScreen(store, content, day, scanned, close) { onRoute("barcode") }
             "barcode" -> BarcodeScreen(content, close) { scanned = it; onRoute("add") }
             "nutrients" -> NutrientsView(store, day, close)
-            "list" -> FoodList(store, day, close) { onRoute("add") }
+            "list" -> FoodList(store, content, day, close) { onRoute("add") }
             "targets" -> TargetsView(store, content, close)
             else -> close()
         }

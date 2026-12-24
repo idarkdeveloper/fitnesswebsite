@@ -41,8 +41,9 @@ window.PF_LIFE = (() => {
     const link = (href, ic, title, sub) => `<a class="list-item more-item" href="${href}"><span class="more-ic">${icon(ic)}</span><span class="grow">${title}<span class="li-sub">${sub}</span></span>${icon('chevR')}</a>`;
     const btn = (action, ic, title, sub) => `<button class="list-item more-item" data-action="${action}"><span class="more-ic">${icon(ic)}</span><span class="grow">${title}<span class="li-sub">${sub}</span></span>${icon('chevR')}</button>`;
     return `
-      <h1 class="h1 m-0">More</h1>
-      <p class="muted m-0 mt-1">Journal, goals, books, money, notes and settings</p>
+      <div class="row-between more-head"><div><h1 class="h1 m-0">More</h1>
+      <p class="muted m-0 mt-1">Journal, goals, books, money, notes and settings</p></div>
+      <a class="icon-btn round" href="#/profile" aria-label="Profile and settings">${icon('user')}</a></div>
       <h2 class="group-label">Your day</h2>
       <div class="list-group">
         ${link('#/journal', 'edit', 'Journal', j.mood != null ? `Today: ${MOODS[j.mood]}` : 'How are you, really?')}
@@ -54,17 +55,17 @@ window.PF_LIFE = (() => {
       <div class="list-group">
         ${link('#/report', 'chart', 'Weekly report', 'Your week against the one before')}
         ${link('#/records', 'award', 'Strength records', 'Best sets and weight moved')}
-        ${link('#/photos', 'user', 'Progress photos', 'Before and after, only on this device')}
+        ${link('#/photos', 'camera', 'Progress photos', 'Before and after, only on this device')}
       </div>` : ''}
       <h2 class="group-label">Plan and reflect</h2>
       <div class="list-group">
         ${link('#/goals', 'trophy', 'Goals', 'What you are working towards')}
         ${link('#/library', 'sprout', 'Library', 'Books you are reading, want to read and finished')}
-        ${link('#/money', 'chart', 'Money', 'Spending against your budget')}
+        ${link('#/money', 'wallet', 'Money', 'Spending against your budget')}
         ${link('#/vision', 'star', 'Vision board', 'The life you are building')}
-        ${link('#/notes', 'edit', 'Notes', 'Quick notes and lists')}
+        ${link('#/notes', 'note', 'Notes', 'Quick notes and lists')}
         ${link('#/reset', 'refresh', 'Sunday reset', 'A short weekly check-in')}
-        ${link('#/areas', 'heart', 'Life areas', 'How balanced your life feels')}
+        ${link('#/areas', 'heartPulse', 'Life areas', 'How balanced your life feels')}
         ${link('#/breathe', 'cloud', 'Breathe', 'In for 4, out for 6')}
       </div>
       <h2 class="group-label">You</h2>

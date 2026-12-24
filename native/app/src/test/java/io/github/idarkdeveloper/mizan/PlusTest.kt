@@ -45,6 +45,7 @@ import io.github.idarkdeveloper.mizan.data.WeekGoals
 import io.github.idarkdeveloper.mizan.data.weekReport
 import io.github.idarkdeveloper.mizan.data.workouts
 import io.github.idarkdeveloper.mizan.ui.Garden
+import io.github.idarkdeveloper.mizan.ui.GardenHero
 import io.github.idarkdeveloper.mizan.ui.MizanApp
 import io.github.idarkdeveloper.mizan.ui.MizanTheme
 import io.github.idarkdeveloper.mizan.ui.PhotosScreen
@@ -108,7 +109,7 @@ class PlusTest {
         val g = c.getJSONObject("goals")
         store.changeGoals(water = g.getInt("waterGoal").toFloat(), steps = g.getInt("stepGoal").toFloat(), sleep = g.getInt("sleepGoal").toFloat())
         val days = c.getJSONArray("trainingDays")
-        store.lifePut("tr", obj("routineId" to "dumbbell-full", "trainingDays" to JSONArray((0 until days.length()).map { days.getInt(it) })))
+        store.lifePut("tr", obj("routineId" to "dumbbell-full", "trainingDays" to JSONArray((0 until days.length()).map { days.getInt(it).let { d -> if (d == 0) 7 else d } })))
         val log = c.getJSONObject("log")
         for (k in log.keys()) store.set(k.substringBefore('|'), k.substringAfter('|'), log.getDouble(k).toFloat())
         val life = c.getJSONObject("life")
@@ -183,7 +184,7 @@ class PlusTest {
             assertEquals("$name empty", page.getBoolean("empty"), mine.empty)
             assertEquals("$name latest", page.getJSONArray("news").objects().map { listOf(it.getString("name"), it.getString("sub"), it.getString("big")) }, mine.news.map { listOf(it.name, it.sub, it.big) })
             val moved = page.optJSONObject("moved")
-            assertEquals("$name moved", moved?.let { listOf(it.getString("big"), it.getString("sub"), it.getString("spoken")) }, mine.moved?.let { listOf(it.big, it.sub, it.spoken) })
+            assertEquals("$name moved", moved?.let { listOf(it.getString("title"), it.getString("big"), it.getString("sub"), it.getString("spoken")) }, mine.moved?.let { listOf(it.title, it.big, it.sub, it.spoken) })
             listOf("dumbbells" to mine.dumbbells, "bodyweight" to mine.bodyweight).forEach { (key, lines) ->
                 assertEquals("$name $key", page.getJSONArray(key).objects().map { listOf("progId", "name", "sub", "big", "max").map(it::getString) },
                     lines.map { listOf(it.progId, it.name, it.sub, it.big, it.max.orEmpty()) })
@@ -214,6 +215,18 @@ class PlusTest {
         assertEquals("db-bench-10", opened)
         rule.onNodeWithText("\"Max\" is an estimate", substring = true).performScrollTo()
         shot("records-end")
+    }
+
+    @Test fun gardenWithManyPlantsKeepsEveryNameApart() {
+        val names = listOf("Workout", "Food", "Water", "Steps", "Sleep", "Care", "Meditate", "Quran", "Stretch")
+        show { GardenHero("Sam", names.map { it to 0.5f }, 0, { }, { }, "", { }) }
+        shot("garden-nine")
+        val at = names.map { n -> rule.onNodeWithText(n, useUnmergedTree = true).fetchSemanticsNode().boundsInRoot }
+        val width = rule.onRoot().fetchSemanticsNode().boundsInRoot.width
+        at.forEachIndexed { i, a ->
+            assertTrue("${names[i]} is inside the card", a.left >= 0 && a.right <= width)
+            at.drop(i + 1).forEachIndexed { j, b -> assertTrue("${names[i]} and ${names[i + 1 + j]} overlap", !a.deflate(1f).overlaps(b.deflate(1f))) }
+        }
     }
 
     @Test fun emptyRecords() {

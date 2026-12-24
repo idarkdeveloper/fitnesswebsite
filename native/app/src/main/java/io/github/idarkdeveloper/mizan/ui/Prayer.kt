@@ -88,7 +88,7 @@ internal fun PrayerView(store: Store, content: Content, back: () -> Unit) {
     }, modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)) { Text("Use my location") }
 
     GroupLabel("Or pick a city")
-    FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+    FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
         data.cities.forEach { c ->
             FilterChip(selected = city == c.name, onClick = { city = c.name }, label = { Text(c.name) }, modifier = Modifier.heightIn(min = 48.dp))
         }

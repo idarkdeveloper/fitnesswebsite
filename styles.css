@@ -189,6 +189,8 @@
 *, *::before, *::after { box-sizing: border-box; }
 
 html, body { margin: 0; padding: 0; }
+/* Tabbing to a control scrolls it clear of the bottom bar, never behind it (WCAG 2.4.11). */
+html { scroll-padding-bottom: calc(var(--nav-clear) + var(--space-2) + env(safe-area-inset-bottom)); }
 
 body {
   font-family: var(--font-body);
@@ -308,6 +310,7 @@ img, svg { display: block; }
     padding: var(--space-3) var(--space-4);
     font-size: var(--fs-label);
   }
+  .sidebar .tab { justify-content: flex-start; }
   .sidebar .tab svg { width: 22px; height: 22px; }
   .sidebar .tab[aria-current="page"] { background: var(--surface-3); }
   .sidebar .tab:hover { background: var(--surface-3); color: var(--text); }
@@ -1380,10 +1383,12 @@ body[data-route="workout"] .main { padding-bottom: calc(var(--space-8) + env(saf
 .s3 .v { display: inline-flex; align-items: center; gap: var(--space-1); font-size: var(--fs-2xl); font-weight: 800; }
 .s3 .v small { font-size: var(--fs-sm); font-weight: 600; color: var(--muted); }
 .s3 .k { font-size: var(--fs-sm); color: var(--muted); }
-.lad-row { display: grid; grid-template-columns: 12px 96px minmax(0, 1fr) 36px; align-items: center; gap: var(--space-3); padding: var(--space-3) 0; border-bottom: 1px solid var(--border-soft); color: inherit; text-decoration: none; }
+.lad-row { display: grid; grid-template: "dot nm cnt" auto "dot seg seg" auto / 12px minmax(0, 1fr) auto; align-items: center; gap: var(--space-2) var(--space-3); padding: var(--space-3) 0; border-bottom: 1px solid var(--border-soft); color: inherit; text-decoration: none; }
 .lad-row:last-child { border-bottom: 0; }
-.lad-row .nm { font-weight: 700; font-size: var(--fs-body); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.lad-row .cnt { text-align: right; font-size: var(--fs-xs); color: var(--muted); }
+.lad-row .lad-dot { grid-area: dot; }
+.lad-row .nm { grid-area: nm; font-weight: 700; font-size: var(--fs-body); }
+.lad-row .segs { grid-area: seg; }
+.lad-row .cnt { grid-area: cnt; text-align: right; font-size: var(--fs-xs); color: var(--muted); }
 .lad-dot { width: 10px; height: 10px; border-radius: var(--r-round); background: hsl(var(--h) 75% 58%); }
 .legend { display: flex; flex-wrap: wrap; gap: var(--space-2) var(--space-4); }
 .legend span { display: inline-flex; align-items: center; gap: var(--space-2); }
@@ -2040,7 +2045,7 @@ button.cs-row { cursor: pointer; }
 .today-head > div { min-width: 0; }
 .today-head .h1 { overflow-wrap: anywhere; }
 .rest-acts .btn { padding-inline: var(--space-3); white-space: nowrap; gap: var(--space-1_5); min-width: 0; }
-@media (max-width: 380px) { .rest-acts { flex-wrap: wrap; } .rest-acts .btn { flex: 1 1 140px; } }
+@media (max-width: 380px) { .rest-acts { flex-wrap: wrap; } .rest-acts .btn { flex: 1 1 160px; } }
 
 /* Prayer times sheet */
 .pray-today { list-style: none; margin: 0; padding: var(--space-2) var(--space-4); border-radius: var(--r-md); background: var(--surface-2); }
@@ -2411,7 +2416,7 @@ a.list-item { text-decoration: none; color: inherit; }
   .mv-grid { grid-template-columns: repeat(5, minmax(0, 1fr)); }
   .board { grid-template-columns: repeat(4, minmax(0, 1fr)); }
   body[data-route="exercises"] .lad-list { columns: 2; column-gap: var(--space-8); }
-  .lad-row { break-inside: avoid; grid-template-columns: 12px 200px minmax(0, 1fr) 36px; }
+  .lad-row { break-inside: avoid; }
 
   /* Progress: Body, Steps and Workouts in two columns, so the charts keep a readable size (Strength is one wide card) */
   .page > [role="tabpanel"] > [role="tabpanel"]:not(:has(.lad-list, > .empty)) { columns: 2; column-gap: var(--space-6); margin-top: var(--space-4); }
@@ -2429,3 +2434,7 @@ a.list-item { text-decoration: none; color: inherit; }
   body[data-route="exercise"] .page > .ex-hero2 { grid-column: 1; grid-row: 1 / span 20; height: min(560px, calc(100vh - 96px)); position: sticky; top: var(--space-10); }
   body[data-route="exercise"] .page > .lvl-card { margin-top: 0; }
 }
+
+/* More: the way to Profile stays beside the title on every width. */
+.more-head { flex-wrap: nowrap; align-items: flex-start; }
+.more-head > .icon-btn { flex-shrink: 0; }

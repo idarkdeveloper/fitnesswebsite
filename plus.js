@@ -199,7 +199,8 @@ window.PF_PLUS = (() => {
       logged: { weight: vals('weight').filter((v) => v > 0).length, steps: vals('steps').filter((v) => v > 0).length, sleep: vals('sleep').filter((v) => v > 0).length, water: vals('water').filter((v) => v > 0).length, food: food.length, mood: moods.length },
       bars: { steps: vals('steps'), sleep: vals('sleep'), water: vals('water') },
       kcal: mean(food.map((x) => x.kcal)), protein: mean(food.map((x) => x.protein)), mood: mean(moods), habits,
-      trained, planned: all.filter((k) => sessionFor(fromKey(k)).length).length, fasts: days.filter((k) => [1, 3].includes(hget(k, 'fast'))).length };
+      trained, planned: all.filter((k) => sessionFor(fromKey(k)).length).length, fasts: days.filter((k) => [1, 3].includes(hget(k, 'fast'))).length,
+      open: all.includes(tk) && sessionFor(fromKey(tk)).length > 0 && !workoutsOn(tk).length };   // today's session can still be done
   }
   /** The one thing to work on: whatever was furthest below its goal. Null when nothing was, or too little is logged. */
   function focus(w) {
@@ -245,7 +246,7 @@ window.PF_PLUS = (() => {
       ${!any ? `<p class="card soft muted mt-4">Nothing logged in this week.</p>` : `
       <section class="card mt-4 rep-focus"><h2 class="h3 m-0">${foc ? 'One thing for next week' : 'Keep going'}</h2><p class="m-0 mt-1">${foc ? FOCUS[foc]() : w.logged.steps + w.logged.sleep + w.logged.water < 6 ? 'Log steps, sleep or water on a few more days, and this page can tell you what to work on.' : 'Everything you logged was at or close to its goal.'}</p></section>
       ${w.weight != null ? card('Weight', `${r1(w.weight).toFixed(1)} kg`, `${dw == null ? 'No week before to compare' : Math.abs(dw) < 0.05 ? 'Same as the week before' : `${Math.abs(r1(dw)).toFixed(1)} kg ${dw < 0 ? 'down' : 'up'} from the week before`} · average of ${plural1(w.logged.weight, 'weigh-in')}`) : ''}
-      ${w.planned || w.trained ? card('Workouts', `${w.trained} of ${w.planned}`, w.trained >= w.planned ? 'Every planned session done.' : w.over ? `${plural1(w.planned - w.trained, 'planned session')} missed.` : w.n === 7 ? `${plural1(w.planned - w.trained, 'planned session')} not done.` : `${w.planned - w.trained} still to go this week.`) : ''}
+      ${w.planned || w.trained ? card('Workouts', `${w.trained} of ${w.planned}`, w.trained >= w.planned ? 'Every planned session done.' : w.over ? `${plural1(w.planned - w.trained, 'planned session')} missed.` : w.n === 7 ? [w.planned - w.trained - (w.open ? 1 : 0) > 0 ? `${plural1(w.planned - w.trained - (w.open ? 1 : 0), 'planned session')} missed.` : '', w.open ? "Today's is still open." : ''].filter(Boolean).join(' ') : `${w.planned - w.trained} still to go this week.`) : ''}
       ${w.steps != null ? card('Steps', nf(w.steps), `A day · ${diff(w.steps, p.steps, nf)} · ${n('steps')}`, bars(w.bars.steps, h.stepGoal || HDEF.stepGoal, nf, 'Steps')) : ''}
       ${w.sleep != null ? card('Sleep', fmtSleep(w.sleep), `A night · ${diff(w.sleep, p.sleep, (v) => `${Math.round(v)}`, ' min')} · ${n('sleep')}`, bars(w.bars.sleep, h.sleepGoal || HDEF.sleepGoal, fmtSleep, 'Sleep')) : ''}
       ${w.water != null ? card('Water', `${L1(w.water)} L`, `A day · ${diff(w.water, p.water, L1, ' L')} · ${n('water')}`, bars(w.bars.water, waterGoal(), (v) => `${L1(v)} litres`, 'Water')) : ''}
@@ -282,16 +283,22 @@ window.PF_PLUS = (() => {
     }
     return { best: Object.values(best), news: news.reverse() };
   }
+  const moved = (e) => { const ref = PROG[e.progId]; return ref && ref.p.weight ? ref.p.weight * (ref.p.perSide ? 2 : 1) * (e.values || []).reduce((a, v) => a + (Number(v) || 0), 0) : 0; };
   /** Kilos moved per week: dumbbell weight times reps, both sides counted for one-sided exercises. */
   function volume(weeks = 8) {
     const mon = thisMon(), out = Array.from({ length: weeks }, (_, i) => ({ mon: keyAdd(mon, -7 * (weeks - 1 - i)), kg: 0 }));
     for (const w of state.workouts) { const k = weekStart(dayKey(new Date(w.at))), row = out.find((x) => x.mon === k); if (!row) continue;
-      for (const e of w.entries || []) { const ref = PROG[e.progId]; if (ref && ref.p.weight) row.kg += ref.p.weight * (ref.p.perSide ? 2 : 1) * (e.values || []).reduce((a, v) => a + (Number(v) || 0), 0); } }
+      for (const e of w.entries || []) row.kg += moved(e); }
     return out;
+  }
+  /** The week before, up to the same weekday as today: an unfinished week is not compared with a full one. */
+  function movedByNow() {
+    const from = keyAdd(thisMon(), -7), to = keyAdd(todayKey(), -7);
+    return Math.round(state.workouts.reduce((sum, w) => { const k = dayKey(new Date(w.at)); return k < from || k > to ? sum : sum + (w.entries || []).reduce((a, e) => a + moved(e), 0); }, 0) * 1e6) / 1e6;
   }
   const amount = (p, v) => (p.type === 'hold' ? `${v} s` : plural1(v, 'rep'));
   function viewRecords() {
-    const { best, news } = records(), vol = volume(), max = Math.max(...vol.map((x) => x.kg)), cur = vol[vol.length - 1].kg, prev = vol[vol.length - 2].kg;
+    const { best, news } = records(), vol = volume(), max = Math.max(...vol.map((x) => x.kg)), cur = vol[vol.length - 1].kg, i = planIdx(todayKey()), sunday = i === 6, prev = sunday ? vol[vol.length - 2].kg : movedByNow();
     const db = best.filter((b) => b.top.weight != null), bw = best.filter((b) => b.top.weight == null);
     const line = (b) => { const s = b.by[b.top.id]; return `<a class="list-item more-item" href="#/exercise/${b.top.id}"><span class="grow">${esc(b.cat.name)}<span class="li-sub">${esc(b.top.weight ? `${b.top.weight} kg` : b.top.name)} · ${esc(fmtShort(new Date(s.at)))}</span></span><span class="text-right"><b>${amount(b.top, s.v)}</b>${b.est ? `<span class="li-sub">max about ${r1(b.est.v)} kg</span>` : ''}</span></a>`; };
     return `${back('Strength records')}
@@ -299,7 +306,7 @@ window.PF_PLUS = (() => {
       <p class="muted m-0 mt-1">Your best set of the hardest version of each exercise.</p>
       ${!best.length ? '<p class="card soft muted mt-4">Finish a workout and your best sets appear here.</p>' : `
       ${news.length ? `<h2 class="group-label">Latest records</h2><div class="list-group">${news.slice(0, 5).map((r) => `<div class="list-item static gap-3">${icon('trophy', 'class="c-warn"')}<span class="grow">${esc(r.p.name)}<span class="li-sub">${esc(fmtShort(new Date(r.at)))} · was ${amount(r.p, r.was)}</span></span><b>${amount(r.p, r.v)}</b></div>`).join('')}</div>` : ''}
-      ${max ? `<section class="card mt-4"><div class="row-between"><h2 class="h3 m-0">Weight moved this week</h2><b class="num-lg">${nf(cur)} kg</b></div><p class="small muted m-0 mt-1">${prev ? `${nf(prev)} kg the week before. ` : ''}Dumbbell weight times reps, last 8 weeks.</p>
+      ${max ? `<section class="card mt-4"><div class="row-between"><h2 class="h3 m-0">Weight moved this week${sunday ? '' : ' so far'}</h2><b class="num-lg">${nf(cur)} kg</b></div><p class="small muted m-0 mt-1">${prev ? `${nf(prev)} kg ${sunday ? 'the week before' : `by ${WEEKDAY_LONG[(i + 1) % 7]} last week`}. ` : ''}Dumbbell weight times reps, last 8 weeks.</p>
         <div class="wk-bars" role="img" aria-label="Weight moved by week: ${vol.map((x) => `${fmtShort(fromKey(x.mon)).slice(4)} ${nf(x.kg)} kg`).join(', ')}">${vol.map((x, i) => `<i class="${i === vol.length - 1 ? 'hit' : ''}" style="height:${x.kg ? Math.max(4, (x.kg / max) * 100) : 0}%"></i>`).join('')}</div><div class="wk-bars-l small muted" aria-hidden="true">${vol.map((x) => `<span>${esc(fmtShort(fromKey(x.mon)).slice(4))}</span>`).join('')}</div></section>` : ''}
       ${db.length ? `<h2 class="group-label">Dumbbells</h2><div class="list-group">${db.map(line).join('')}</div>` : ''}
       ${bw.length ? `<h2 class="group-label">Bodyweight</h2><div class="list-group">${bw.map(line).join('')}</div>` : ''}

@@ -80,7 +80,7 @@ private fun Header(title: String, sub: String, onBack: (() -> Unit)?, section: S
     Column {
         if (onBack != null) Row(verticalAlignment = Alignment.CenterVertically) {
             IconButton(onClick = onBack) { Icon(Icons.AutoMirrored.Outlined.ArrowBack, contentDescription = "Back", tint = Garden.Text) }
-            if (section.isNotEmpty()) Text(section, color = Garden.Muted, fontWeight = FontWeight.Bold)
+            if (section.isNotEmpty() && section != title) Text(section, color = Garden.Muted, fontWeight = FontWeight.Bold)
         }
         Text(title, style = MaterialTheme.typography.displaySmall, color = Garden.Text)
         if (sub.isNotEmpty()) Text(sub, color = Garden.Muted, modifier = Modifier.padding(top = 4.dp))
@@ -123,9 +123,9 @@ internal fun ListRow(
 internal fun Chevron() = Icon(Icons.AutoMirrored.Outlined.KeyboardArrowRight, contentDescription = null, tint = Garden.Muted)
 
 @Composable
-internal fun IconBadge(icon: ImageVector) {
+internal fun IconBadge(icon: ImageVector, label: String? = null) {
     Box(Modifier.size(40.dp).clip(RoundedCornerShape(14.dp)).background(Garden.Surface2), contentAlignment = Alignment.Center) {
-        Icon(icon, contentDescription = null, tint = Garden.Lilac)
+        Icon(icon, contentDescription = label, tint = Garden.Lilac)
     }
 }
 

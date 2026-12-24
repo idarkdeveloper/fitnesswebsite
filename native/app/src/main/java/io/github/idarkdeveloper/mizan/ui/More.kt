@@ -22,6 +22,9 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.outlined.AccountBalanceWallet
+import androidx.compose.material.icons.outlined.PhotoCamera
+import androidx.compose.material.icons.outlined.StickyNote2
 import androidx.compose.material.icons.outlined.Cloud
 import androidx.compose.material.icons.outlined.DarkMode
 import androidx.compose.material.icons.automirrored.outlined.TrendingUp
@@ -180,7 +183,10 @@ private fun MoreMenu(store: Store, go: (String) -> Unit) {
     LifecycleResumeEffect(Unit) { exact = Reminders.exactAllowed(context); onPauseOrDispose { } }     // back from Android's settings
     val reminding = store.reminders.let { it.daily.enabled || it.plan.enabled || it.water.enabled }
     Page {
-        ScreenHeader("More", "Journal, goals, books, money, notes and settings")
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Box(Modifier.weight(1f)) { ScreenHeader("More", "Journal, goals, books, money, notes and settings") }
+            IconButton(onClick = { go("profile") }, modifier = Modifier.size(48.dp)) { IconBadge(Icons.Outlined.AccountCircle, "Profile and settings") }
+        }
         GroupLabel("Your day")
         RowGroup(listOf(
             { ListRow("Journal", mood?.let { "Today: ${MOODS[it]}" } ?: "How are you, really?", { go("journal") }, leading = { IconBadge(Icons.Outlined.Edit) }) { Chevron() } },
@@ -192,15 +198,15 @@ private fun MoreMenu(store: Store, go: (String) -> Unit) {
         RowGroup(listOf(
             { ListRow("Weekly report", "Your week against the one before", { go("report") }, leading = { IconBadge(Icons.AutoMirrored.Outlined.ShowChart) }) { Chevron() } },
             { ListRow("Strength records", "Best sets and weight moved", { go("records") }, leading = { IconBadge(Icons.Outlined.MilitaryTech) }) { Chevron() } },
-            { ListRow("Progress photos", "Before and after, only on this device", { go("photos") }, leading = { IconBadge(Icons.Outlined.Person) }) { Chevron() } },
+            { ListRow("Progress photos", "Before and after, only on this device", { go("photos") }, leading = { IconBadge(Icons.Outlined.PhotoCamera) }) { Chevron() } },
         ))
         GroupLabel("Plan and reflect")
         RowGroup(listOf(
             { ListRow("Goals", "What you are working towards", { go("goals") }, leading = { IconBadge(Icons.Outlined.EmojiEvents) }) { Chevron() } },
             { ListRow("Library", "Books you are reading, want to read and finished", { go("library") }, leading = { IconBadge(Icons.Outlined.Yard) }) { Chevron() } },
-            { ListRow("Money", "Spending against your budget", { go("money") }, leading = { IconBadge(Icons.AutoMirrored.Outlined.TrendingUp) }) { Chevron() } },
+            { ListRow("Money", "Spending against your budget", { go("money") }, leading = { IconBadge(Icons.Outlined.AccountBalanceWallet) }) { Chevron() } },
             { ListRow("Vision board", "The life you are building", { go("vision") }, leading = { IconBadge(Icons.Outlined.StarBorder) }) { Chevron() } },
-            { ListRow("Notes", "Quick notes and lists", { go("notes") }, leading = { IconBadge(Icons.Outlined.Edit) }) { Chevron() } },
+            { ListRow("Notes", "Quick notes and lists", { go("notes") }, leading = { IconBadge(Icons.Outlined.StickyNote2) }) { Chevron() } },
             { ListRow("Sunday reset", "A short weekly check-in", { go("reset") }, leading = { IconBadge(Icons.Outlined.Refresh) }) { Chevron() } },
             { ListRow("Life areas", "How balanced your life feels", { go("areas") }, leading = { IconBadge(Icons.Outlined.FavoriteBorder) }) { Chevron() } },
             { ListRow("Breathe", "In for 4, out for 6", { go("breathe") }, leading = { IconBadge(Icons.Outlined.Cloud) }) { Chevron() } },

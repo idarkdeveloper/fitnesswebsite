@@ -1,6 +1,7 @@
 package io.github.idarkdeveloper.mizan.data
 
 import java.time.Instant
+import java.time.LocalDate
 import java.time.ZoneId
 
 /**
@@ -48,6 +49,17 @@ fun records(list: List<Workout>, find: (String) -> Found?): Records {
     return Records(best.values.map { BestSet(it.ladder, it.top, it.by, it.est) }, news.reversed())
 }
 
+private fun movedIn(w: Workout, find: (String) -> Found?): Double = w.entries.sumOf { e ->
+    val step = find(e.progId)?.step
+    (step?.weight ?: 0.0) * (if (step?.perSide == true) 2 else 1) * e.values.sum()
+}
+
+/** The week before, up to the same weekday as [today]: an unfinished week is not compared with a full one. */
+fun movedByNow(list: List<Workout>, find: (String) -> Found?, today: String, zone: ZoneId = ZoneId.systemDefault()): Double {
+    val span = addDays(mondayOfDay(today), -7)..addDays(today, -7)
+    return list.filter { it.at.atZone(zone).toLocalDate().toString() in span }.sumOf { movedIn(it, find) }
+}
+
 /** Kilos moved per week: dumbbell weight times reps, both sides counted for one-sided exercises. Oldest week first. */
 fun volume(list: List<Workout>, find: (String) -> Found?, today: String, weeks: Int = 8, zone: ZoneId = ZoneId.systemDefault()): List<WeekVolume> {
     val mon = mondayOfDay(today)
@@ -55,13 +67,7 @@ fun volume(list: List<Workout>, find: (String) -> Found?, today: String, weeks: 
     for (i in 0 until weeks) kg[addDays(mon, -7L * (weeks - 1 - i))] = 0.0
     for (w in list) {
         val k = mondayOfDay(w.at.atZone(zone).toLocalDate().toString())
-        var sum = kg[k] ?: continue
-        for (e in w.entries) {
-            val step = find(e.progId)?.step ?: continue
-            val weight = step.weight ?: continue
-            sum += weight * (if (step.perSide) 2 else 1) * e.values.sum()
-        }
-        kg[k] = sum
+        kg[k] = (kg[k] ?: continue) + movedIn(w, find)
     }
     return kg.map { WeekVolume(it.key, it.value) }
 }
@@ -78,7 +84,7 @@ data class RecordsPage(
     /** Kilos of this week, the line under it, the weeks and the chart in words; null when nothing was moved. */
     val moved: Moved?, val dumbbells: List<RecordLine>, val bodyweight: List<RecordLine>,
 )
-data class Moved(val big: String, val sub: String, val weeks: List<WeekVolume>, val labels: List<String>, val spoken: String)
+data class Moved(val title: String, val big: String, val sub: String, val weeks: List<WeekVolume>, val labels: List<String>, val spoken: String)
 
 private fun tenth(v: Double) = jsNumber(jsRound(v * 10) / 10.0)
 
@@ -87,10 +93,12 @@ fun recordsPage(list: List<Workout>, find: (String) -> Found?, today: String, zo
     fun short(at: Instant) = webShort(at.atZone(zone).toLocalDate().toString())
     val vol = volume(list, find, today, zone = zone)
     val max = vol.maxOf { it.kg }
-    val prev = vol[vol.size - 2].kg
+    val weekday = LocalDate.parse(today).dayOfWeek.value; val sunday = weekday == 7
+    val prev = if (sunday) vol[vol.size - 2].kg else movedByNow(list, find, today, zone)
     val labels = vol.map { dayMonth(it.mon) }
     val moved = if (max <= 0) null else Moved(
-        "${whole(vol.last().kg)} kg", "${if (prev > 0) "${whole(prev)} kg the week before. " else ""}Dumbbell weight times reps, last 8 weeks.",
+        "Weight moved this week" + (if (sunday) "" else " so far"),
+        "${whole(vol.last().kg)} kg", "${if (prev > 0) "${whole(prev)} kg ${if (sunday) "the week before" else "by ${DAY_NAMES[weekday - 1]} last week"}. " else ""}Dumbbell weight times reps, last 8 weeks.",
         vol, labels, "Weight moved by week: " + vol.indices.joinToString(", ") { "${labels[it]} ${whole(vol[it].kg)} kg" },
     )
     fun line(b: BestSet): RecordLine {

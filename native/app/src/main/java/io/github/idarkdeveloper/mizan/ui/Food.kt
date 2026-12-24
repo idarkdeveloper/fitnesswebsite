@@ -1,5 +1,7 @@
 package io.github.idarkdeveloper.mizan.ui
 
+import io.github.idarkdeveloper.mizan.data.shownFood
+import io.github.idarkdeveloper.mizan.data.shownMeals
 import androidx.compose.material3.MaterialTheme
 import io.github.idarkdeveloper.mizan.data.qtyName
 import io.github.idarkdeveloper.mizan.data.topUps
@@ -77,10 +79,10 @@ internal fun nutLine(o: JSONObject): String {
 /** Log or take back a planned meal, with a message that can undo it. */
 internal fun toggleMeal(store: Store, content: Content, day: String, slot: String) {
     if (isDone(store, day, "meal:$slot")) {
-        store.unlogPlanned(day, slot)?.let { (at, m) -> Toasts.show("Deleted ${m.str("name")}") { store.restoreFood(at, m) } }
+        store.unlogPlanned(day, slot)?.let { (at, m) -> Toasts.show("Deleted ${shownFood(store, content, day, m.str("name"))}") { store.restoreFood(at, m) } }
     } else content.meals(day, store).firstOrNull { it.slot == slot }?.let { m ->
         val id = store.logPlanned(day, m)
-        Toasts.show("Added $slot · ${thousands(m.kcal)} kcal") { store.removeFood(id) }
+        Toasts.show("Added ${shownMeals(store, content, day).first { it.meal.slot == slot }.name} · ${thousands(m.kcal)} kcal") { store.removeFood(id) }
     }
 }
 
@@ -106,15 +108,15 @@ internal fun PlanDayCard(store: Store, content: Content, day: String, onWeek: ()
             TextButton(onClick = onWeek, modifier = Modifier.heightIn(min = 48.dp)) { Text("Week & groceries") }
         }
         if (shift != null) Text("${shift.name}, ${shift.hours}", color = Garden.Muted, fontSize = 14.sp)
-        meals.forEach { m ->
+        shownMeals(store, content, day, meals).forEach { (m, name, whenText) ->
             val on = isDone(store, day, "meal:${m.slot}")
             Row(Modifier.padding(top = 12.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 Column(Modifier.weight(1f)) {
-                    Text(m.slot + (if (m.whenText.isEmpty()) "" else " · ${m.whenText}"), color = Garden.Apricot, fontWeight = FontWeight.Bold, fontSize = 13.sp)
+                    Text(name + (if (whenText.isEmpty()) "" else " · $whenText"), color = Garden.Apricot, fontWeight = FontWeight.Bold, fontSize = 13.sp)
                     Text(m.title, color = Garden.Text)
                     Text("${thousands(m.kcal)} kcal · ${thousands(m.protein)} g protein", color = Garden.Muted, fontSize = 14.sp)
                 }
-                val label = if (on) "${m.slot} logged. Remove it" else "Log ${m.slot.lowercase()} ${if (day == todayKey()) "today" else "on ${shortDate(day)}"}"
+                val label = if (on) "$name logged. Remove it" else "Log ${name.lowercase()} ${if (day == todayKey()) "today" else "on ${shortDate(day)}"}"
                 OutlinedButton(onClick = { toggleMeal(store, content, day, m.slot) }, modifier = Modifier.heightIn(min = 48.dp).semantics { contentDescription = label }) {
                     Text(if (on) "✓ Logged ✕" else "+ Log", color = if (on) Garden.Leaf else Garden.Apricot, fontWeight = FontWeight.Bold)
                 }
@@ -196,10 +198,10 @@ internal fun FoodCard(store: Store, content: Content, day: String, planTicks: Bo
         MacroTiles(t, totals)
         TextButton(onClick = { onOpen("nutrients") }) { Text("All nutrients") }
         if (planTicks) {
-            content.meals(day, store).forEach { m ->
+            shownMeals(store, content, day).forEach { (m, name) ->
                 val on = isDone(store, day, "meal:${m.slot}")
                 val text = m.title.let { if (it.length > 38) it.take(37) + "…" else it }
-                ListRow(m.slot, text, done = on, onClick = { toggleMeal(store, content, day, m.slot) }, leading = { Tick(on) }) { Text("${thousands(m.kcal)} kcal", color = Garden.Muted, fontSize = 14.sp) }
+                ListRow(name, text, done = on, onClick = { toggleMeal(store, content, day, m.slot) }, leading = { Tick(on) }) { Text("${thousands(m.kcal)} kcal", color = Garden.Muted, fontSize = 14.sp) }
             }
             TextButton(onClick = { onOpen("list") }) { Text("${if (day == todayKey()) "Today's food" else "Food"} (${items.size})") }
         } else {
@@ -214,26 +216,27 @@ internal fun FoodCard(store: Store, content: Content, day: String, planTicks: Bo
             }, modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)) {
                 Text("Same as yesterday · ${before.size} ${if (before.size == 1) "item" else "items"}, ${thousands(before.sumOf { it.optDouble("kcal", 0.0) })} kcal")
             }
-            items.forEach { FoodRow(store, it) }
+            items.forEach { FoodRow(store, content, it) }
         }
     }
 }
 
 @Composable
-private fun FoodRow(store: Store, m: JSONObject) {
+private fun FoodRow(store: Store, content: Content, m: JSONObject) {
     val time = runCatching { Instant.parse(m.str("at")).atZone(ZoneId.systemDefault()).format(DateTimeFormatter.ofPattern("HH:mm")) }.getOrNull()
     val protein = m.optDouble("protein", 0.0)
-    ListRow(m.str("name"), "${thousands(m.optDouble("kcal", 0.0))} kcal" + (if (protein > 0) " · ${thousands(protein)} g protein" else "") + (time?.let { " · $it" } ?: "")) {
-        IconButton(onClick = { deleteFood(store, m) }, modifier = Modifier.semantics { contentDescription = "Delete ${m.str("name")}" }) { Icon(Icons.Outlined.Delete, contentDescription = null, tint = Garden.Muted) }
+    val name = shownFood(store, content, m.str("day"), m.str("name"))
+    ListRow(name, "${thousands(m.optDouble("kcal", 0.0))} kcal" + (if (protein > 0) " · ${thousands(protein)} g protein" else "") + (time?.let { " · $it" } ?: "")) {
+        IconButton(onClick = { deleteFood(store, m) }, modifier = Modifier.semantics { contentDescription = "Delete $name" }) { Icon(Icons.Outlined.Delete, contentDescription = null, tint = Garden.Muted) }
     }
 }
 
 /** "Food today": everything logged on [day], each with delete. */
 @Composable
-internal fun FoodList(store: Store, day: String, back: () -> Unit, onAdd: () -> Unit) {
+internal fun FoodList(store: Store, content: Content, day: String, back: () -> Unit, onAdd: () -> Unit) {
     val items = store.foodOn(day)
     ScreenHeader("Food ${onDay(day)}", if (items.isEmpty()) "Nothing logged yet." else "${items.size} ${if (items.size == 1) "item" else "items"} · ${thousands(items.sumOf { it.optDouble("kcal", 0.0) })} kcal", back)
-    if (items.isNotEmpty()) RowGroup(items.map { m -> { FoodRow(store, m) } })
+    if (items.isNotEmpty()) RowGroup(items.map { m -> { FoodRow(store, content, m) } })
     BigButton("+ Add food", onAdd)
 }
 

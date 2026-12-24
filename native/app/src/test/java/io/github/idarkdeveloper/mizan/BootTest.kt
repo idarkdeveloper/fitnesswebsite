@@ -47,7 +47,7 @@ class BootTest {
 
     private fun boot(theme: String, done: () -> Unit) {
         Garden.use(theme); rule.mainClock.autoAdvance = false
-        rule.setContent { MizanTheme { BootScreen(done) } }
+        rule.setContent { MizanTheme { BootScreen(onDone = done) } }
         rule.mainClock.advanceTimeByFrame()
     }
 
@@ -57,6 +57,16 @@ class BootTest {
         rule.mainClock.advanceTimeBy(480); shot("garden-half")
         rule.mainClock.advanceTimeBy(600); shot("garden-full"); assertEquals(0, done)
         rule.mainClock.advanceTimeBy(500); assertEquals(1, done)
+    }
+
+    @Test fun waitsForTheFingerprint() {
+        var done = 0; val play = androidx.compose.runtime.mutableStateOf(false)
+        Garden.use("garden"); rule.mainClock.autoAdvance = false
+        rule.setContent { MizanTheme { BootScreen(play.value) { done++ } } }
+        rule.mainClock.advanceTimeBy(5000); assertEquals("nothing happens while locked", 0, done)
+        play.value = true; androidx.compose.runtime.snapshots.Snapshot.sendApplyNotifications()
+        rule.mainClock.advanceTimeBy(700); shot("after-unlock"); assertEquals(0, done)
+        rule.mainClock.advanceTimeBy(1000); assertEquals(1, done)
     }
 
     @Test fun aTapSkipsIt() {

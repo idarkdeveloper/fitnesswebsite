@@ -47,7 +47,7 @@ import androidx.compose.ui.unit.dp
  * The launch screen (#boot in the web app's index.html): the mark draws itself over its dim outline, then the weights and
  * the head appear. Android's own launch screen shows that same outline in the same place (drawable/splash_mark_*), so the
  * two read as one. The app is already loaded underneath: this is quicker than the web's, a tap skips it, and it is not
- * shown at all when the phone has "remove animations" on.
+ * shown at all when the phone has "remove animations" on. With the app lock it plays right after you unlock.
  */
 
 /** Milliseconds until the mark is complete; then it fades. */
@@ -68,11 +68,13 @@ private fun path(data: String) = PathParser().parsePathString(data).toPath()
 private fun part(ms: Float, from: Int, to: Int) = FastOutSlowInEasing.transform(((ms - from) / (to - from)).coerceIn(0f, 1f))
 
 @Composable
-fun BootScreen(onDone: () -> Unit) {
+fun BootScreen(play: Boolean = true, onDone: () -> Unit) {
     val time = remember { Animatable(0f) }
     val fade = remember { Animatable(1f) }
     val done by rememberUpdatedState(onDone)
-    LaunchedEffect(Unit) {
+    LaunchedEffect(play) {
+        time.snapTo(0f); fade.snapTo(1f)
+        if (!play) return@LaunchedEffect
         time.animateTo(BOOT_MS.toFloat(), tween(BOOT_MS, easing = LinearEasing))
         fade.animateTo(0f, tween(FADE_MS))
         done()

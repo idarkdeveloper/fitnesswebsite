@@ -159,6 +159,9 @@ class Store(context: Context) {
     var reminders by mutableStateOf(prefs.getString("reminders", null)?.let { runCatching { ReminderSettings.from(JSONObject(it)) }.getOrNull() }
         ?: ReminderSettings(water = ReminderSettings.Water(enabled = prefs.getBoolean("waterReminder", false)))); private set
     fun changeReminders(value: ReminderSettings) { reminders = value; prefs.edit().putString("reminders", value.json().toString()).apply() }
+    /** "Prayer time notifications": this phone only, because the website cannot send them. Never synced. */
+    var prayerAlerts by mutableStateOf(prefs.getBoolean("prayerAlerts", false)); private set
+    fun changePrayerAlerts(on: Boolean) { prayerAlerts = on; prefs.edit().putBoolean("prayerAlerts", on).apply() }
     /** True once, the first time the app is opened: the moment to ask Android for permission to notify. */
     fun firstNotificationAsk(): Boolean = !prefs.getBoolean("askedNotify", false).also { prefs.edit().putBoolean("askedNotify", true).apply() }
     val waterReminder: Boolean get() = reminders.water.enabled
@@ -371,7 +374,7 @@ class Store(context: Context) {
         epoch++; photos.wipe(); syncDir.deleteRecursively(); removed.clear(); syncOn = false; lastSync = 0L; lastSyncResult = ""
         log.clear(); life.clear(); eaten.clear(); myFoods.clear(); grocery = JSONObject(); stock = JSONObject(); careshop = JSONObject(); weatherCache = null; healthState = JSONObject(); prefs.edit().clear().apply()
         restSeconds = 90; rate = 1f; warmup = true; voice = true; draft = null
-        name = ""; email = ""; lastImport = 0L; reminders = ReminderSettings(); healthConnected = false; goalWeight = null; waterGoal = 2500f; stepGoal = 9000f; sleepGoal = 450f; theme = "garden"
+        name = ""; email = ""; lastImport = 0L; reminders = ReminderSettings(); prayerAlerts = false; healthConnected = false; goalWeight = null; waterGoal = 2500f; stepGoal = 9000f; sleepGoal = 450f; theme = "garden"
         seed()
     }
 

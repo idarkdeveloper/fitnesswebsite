@@ -1,6 +1,13 @@
 package io.github.idarkdeveloper.mizan.ui
 
+import android.Manifest
+import android.app.NotificationManager
+import android.content.Intent
+import android.os.Build
+import android.provider.Settings
 import androidx.activity.compose.BackHandler
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -15,6 +22,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicText
@@ -33,6 +41,7 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.LocalTextStyle
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -47,6 +56,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
@@ -64,9 +74,11 @@ import io.github.idarkdeveloper.mizan.data.MADE_UP
 import io.github.idarkdeveloper.mizan.data.MISSED
 import io.github.idarkdeveloper.mizan.data.PRAYED
 import io.github.idarkdeveloper.mizan.data.PRAYERS
+import io.github.idarkdeveloper.mizan.data.Reminders
 import io.github.idarkdeveloper.mizan.data.Store
 import io.github.idarkdeveloper.mizan.data.nextPrayer
 import io.github.idarkdeveloper.mizan.data.prayedTheRest
+import io.github.idarkdeveloper.mizan.data.prayerCfg
 import io.github.idarkdeveloper.mizan.data.prayerCount
 import io.github.idarkdeveloper.mizan.data.prayerKept
 import io.github.idarkdeveloper.mizan.data.prayerMark
@@ -80,6 +92,7 @@ import io.github.idarkdeveloper.mizan.data.tapPrayer
 import io.github.idarkdeveloper.mizan.data.todayKey
 import io.github.idarkdeveloper.mizan.data.tracksPrayers
 import io.github.idarkdeveloper.mizan.data.webShort
+import androidx.lifecycle.compose.LifecycleResumeEffect
 import kotlinx.coroutines.delay
 import java.time.LocalDate
 import java.time.LocalTime
@@ -172,6 +185,8 @@ internal fun PrayersScreen(store: Store, content: Content, back: () -> Unit, tod
         }
     }
 
+    PrayerAlerts(store) { city = true }
+
     Panel {
         val first = LocalDate.parse(today).withDayOfMonth(1).plusMonths(month.toLong())
         val all = (0 until first.lengthOfMonth()).map { first.plusDays(it.toLong()).toString() }
@@ -207,6 +222,45 @@ internal fun PrayersScreen(store: Store, content: Content, back: () -> Unit, tod
                     modifier = Modifier.heightIn(min = 48.dp).semantics { contentDescription = "I made up one $name" }) { Text("Made one up") }
             }
         }
+    }
+}
+
+/** The switch for a notification at each prayer time, and what Android still needs for it. */
+@Composable
+private fun PrayerAlerts(store: Store, onCity: () -> Unit) {
+    val context = LocalContext.current
+    var look by remember { mutableIntStateOf(0) }                    // look again after the question and on coming back from Android's settings
+    val ask = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { look++ }
+    LifecycleResumeEffect(Unit) { look++; onPauseOrDispose { } }
+    val allowed = remember(look) { context.getSystemService(NotificationManager::class.java).areNotificationsEnabled() }
+    val exact = remember(look) { Reminders.exactAllowed(context) }
+    val on = store.prayerAlerts; val placed = store.prayerCfg()?.has("lat") == true
+    // also when the city or method was just changed
+    LaunchedEffect(on, store.prayerCfg()?.toString()) { Reminders.schedule(context, store) }
+    fun turn(to: Boolean) {
+        store.changePrayerAlerts(to)
+        if (!to) { Reminders.clearPrayer(context); return }
+        if (Build.VERSION.SDK_INT >= 33 && !allowed) ask.launch(Manifest.permission.POST_NOTIFICATIONS)
+        if (!placed) onCity()
+    }
+    Panel {
+        Row(Modifier.fillMaxWidth().heightIn(min = 48.dp).toggleable(on, role = Role.Switch, onValueChange = ::turn), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+            Column(Modifier.weight(1f)) {
+                Text("Prayer time notifications", color = Garden.Text, style = MaterialTheme.typography.titleMedium)
+                Text(when {
+                    !on -> "Get a notification when each prayer begins."
+                    !placed -> "Choose your city first, so Mizan knows the times."
+                    !allowed -> "Notifications are turned off for Mizan."
+                    !exact -> "On. Android may deliver them a few minutes late."
+                    else -> "On, at the start of each prayer. Not for one you have already marked as prayed."
+                }, color = Garden.Muted, fontSize = 14.sp)
+            }
+            Switch(checked = on, onCheckedChange = null)
+        }
+        if (on && !placed) Quiet("Choose city", onCity)
+        else if (on && !allowed) Quiet("Allow notifications") {
+            runCatching { context.startActivity(Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS).putExtra(Settings.EXTRA_APP_PACKAGE, context.packageName)) }
+        } else if (on && !exact) Quiet("Deliver on time") { Reminders.askExact(context) }
     }
 }
 

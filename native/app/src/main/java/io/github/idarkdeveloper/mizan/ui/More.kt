@@ -184,7 +184,7 @@ private fun MoreMenu(store: Store, go: (String) -> Unit) {
     val habits = store.lifeList("hab:").size
     var exact by remember { mutableStateOf(Reminders.exactAllowed(context)) }
     LifecycleResumeEffect(Unit) { exact = Reminders.exactAllowed(context); onPauseOrDispose { } }     // back from Android's settings
-    val reminding = store.reminders.let { it.daily.enabled || it.plan.enabled || it.water.enabled }
+    val reminding = store.reminders.let { it.daily.enabled || it.plan.enabled || it.water.enabled } || store.prayerAlerts
     Page {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Box(Modifier.weight(1f)) { ScreenHeader("More", "Journal, goals, books, money, notes and settings") }

@@ -91,6 +91,7 @@ fun MizanApp(store: Store, content: Content, open: String? = null, onOpened: () 
         when (open) {
             null -> return@LaunchedEffect
             "plan" -> { nextWeek = java.time.LocalDate.now().dayOfWeek.value >= 5; tab = 2 }      // from Friday it is about next week
+            "prayers" -> { path = "more/prayers"; tab = 5 }
             "account" -> { path = "more/profile/account"; tab = 5 }
             else -> tab = 0
         }

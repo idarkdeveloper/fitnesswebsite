@@ -92,7 +92,7 @@ class MainActivity : ComponentActivity() {
         store.reload()
         DayWidget.refresh(this)
         io.github.idarkdeveloper.mizan.data.RoomMeter.refresh(applicationContext, store)
-        lifecycleScope.launch(kotlinx.coroutines.Dispatchers.IO) { io.github.idarkdeveloper.mizan.data.AppUpdate.check(applicationContext) }
+        lifecycleScope.launch(kotlinx.coroutines.Dispatchers.IO) { io.github.idarkdeveloper.mizan.data.AppUpdate.check(applicationContext); io.github.idarkdeveloper.mizan.data.UpdateInstall.tidy(applicationContext) }
         health(force = firstResume)     // on opening; coming back, only when the last read is over five minutes old (the web app's rule)
         firstResume = false
     }

@@ -186,7 +186,9 @@ internal fun ProfileScreen(store: Store, content: Content, back: () -> Unit, onA
             { ListRow("Export or import data", "", { page = "data" }) { Chevron() } },
             { ListRow("Help & privacy", "", { page = "help" }) { Chevron() } },
             { ListRow("Reset all progress", "", { page = "reset" }) { Chevron() } },
+            { VersionRow() },
         ))
+        if (io.github.idarkdeveloper.mizan.data.AppUpdate.newer(context)) UpdateBanner()
         Text("Mizan Native, the Kotlin version. What you enter here stays on this phone unless you sign in and switch syncing on.", color = Garden.Muted)
     }
     val close = { editing = "" }

@@ -4,4 +4,6 @@
 <paths>
     <files-path name="sync" path="sync/" />
     <cache-path name="capture" path="capture/" />
+    <!-- The downloaded app update, for Android's installer -->
+    <cache-path name="update" path="update/" />
 </paths>

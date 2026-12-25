@@ -412,6 +412,33 @@ window.PF_MEALS = (function () {
     const main = take(of([L, D])), morning = take([...of([B]), 'nihari']), snack = take(of([S])), veg = take(SEASON.flat());
     return [['Lunch and dinner', main], ['Breakfast', morning], ['Snacks', snack], ['Vegetable sides', veg]];
   }
+  // Other words people type for a food, for the search in "Foods you don't eat".
+  const ALSO = {
+    atta: 'roti chapati paratha', durum: 'duerum yufka', dal: 'daal masoor', onion: 'pyaz', tinnedtom: 'tamatar', spinach: 'palak', rajma: 'kidney', chana: 'chole garbanzo',
+    chicken: 'murgh', curd: 'yogurt dahi', lemon: 'nimbu', turkey: 'keema', peas: 'matar', fish: 'machli', tomato: 'tamatar', eggs: 'anda boiled', capsicum: 'bell pepper shimla mirch',
+    milk: 'doodh', cauliflower: 'gobi', cabbage: 'patta gobhi', pumpkin: 'kaddu', carrot: 'gajar', beans: 'french', cucumber: 'kheera', tea: 'chai', roastchana: 'chickpeas',
+    potato: 'aloo', aubergine: 'eggplant baingan brinjal', okra: 'lady finger', rice: 'chawal', lambfeet: 'paya nihari mutton', mozzarella: 'cheese', peanuts: 'nuts moongphali', sugar: 'cheeni',
+  };
+  /** Text to search in or for: lower case, no accents, single spaces. */
+  const plain = (s) => String(s).toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/ß/g, 'ss').replace(/[^a-z0-9]+/g, ' ').trim();
+  // In almost every meal, so no plan is possible without them.
+  const ALWAYS = new Set(['onion', 'oil', 'dish:salad', 'dish:raita']);
+  /** Everything the search in "Foods you don't eat" can find: [id as kept in dislikes, name, text to search in, 1 if it can't be left out]. */
+  function leaveOutList() {
+    const used = new Set(Object.values(DISH).flatMap((d) => Object.keys(d[4])));
+    const foods = Object.keys(ING).filter((id) => used.has(id)).map((id) => [id, { tea: 'Tea and chai', durum: 'Dürüm flatbread', atta: 'Chapati flour (atta)' }[id] || ING[id][0].replace(/\s*\(.*\)\s*$/, ''), plain(ING[id][0] + ' ' + (ALSO[id] || ''))]);
+    const dishes = [...dishGroups().flatMap(([, ids]) => ids), 'salad', 'raita'].map((id) => ['dish:' + id, DISH[id][0], plain(DISH[id][0])]);
+    return [...foods, ...dishes].map((x) => [...x, ALWAYS.has(x[0]) ? 1 : 0]);
+  }
+  /** What matches the typed words: every word starts a word of the text, or, from four letters on, is anywhere in it. Names that start with them come first. */
+  function findLeaveOut(typed) {
+    const q = plain(typed), words = q.split(' ').filter(Boolean), first = (x) => (plain(x[1]).startsWith(q) ? 0 : 1);
+    return words.length ? leaveOutList().filter(([, , text]) => words.every((w) => (' ' + text).includes(' ' + w) || (w.length > 3 && text.includes(w)))).sort((a, b) => first(a) - first(b)) : [];
+  }
+  /** Meals for which nothing is left with these choices: there the plan has to use something you left out. */
+  function nothingLeft() {
+    return [B, L, S, D].filter((slot) => !POOLS[slot].some((o) => !trim(o.items).some(([id]) => hasDisliked(id) || dishOff(id))));
+  }
   // Drinks served alongside food (chai with roasted chana) are simply left off instead of dropping the whole option.
   const DRINKS = new Set(['chai', 'tea']);
   // Bread with meals: home-made roti, or shop-bought dürüm (2 roti = 1 flatbread).
@@ -570,5 +597,5 @@ window.PF_MEALS = (function () {
 
   const PANTRY_NOTE = 'Also check you have: salt, haldi, red chilli powder, jeera, garam masala and tandoori masala (Asia shop, they last for months), plus ginger, garlic, green chillies and fresh coriander (Koriander) from the supermarket. Next week\'s plan comes out on Friday; shops are closed on Sundays, so shop on Saturday. Halal: buy meat with a halal label or from a Turkish or halal butcher; for cheese look for "mikrobielles Lab" or "vegetarisch"; avoid Gelatine (gummies, some desserts and yoghurts) and Alkohol in the ingredients. Scanning a barcode checks this for you.';
 
-  return { NUT, nutFrom, dishNut, SECTIONS, ING, DISH, QUICK, QUICK_DE, QUICK_OUT, QUICK_DRINKS, POOLS, weekPlan, dishGroups, setDislikes, setBread, PANTRY_NOTE, GROUPS, SWAP, altsFor, swapAmount, dishWith, registerCustom };
+  return { NUT, nutFrom, dishNut, SECTIONS, ING, DISH, QUICK, QUICK_DE, QUICK_OUT, QUICK_DRINKS, POOLS, weekPlan, dishGroups, leaveOutList, findLeaveOut, nothingLeft, setDislikes, setBread, PANTRY_NOTE, GROUPS, SWAP, altsFor, swapAmount, dishWith, registerCustom };
 })();

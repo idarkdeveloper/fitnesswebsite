@@ -7,6 +7,8 @@ import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performImeAction
+import androidx.compose.ui.test.performTextReplacement
 import com.github.takahirom.roborazzi.captureRoboImage
 import io.github.idarkdeveloper.mizan.data.Content
 import io.github.idarkdeveloper.mizan.data.Store
@@ -226,10 +228,29 @@ class MealParityTest {
             assertTrue(w, m.none { it.first == "lemonrice" })
             if (before[k][i].none { it.first == "lemonrice" }) assertEquals("$w $i", before[k][i], m)
         } }
-        rule.onNodeWithContentDescription("Back").performClick()
+        rule.onNodeWithContentDescription("Back").performScrollTo().performClick(); rule.onNodeWithText("Left out", substring = true).assertDoesNotExist()
         rule.onNodeWithText("Lemon rice with peanuts", substring = true).assertExists()       // named on the row of the Meal page
         val groups = web.getJSONArray("dishGroups")
         assertEquals((0 until groups.length()).map { i -> groups.getJSONArray(i).let { it.getString(0) to it.getJSONArray(1).strings() } }, content.planner.dishGroups { content.dishes.getValue(it).name })
+    }
+
+    @Test fun typeAFoodToLeaveItOut() {
+        val store = Store(rule.activity); val content = Content(rule.activity)
+        rule.setContent { MizanTheme { MealsScreen(store, content) } }
+        rule.onNodeWithText("Foods you don't eat").performScrollTo().performClick()
+        fun type(s: String) = rule.onNode(androidx.compose.ui.test.hasSetTextAction()).performTextReplacement(s)
+        type("lemon"); rule.onNodeWithText("Lemons").assertExists(); shot("parity-dislikes-search")
+        rule.onNodeWithText("Lemon rice with peanuts").performClick()
+        assertEquals("cabbage,tea,dish:lemonrice", store.hp().optString("dislikes"))
+        rule.onNodeWithContentDescription("Bring back Lemon rice with peanuts").assertExists(); shot("parity-dislikes-left-out")
+        type("olives"); rule.onNodeWithText("Nothing in your meal plan has “olives”", substring = true).assertExists()
+        type("onion"); rule.onNodeWithText("Onions: in almost every meal", substring = true).assertExists()
+        type("peanuts"); rule.onNode(androidx.compose.ui.test.hasSetTextAction()).performImeAction()      // two matches: Done only closes the keyboard
+        assertEquals("cabbage,tea,dish:lemonrice", store.hp().optString("dislikes"))
+        type("cashew"); type("okra"); type("bhindi masala"); rule.onNode(androidx.compose.ui.test.hasSetTextAction()).performImeAction()
+        assertEquals("cabbage,tea,dish:lemonrice,dish:bhindi", store.hp().optString("dislikes"))
+        for (i in 0 until web.getJSONArray("finds").length()) web.getJSONArray("finds").getJSONArray(i).let { assertEquals(it.getString(0), it.getJSONArray(1).strings(), content.planner.findLeaveOut(it.getString(0)).map { x -> x.id }) }
+        for (i in 0 until web.getJSONArray("stuck").length()) web.getJSONArray("stuck").getJSONArray(i).let { assertEquals(it.getJSONArray(1).strings(), content.planner.nothingLeft(it.getJSONArray(0).strings(), "roti")) }
     }
 
     @Test fun groceryScreens() {

@@ -425,6 +425,11 @@ img, svg { display: block; }
 
 /* ---------- chips, pills ---------- */
 .chips { display: flex; flex-wrap: wrap; gap: var(--space-2); margin: var(--space-2) 0 var(--space-3); }
+/* One line that scrolls sideways and keeps its height when it is empty. */
+#dislikeHits:not(:empty) { min-height: 62vh; padding-top: var(--space-3); }   /* the sheet keeps its height while you type */
+.chips-line { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; min-height: 52px; align-items: center; padding: var(--space-1); }
+.chips-line .chip { flex-shrink: 0; display: inline-flex; align-items: center; gap: var(--space-1); }
+.chips-line .chip svg { width: 14px; height: 14px; }
 .chip {
   padding: var(--space-2) var(--space-4);
   border-radius: var(--r-pill);

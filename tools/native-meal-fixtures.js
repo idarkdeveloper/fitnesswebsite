@@ -44,6 +44,9 @@ const settings = [
   { dislikes: 'cauliflower,broccoli,cabbage,pumpkin,zucchini,aubergine,beans,okra,mushrooms,carrot,peas,capsicum,mixedveg,tea', bread: 'roti' },
   { dislikes: 'lambfeet,tuna,salmon', bread: 'roti' },
   { dislikes: 'chicken,turkey,eggs,paneer,fish,tuna,salmon', bread: 'durum' },
+  { dislikes: 'cabbage,tea,dish:lemonrice', bread: 'durum' },
+  { dislikes: 'dish:lemonrice,dish:nihari,dish:biryani,dish:gobi,dish:sabzi,dish:tikka,dish:oatsquark,dish:quarkfruit', bread: 'roti' },
+  { dislikes: 'tea,' + M.dishGroups().flatMap(([, ids]) => ids.slice(1)).map((id) => 'dish:' + id).join(','), bread: 'roti' },
 ];
 const weeks = ['2026-11-09', '2026-11-16', '2026-11-23', '2026-11-30', '2026-12-21', '2026-12-28', '2027-03-08', '2027-07-05', '2027-10-25'];
 const plans = settings.map((s) => {
@@ -109,5 +112,5 @@ const recipeCases = [
 ];
 
 const out = path.join(root, 'native', 'app', 'src', 'test', 'resources', 'web-meal-parity.json');
-fs.writeFileSync(out, JSON.stringify({ today: TODAY, plans, grocery, recipeCases }));
+fs.writeFileSync(out, JSON.stringify({ today: TODAY, dishGroups: M.dishGroups(), plans, grocery, recipeCases }));
 console.log(`web-meal-parity.json: ${plans.length} settings x ${weeks.length} weeks, ${grocery.length} x ${groWeeks.length} grocery weeks, ${recipeCases.map((r) => r.recipes.length).join('+')} recipes, ${(fs.statSync(out).size / 1024).toFixed(0)} KB`);

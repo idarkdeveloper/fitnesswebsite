@@ -10,7 +10,7 @@ import java.time.LocalDate
  * tools/export-native.js from mealplan.js, so the phone and the web app plan the same week. MealParityTest compares both.
  */
 
-/** The plan settings, under the web app's names in hprofile: "dislikes" ("cabbage,tea") and "bread" ("roti" or "durum"). */
+/** The plan settings, under the web app's names in hprofile: "dislikes" (ingredients and whole dishes: "cabbage,tea,dish:lemonrice") and "bread" ("roti" or "durum"). */
 fun Store.dislikes(): List<String> = hp().str("dislikes").split(',').filter { it.isNotEmpty() }
 fun Store.breadKind(): String = if (hp().str("bread") == "durum") "durum" else "roti"
 
@@ -22,6 +22,8 @@ fun Store.toggleDislike(ing: String) {
 fun Store.changeBread(kind: String) = hpSet("bread" to kind)
 
 private val DRINKS = setOf("chai", "tea")
+/** Sides and basics are not dishes to rule out: bread has its own setting, tea is under Drinks, the rest goes with almost everything. */
+private val BASICS = setOf("SABZI", "roti", "durum", "bread", "rice", "salad", "raita", "curd", "boiled2", "fruit", "chai", "tea")
 
 /** One dish and its servings. */
 typealias Item = Pair<String, Double>
@@ -62,6 +64,14 @@ class MealPlanner(gen: JSONObject, private val dishIng: (String) -> Set<String>)
     /** Ingredients you could buy instead of [ing] (same group). */
     fun altsFor(ing: String): List<String> = groups.firstOrNull { ing in it.second }?.second?.filter { it != ing }.orEmpty()
 
+    /** The dishes of the plans, for "Foods you don't eat": each dish once, by [name]. */
+    fun dishGroups(name: (String) -> String): List<Pair<String, List<String>>> {
+        val seen = BASICS.toMutableSet()
+        fun of(vararg slots: String) = slots.flatMap { s -> pools.first { it.first == s }.second.flatMap { o -> o.items.map { it.first } } }
+        fun take(ids: List<String>) = ids.filter { seen.add(it) }.sortedBy(name)
+        return listOf("Lunch and dinner" to of("Lunch", "Dinner"), "Breakfast" to of("Breakfast") + "nihari", "Snacks" to of("Snack"), "Vegetable sides" to season.flatten()).map { (title, ids) -> title to take(ids) }
+    }
+
     private val cache = java.util.concurrent.ConcurrentHashMap<String, List<List<Pair<String, List<Item>>>>>()
 
     /** The 7-day plan (Monday first) of the week starting on [monday]: per day Breakfast, Lunch, Snack, Dinner with their dishes. */
@@ -72,6 +82,7 @@ class MealPlanner(gen: JSONObject, private val dishIng: (String) -> Set<String>)
 
     private fun generate(monday: String, dislikes: List<String>, durum: Boolean): List<List<Pair<String, List<Item>>>> {
         fun disliked(dish: String) = dishIng(dish).let { ing -> dislikes.any { it in ing } }
+        fun dishOff(dish: String) = "dish:$dish" in dislikes
         fun trim(list: List<Item>): List<Item> {
             val t = list.filter { !(it.first in DRINKS && disliked(it.first)) }.ifEmpty { list }
             return if (durum) t.map { if (it.first == "roti") "durum" to it.second / 2 else it } else t
@@ -82,11 +93,11 @@ class MealPlanner(gen: JSONObject, private val dishIng: (String) -> Set<String>)
         val used = HashMap<String, Int>()
         val start = LocalDate.parse(monday)
         val niharDay = monday >= from[2] && (start.plusDays(sat.toLong()).monthValue - 1) in winter && !disliked("nihari")
-        val days = List(7) { HashMap<String, MealOption>() }
+        val days = List(7) { HashMap<String, MealOption>() }; val orders = HashMap<String, List<MealOption>>()
         for (slot in listOf("Lunch", "Dinner", "Breakfast", "Snack")) {       // lunch and dinner first: they carry the protein limits
             val avail = pools.first { it.first == slot }.second.filter { (v2 || it.v != 2) && (v3 || it.v != 3) && (v5 || it.v != 5) }
             val liked = avail.filter { o -> trim(o.items).none { disliked(it.first) } }
-            val order = shuffle(liked.ifEmpty { avail }, r)
+            val order = shuffle(liked.ifEmpty { avail }, r); orders[slot] = order
             val taken = HashSet<MealOption>()
             for (i in 0..6) {
                 if (taken.size >= order.size) taken.clear()                    // small pools repeat only after every option was used
@@ -106,13 +117,32 @@ class MealPlanner(gen: JSONObject, private val dishIng: (String) -> Set<String>)
                 if (pick.p.isNotEmpty()) used[pick.p] = (used[pick.p] ?: 0) + 1
             }
         }
+        // A dish you don't want: change only the meals that have it, so the rest of a week you've shopped for stays.
+        fun off(o: MealOption) = trim(o.items).any { dishOff(it.first) }
+        for (slot in listOf("Lunch", "Dinner", "Breakfast", "Snack")) for (i in 0..6) {
+            val old = days[i].getValue(slot)
+            if (!off(old)) continue
+            val can = orders.getValue(slot).filter { !off(it) }.ifEmpty { null } ?: continue
+            if (old.p.isNotEmpty()) used[old.p] = used.getValue(old.p) - 1
+            fun inWeek(o: MealOption) = days.any { it[slot] === o }
+            val other = if (slot == "Lunch") days[i]["Dinner"] else if (slot == "Dinner") days[i]["Lunch"] else null
+            val near = listOfNotNull(days.getOrNull(i - 1)?.get(slot), days.getOrNull(i + 1)?.get(slot))
+            fun fits(o: MealOption) = !inWeek(o) && (o.p.isEmpty() || (!(limit[o.p] != null && (used[o.p] ?: 0) >= limit.getValue(o.p)) && other?.p != o.p && !(o.p != "egg" && near.any { it.p == o.p })))
+            val pick = can.firstOrNull(::fits) ?: can.firstOrNull { !inWeek(it) } ?: can[i % can.size]
+            days[i][slot] = pick
+            if (pick.p.isNotEmpty()) used[pick.p] = (used[pick.p] ?: 0) + 1
+        }
         val offset = kotlin.math.floor(r.next() * 4).toInt()
         return days.mapIndexed { i, day ->
             val month = start.plusDays(i.toLong()).monthValue - 1
             val veg = season[month].filter { !disliked(it) }.ifEmpty { listOf("sabzi") }
             var n = 0
+            fun side(): String {
+                val k = i + offset + n++; val id = veg[k % veg.size]; val can = veg.filter { !dishOff(it) }
+                return if (dishOff(id) && can.isNotEmpty()) can[k % can.size] else id
+            }
             listOf("Breakfast", "Lunch", "Snack", "Dinner").map { slot ->
-                slot to trim(day.getValue(slot).items).map { (id, s) -> (if (id == "SABZI") veg[(i + offset + n++) % veg.size] else id) to s }
+                slot to trim(day.getValue(slot).items).map { (id, s) -> (if (id == "SABZI") side() else id) to s }
             }
         }
     }

@@ -502,6 +502,7 @@ Nothing was run on a device, so visual spacing and runtime behaviour (notificati
 | Daily prayers (`plus.js`) | done (`data/PrayerLog.kt`, `ui/Prayers.kt`). Prayer time notifications exist only in the app |
 | Icons | the website's own symbols: `ui/Sym.kt`, written by `tools/native-icons.js`. The arrows up and down, and the widget icon, are Compose's |
 | Floating menu | done (`TabBar` in `ui/App.kt`). Pages scroll on behind it; `pagePadding()` leaves room at their end and `LocalBringIntoViewSpec` keeps the focused row clear of it. Every scrolling page must use `pagePadding()` |
+| Dishes you don't want | done on both: "Foods you don't eat" has Ingredients and Dishes. A dish is kept in `dislikes` as `dish:<id>`; only the meals that have it change (`weekPlan`), and `dishGroups` gives the list |
 | Lock on Progress photos | done (`PhotoLock` and `Privacy` in `data/AppLock.kt`): fingerprint, face or phone PIN each time the page opens, whether App lock is on or not. Leaving the page or the app locks it; the camera and picture picker get five minutes. Android's `FLAG_SECURE` blocks screenshots there, which a website cannot do |
 | Times of meals and care | both take them from the day timeline (`shownMeals`, `careTimes`), never from the plan or the routine's own `at` |
 | Words | an exercise has **stages**, a stage has three **levels**; shifts are **Early** and **Late**. Older rows above still say "progression" and "morning shift" |

@@ -401,6 +401,17 @@ window.PF_MEALS = (function () {
   // Ingredients you don't eat (e.g. cabbage): dishes that contain them never appear in a plan.
   let dislikes = [];
   const hasDisliked = (dishId) => !!(DISH[dishId] && dislikes.some((ing) => DISH[dishId][4][ing]));
+  // Whole dishes you don't want, in the same list as "dish:lemonrice". Only the meals with one change (see weekPlan).
+  const dishOff = (id) => dislikes.includes('dish:' + id);
+  // Sides and basics are not dishes to rule out: bread has its own setting, tea is under Drinks, the rest goes with almost everything.
+  const BASICS = new Set(['SABZI', 'roti', 'durum', 'bread', 'rice', 'salad', 'raita', 'curd', 'boiled2', 'fruit', 'chai', 'tea']);
+  /** The dishes of the plans, for "Foods you don't eat": [[title, [dish id, ...]], ...], each dish once, by name. */
+  function dishGroups() {
+    const seen = new Set(BASICS), of = (slots) => slots.flatMap((s) => POOLS[s].flatMap((o) => o.items.map(([id]) => id)));
+    const take = (ids) => [...new Set(ids)].filter((id) => !seen.has(id) && seen.add(id)).sort((a, b) => (DISH[a][0] < DISH[b][0] ? -1 : 1));
+    const main = take(of([L, D])), morning = take([...of([B]), 'nihari']), snack = take(of([S])), veg = take(SEASON.flat());
+    return [['Lunch and dinner', main], ['Breakfast', morning], ['Snacks', snack], ['Vegetable sides', veg]];
+  }
   // Drinks served alongside food (chai with roasted chana) are simply left off instead of dropping the whole option.
   const DRINKS = new Set(['chai', 'tea']);
   // Bread with meals: home-made roti, or shop-bought dürüm (2 roti = 1 flatbread).
@@ -411,7 +422,7 @@ window.PF_MEALS = (function () {
     if (!t.length) t = items;
     return bread === 'durum' ? t.map(([id, n]) => (id === 'roti' ? ['durum', n / 2] : [id, n])) : t;
   };
-  /** Set the ingredients you don't eat. Plans are rebuilt without them (unless nothing would be left). */
+  /** Set the ingredients ("okra") and dishes ("dish:lemonrice") you don't eat. Plans are rebuilt without them (unless nothing would be left). */
   function setDislikes(list) {
     const next = (list || []).filter(Boolean).sort();
     if (next.join() === dislikes.join()) return;
@@ -427,11 +438,12 @@ window.PF_MEALS = (function () {
     const used = {};                                   // protein -> count this week
     const [y, m, d] = mondayKey.split('-').map(Number);
     const niharDay = mondayKey >= V4_FROM && WINTER.includes(new Date(y, m - 1, d + SAT).getMonth()) && !hasDisliked('nihari');
-    const days = Array.from({ length: 7 }, () => ({}));
+    const days = Array.from({ length: 7 }, () => ({})), orders = {};
     for (const slot of [L, D, B, S]) {                 // lunch and dinner first: they carry the protein limits
       const avail = POOLS[slot].filter((o) => (v2 || !o.v2) && (v3 || !o.v3) && (v5 || !o.v5));
       const liked = avail.filter((o) => !trim(o.items).some(([id]) => hasDisliked(id)));
       const order = shuffle(liked.length ? liked : avail, r);
+      orders[slot] = order;
       const taken = new Set();
       for (let i = 0; i < 7; i++) {
         if (taken.size >= order.length) taken.clear();   // small pools (snacks) repeat only after every option was used
@@ -451,12 +463,29 @@ window.PF_MEALS = (function () {
         if (pick.p) used[pick.p] = (used[pick.p] || 0) + 1;
       }
     }
+    // A dish you don't want: change only the meals that have it, so the rest of a week you've shopped for stays.
+    const off = (o) => trim(o.items).some(([id]) => dishOff(id));
+    for (const slot of [L, D, B, S]) for (let i = 0; i < 7; i++) {
+      const old = days[i][slot];
+      if (!off(old)) continue;
+      const can = orders[slot].filter((o) => !off(o));
+      if (!can.length) continue;
+      if (old.p) used[old.p]--;
+      const inWeek = (o) => days.some((x) => x[slot] === o);
+      const other = slot === L ? days[i][D] : slot === D ? days[i][L] : null;
+      const near = [i > 0 ? days[i - 1][slot] : null, i < 6 ? days[i + 1][slot] : null];
+      const fits = (o) => !inWeek(o) && (!o.p || (!(MAX[o.p] && (used[o.p] || 0) >= MAX[o.p]) && !(other && other.p === o.p) && !(o.p !== 'egg' && near.some((x) => x && x.p === o.p))));
+      const pick = can.find(fits) || can.find((o) => !inWeek(o)) || can[i % can.length];
+      days[i][slot] = pick;
+      if (pick.p) used[pick.p] = (used[pick.p] || 0) + 1;
+    }
     const offset = Math.floor(r() * 4);
     const plan = days.map((day, i) => {
       const month = new Date(y, m - 1, d + i).getMonth();
       const veg = SEASON[month].filter((v) => !hasDisliked(v)).length ? SEASON[month].filter((v) => !hasDisliked(v)) : ['sabzi'];
       let n = 0;
-      return [B, L, S, D].map((slot) => [slot, trim(day[slot].items).map(([id, s]) => [id === 'SABZI' ? veg[(i + offset + n++) % veg.length] : id, s])]);
+      const side = () => { const k = i + offset + n++, id = veg[k % veg.length], can = veg.filter((v) => !dishOff(v)); return dishOff(id) && can.length ? can[k % can.length] : id; };
+      return [B, L, S, D].map((slot) => [slot, trim(day[slot].items).map(([id, s]) => [id === 'SABZI' ? side() : id, s])]);
     });
     cache[mondayKey] = plan;
     return plan;
@@ -541,5 +570,5 @@ window.PF_MEALS = (function () {
 
   const PANTRY_NOTE = 'Also check you have: salt, haldi, red chilli powder, jeera, garam masala and tandoori masala (Asia shop, they last for months), plus ginger, garlic, green chillies and fresh coriander (Koriander) from the supermarket. Next week\'s plan comes out on Friday; shops are closed on Sundays, so shop on Saturday. Halal: buy meat with a halal label or from a Turkish or halal butcher; for cheese look for "mikrobielles Lab" or "vegetarisch"; avoid Gelatine (gummies, some desserts and yoghurts) and Alkohol in the ingredients. Scanning a barcode checks this for you.';
 
-  return { NUT, nutFrom, dishNut, SECTIONS, ING, DISH, QUICK, QUICK_DE, QUICK_OUT, QUICK_DRINKS, POOLS, weekPlan, setDislikes, setBread, PANTRY_NOTE, GROUPS, SWAP, altsFor, swapAmount, dishWith, registerCustom };
+  return { NUT, nutFrom, dishNut, SECTIONS, ING, DISH, QUICK, QUICK_DE, QUICK_OUT, QUICK_DRINKS, POOLS, weekPlan, dishGroups, setDislikes, setBread, PANTRY_NOTE, GROUPS, SWAP, altsFor, swapAmount, dishWith, registerCustom };
 })();

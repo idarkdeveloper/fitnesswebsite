@@ -7,7 +7,7 @@ const src = fs.readFileSync(path.join(root, 'app.js'), 'utf8');
 const NAMES = { Home: 'home', Run: 'run', Meal: 'meal', Care: 'care', Calendar: 'calendar', More: 'more', Check: 'check', Next: 'chevR', Back: 'chevL',
   Trash: 'trash', Minus: 'minus', Plus: 'plus', Play: 'play', Close: 'x', Trophy: 'trophy', Moon: 'moon', Timer: 'timer', Bell: 'bell', Prayer: 'prayer',
   Award: 'award', Lock: 'lock', User: 'user', Chart: 'chart', Sprout: 'sprout', Sliders: 'sliders', Note: 'note', Star: 'star', Refresh: 'refresh',
-  Camera: 'camera', Dumbbell: 'dumbbell', Heart: 'heartPulse', Edit: 'edit', Download: 'download', Cloud: 'cloud', Wallet: 'wallet', Volume: 'volume', Mute: 'mute' };
+  Camera: 'camera', Dumbbell: 'dumbbell', Heart: 'heartPulse', Edit: 'edit', Download: 'download', Cloud: 'cloud', Wallet: 'wallet', Volume: 'volume', Mute: 'mute', Search: 'search' };
 const lines = Object.entries(NAMES).map(([kotlin, web]) => {
   const m = src.match(new RegExp(`^  ${web}: G\\('([^']+)'\\)`, 'm'));
   if (!m) throw new Error(`no symbol "${web}" in app.js`);

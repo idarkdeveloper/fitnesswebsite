@@ -36,6 +36,13 @@ class SwapInfo(val short: String, val kcal: Double, val protein: Double, val por
 
 private fun items(a: JSONArray): List<Item> = (0 until a.length()).map { i -> a.getJSONArray(i).let { it.getString(0) to it.getDouble(1) } }
 
+/** One thing the search in "Foods you don't eat" can find. [id] is how it is kept in "dislikes"; [always]: in almost every meal, so it can't be left out. */
+class LeaveOut(val id: String, val name: String, val text: String, val always: Boolean) { val dish get() = id.startsWith("dish:") }
+
+/** Text to search in or for, as plain() in mealplan.js: lower case, no accents, single spaces. */
+internal fun plainText(s: String): String = java.text.Normalizer.normalize(s.lowercase(java.util.Locale.ROOT), java.text.Normalizer.Form.NFD)
+    .replace(Regex("[\\u0300-\\u036f]"), "").replace("ß", "ss").replace(Regex("[^a-z0-9]+"), " ").trim()
+
 class MealPlanner(gen: JSONObject, private val dishIng: (String) -> Set<String>) {
     val pools: List<Pair<String, List<MealOption>>> = gen.getJSONArray("pools").let { a ->
         (0 until a.length()).map { i ->
@@ -64,6 +71,28 @@ class MealPlanner(gen: JSONObject, private val dishIng: (String) -> Set<String>)
     /** Ingredients you could buy instead of [ing] (same group). */
     fun altsFor(ing: String): List<String> = groups.firstOrNull { ing in it.second }?.second?.filter { it != ing }.orEmpty()
 
+    private val leaveOut: List<LeaveOut> = gen.getJSONArray("leaveOut").let { a -> (0 until a.length()).map { i -> a.getJSONArray(i).let { LeaveOut(it.getString(0), it.getString(1), it.getString(2), it.getInt(3) == 1) } } }
+    fun leaveOutName(id: String): String = leaveOut.firstOrNull { it.id == id }?.name ?: id.removePrefix("dish:")
+
+    /** What matches the typed words (findLeaveOut in mealplan.js). */
+    fun findLeaveOut(typed: String): List<LeaveOut> {
+        val q = plainText(typed); val words = q.split(' ').filter { it.isNotEmpty() }
+        if (words.isEmpty()) return emptyList()
+        return leaveOut.filter { x -> words.all { w -> " $w" in " ${x.text}" || (w.length > 3 && w in x.text) } }.sortedBy { if (plainText(it.name).startsWith(q)) 0 else 1 }
+    }
+
+    /** Meals for which nothing is left with these choices: there the plan has to use something you left out. */
+    fun nothingLeft(dislikes: List<String>, bread: String): List<String> {
+        fun bad(dish: String) = "dish:$dish" in dislikes || dishIng(dish).let { ing -> dislikes.any { it in ing } }
+        return listOf("Breakfast", "Lunch", "Snack", "Dinner").filter { slot -> pools.first { it.first == slot }.second.none { o -> trim(o.items, dislikes, bread == "durum").none { bad(it.first) } } }
+    }
+
+    /** Leave a disliked drink off, and put dürüm for roti when that is the bread. */
+    private fun trim(list: List<Item>, dislikes: List<String>, durum: Boolean): List<Item> {
+        val t = list.filter { !(it.first in DRINKS && dishIng(it.first).let { ing -> dislikes.any { d -> d in ing } }) }.ifEmpty { list }
+        return if (durum) t.map { if (it.first == "roti") "durum" to it.second / 2 else it } else t
+    }
+
     /** The dishes of the plans, for "Foods you don't eat": each dish once, by [name]. */
     fun dishGroups(name: (String) -> String): List<Pair<String, List<String>>> {
         val seen = BASICS.toMutableSet()
@@ -83,10 +112,7 @@ class MealPlanner(gen: JSONObject, private val dishIng: (String) -> Set<String>)
     private fun generate(monday: String, dislikes: List<String>, durum: Boolean): List<List<Pair<String, List<Item>>>> {
         fun disliked(dish: String) = dishIng(dish).let { ing -> dislikes.any { it in ing } }
         fun dishOff(dish: String) = "dish:$dish" in dislikes
-        fun trim(list: List<Item>): List<Item> {
-            val t = list.filter { !(it.first in DRINKS && disliked(it.first)) }.ifEmpty { list }
-            return if (durum) t.map { if (it.first == "roti") "durum" to it.second / 2 else it } else t
-        }
+        fun trim(list: List<Item>) = trim(list, dislikes, durum)
         val r = Rng("pulsefit|$monday")
         val v2 = monday >= from[0]; val v3 = monday >= from[1]; val v5 = monday >= from[3]
         val limit = if (v3) max[2] else if (v2) max[1] else max[0]

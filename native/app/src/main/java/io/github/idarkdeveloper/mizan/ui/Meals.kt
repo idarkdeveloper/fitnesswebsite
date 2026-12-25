@@ -1,5 +1,12 @@
 package io.github.idarkdeveloper.mizan.ui
 
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.text.KeyboardActions
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.ui.text.input.ImeAction
+import io.github.idarkdeveloper.mizan.data.LeaveOut
 import io.github.idarkdeveloper.mizan.data.shownMeals
 import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.text.withStyle
@@ -233,11 +240,7 @@ private fun WeekPlan(store: Store, content: Content, today: String, start: Strin
     }
 }
 
-private fun dislikeName(content: Content, id: String) = when {
-    id == "tea" -> "Tea and chai"
-    id.startsWith("dish:") -> id.drop(5).let { content.dishes[it]?.name ?: it }
-    else -> content.ingShort(id)
-}
+private fun dislikeName(content: Content, id: String) = content.planner.leaveOutName(id)
 
 /** "Foods you don't eat" and the bread choice: the plan, recipes and grocery list are worked out again at once. */
 @Composable
@@ -249,6 +252,34 @@ internal fun DislikesView(store: Store, content: Content, back: () -> Unit) {
     val chip: @Composable (String) -> Unit = { x -> Chip((if (x in dl) "Not for me: " else "") + dislikeName(content, x), x in dl, Role.Checkbox) { store.toggleDislike(x) } }
     ScreenHeader("Foods you don't eat", if (dishes) "Tap a dish you don't want, like lemon rice. Only the meals with it change; the rest of your week stays. Tap again to bring it back."
         else "Tap what you don't eat. Plans, recipes and the grocery list leave out every dish with it and pick others. Tap again to bring it back.", back)
+    var typed by rememberSaveable { mutableStateOf("") }
+    val focus = androidx.compose.ui.platform.LocalFocusManager.current
+    fun pick(x: LeaveOut) {
+        store.toggleDislike(x.id); typed = ""; focus.clearFocus()
+        Toasts.show("${x.name}: ${if (x.id in dl) "back in your plan" else "left out of your plan"}")
+    }
+    val hits = content.planner.findLeaveOut(typed); val can = hits.filter { !it.always }
+    OutlinedTextField(typed, { typed = it.take(60) }, Modifier.fillMaxWidth(), label = { Text("Type a food or dish") }, placeholder = { Text("peanuts, lemon rice…") }, singleLine = true,
+        leadingIcon = { Icon(Sym.Search, contentDescription = null) },
+        trailingIcon = { if (typed.isNotEmpty()) IconButton(onClick = { typed = "" }) { Icon(Sym.Close, contentDescription = "Clear") } },
+        keyboardOptions = KeyboardOptions(imeAction = ImeAction.Done), keyboardActions = KeyboardActions(onDone = { can.singleOrNull()?.let(::pick) ?: focus.clearFocus() }))
+    if (typed.isNotBlank()) {
+        if (can.isNotEmpty()) Text("Tap to leave it out.", color = Garden.Muted, fontSize = 14.sp)
+        listOf("Dishes" to can.filter { it.dish }, "Ingredients" to can.filter { !it.dish }).forEach { (title, list) ->
+            if (list.isNotEmpty()) { GroupLabel(title); Chips { list.forEach { x -> Chip((if (x.id in dl) "Not for me: " else "") + x.name, x.id in dl, Role.Checkbox) { pick(x) } } } }
+        }
+        hits.filter { it.always }.forEach { Text("${it.name}: in almost every meal, so the plan can't leave it out.", color = Garden.Muted) }
+        if (hits.isEmpty()) Text("Nothing in your meal plan has “${typed.trim()}”, so there is nothing to leave out.", color = Garden.Muted)
+        return
+    }
+    // What is left out now, in one line that keeps its height, so the list under it never jumps.
+    GroupLabel("Left out" + if (dl.isEmpty()) "" else " · ${dl.size}")
+    Row(Modifier.fillMaxWidth().heightIn(min = 48.dp).horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+        if (dl.isEmpty()) Text("Nothing yet", color = Garden.Muted, fontSize = 14.sp)
+        dl.asReversed().forEach { x -> Box(Modifier.semantics(mergeDescendants = true) { contentDescription = "Bring back ${dislikeName(content, x)}" }) { Chip(dislikeName(content, x) + "  ×", true) { store.toggleDislike(x) } } }
+    }
+    val stuck = content.planner.nothingLeft(dl, store.breadKind())
+    if (stuck.isNotEmpty()) Text("Too much is left out for ${stuck.joinToString(" and ").lowercase()}: nothing remains to choose from, so the plan still uses some of it. Bring something back.", color = Garden.Text, fontSize = 14.sp)
     SlidingSegmented(listOf("Ingredients", "Dishes"), if (dishes) 1 else 0) { dishes = it == 1 }
     if (dishes) {
         content.planner.dishGroups { content.dishes[it]?.name ?: it }.forEach { (title, ids) ->

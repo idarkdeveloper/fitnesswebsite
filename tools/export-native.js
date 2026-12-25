@@ -20,7 +20,7 @@ const gen = {
   pools: Object.entries(M.POOLS), season: fromPlan('SEASON'), nutRows: Object.fromEntries(Object.keys(M.DISH).filter((id) => M.NUT[id]).map((id) => [id, M.NUT[id]])),
   from: ['V2_FROM', 'V3_FROM', 'V4_FROM', 'V5_FROM'].map(planValue), max: ['MAX_V1', 'MAX_V2', 'MAX_V3'].map(planValue),
   winter: planValue('WINTER'), sat: planValue('SAT'), nihari: fromPlan('NIHARI', /NIHARI = (\{.*\});/),
-  groups: Object.entries(M.GROUPS), swap: M.SWAP, role: fromPlan('ROLE'),
+  groups: Object.entries(M.GROUPS), swap: M.SWAP, role: fromPlan('ROLE'), leaveOut: M.leaveOutList(),
 };
 
 const dishes = {};

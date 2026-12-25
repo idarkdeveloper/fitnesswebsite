@@ -3933,31 +3933,52 @@ function daysText(days) {
   return idx.every((v, k) => k === 0 || v === idx[k - 1] + 1) && order.length > 2 ? `${names[0]}–${names[names.length - 1]}` : names.join(', ');
 }
 /** Vegetables and proteins the plan can leave out. Leaving one out swaps in other dishes for the rest of the plan. */
-const DISLIKE_NAMES = { tea: 'Tea and chai' };
-const dislikeName = (x) => DISLIKE_NAMES[x] || (x.startsWith('dish:') ? (window.PF_MEALS.DISH[x.slice(5)] || [x.slice(5)])[0] : ingShort(x));
+const dislikeName = (x) => (window.PF_MEALS.leaveOutList().find(([id]) => id === x) || [x, x.replace('dish:', '')])[1];
 let dislikeTab = 'food';
+/** What is left out now, in one line that keeps its height, so the list under it never jumps. */
+function leftOutRow() {
+  const dl = dislikes(), stuck = window.PF_MEALS.nothingLeft();
+  return `<h3 class="sheet-sub">Left out${dl.length ? ` · ${dl.length}` : ''}</h3>
+    <div class="chips chips-line"${dl.length > 1 ? ' tabindex="0" role="group" aria-label="Left out"' : ''}>${[...dl].reverse().map((x) => `<button class="chip on" data-action="dislike-toggle" data-ing="${esc(x)}" data-from="now" aria-label="Bring back ${esc(dislikeName(x))}">${esc(dislikeName(x))} ${icon('x')}</button>`).join('') || '<span class="small muted">Nothing yet</span>'}</div>
+    ${stuck.length ? `<p class="small m-0 mb-3">Too much is left out for ${esc(stuck.join(' and ').toLowerCase())}: nothing remains to choose from, so the plan still uses some of it. Bring something back.</p>` : ''}`;
+}
+/** The search: what matches, to tap, or why there is nothing to leave out. */
+function dislikeHits() {
+  const q = $('#dislikeSearch').value.trim(), box = $('#dislikeHits'), dl = dislikes();
+  $('#dislikeRest').hidden = !!q;
+  if (!q) { box.innerHTML = ''; return; }
+  const all = window.PF_MEALS.findLeaveOut(q), can = all.filter((x) => !x[3]), not = all.filter((x) => x[3]);
+  const group = (title, list) => (list.length ? `<h3 class="sheet-sub">${title}</h3><div class="chips">${list.map(([id, name]) => `<button class="chip ${dl.includes(id) ? 'on' : ''}" aria-pressed="${dl.includes(id)}" data-action="dislike-toggle" data-ing="${id}" data-from="search">${dl.includes(id) ? 'Not for me: ' : ''}${esc(name)}</button>`).join('')}</div>` : '');
+  box.innerHTML = `${can.length ? '<p class="small muted m-0 mt-3">Tap to leave it out.</p>' : ''}
+    ${group('Dishes', can.filter(([id]) => id.startsWith('dish:')))}${group('Ingredients', can.filter(([id]) => !id.startsWith('dish:')))}
+    ${not.map(([, name]) => `<p class="small muted m-0 mt-3">${esc(name)}: in almost every meal, so the plan can't leave it out.</p>`).join('')}
+    ${all.length ? '' : `<p class="muted m-0 mt-3">Nothing in your meal plan has “${esc(q)}”, so there is nothing to leave out.</p>`}`;
+}
 function dislikeSheet() {
   const M = window.PF_MEALS, dl = dislikes();
   const used = new Set(Object.values(M.DISH).flatMap((d) => Object.keys(d[4])));
   const pick = (g) => M.GROUPS[g].filter((x) => used.has(x) && M.ING[x]);
   const chips = (list) => list.map((x) => `<button class="chip ${dl.includes(x) ? 'on' : ''}" aria-pressed="${dl.includes(x)}" data-action="dislike-toggle" data-ing="${x}">${dl.includes(x) ? 'Not for me: ' : ''}${esc(dislikeName(x))}</button>`).join('');
+  const now = `<div data-left-out>${leftOutRow()}</div>`;
+  const search = `<label class="search">${icon('search')}<input id="dislikeSearch" type="search" aria-label="Search foods and dishes to leave out" placeholder="Type a food or dish" autocomplete="off" enterkeyhint="done" /></label>
+    <div id="dislikeHits" aria-live="polite"></div>`;
   const tabs = `<div class="segmented" role="tablist" aria-label="What to leave out" style="--n:2;--i:${dislikeTab === 'food' ? 0 : 1}">
       ${[['food', 'Ingredients'], ['dish', 'Dishes']].map(([k, n]) => `<button role="tab" aria-selected="${dislikeTab === k}" class="${dislikeTab === k ? 'on' : ''}" data-action="dislike-tab" data-tab="${k}">${n}</button>`).join('')}
     </div>`;
   if (dislikeTab === 'dish') {
-    openSheet("Foods you don't eat", `${tabs}
+    openSheet("Foods you don't eat", `${search}<div id="dislikeRest">${now}${tabs}
       <p class="small muted m-0 mt-3">Tap a dish you don't want, like lemon rice. Only the meals with it change; the rest of your week stays. Tap again to bring it back.</p>
-      ${M.dishGroups().map(([title, ids]) => `<h3 class="sheet-sub">${title}</h3><div class="chips">${chips(ids.map((id) => 'dish:' + id))}</div>`).join('')}`);
+      ${M.dishGroups().map(([title, ids]) => `<h3 class="sheet-sub">${title}</h3><div class="chips">${chips(ids.map((id) => 'dish:' + id))}</div>`).join('')}</div>`);
     return;
   }
-  openSheet("Foods you don't eat", `${tabs}
+  openSheet("Foods you don't eat", `${search}<div id="dislikeRest">${now}${tabs}
     <p class="small muted m-0 mt-3">Tap what you don't eat. Plans, recipes and the grocery list leave out every dish with it and pick others. Tap again to bring it back.</p>
     <h3 class="sheet-sub">Vegetables</h3><div class="chips">${chips(pick('veg'))}</div>
     <h3 class="sheet-sub">Protein</h3><div class="chips">${chips(pick('protein'))}</div>
     <h3 class="sheet-sub">Drinks</h3><div class="chips">${chips(['tea'])}</div>
     <h3 class="sheet-sub">Bread with meals</h3>
     <div class="chips">${[['durum', 'Dürüm, shop-bought'], ['roti', 'Home-made roti']].map(([k, n]) => `<button class="chip ${(hp().bread || 'roti') === k ? 'on' : ''}" aria-pressed="${(hp().bread || 'roti') === k}" data-action="bread-set" data-k="${k}">${n}</button>`).join('')}</div>
-    <p class="small muted m-0">Dürüm: half a flatbread wherever the plan had a roti.</p>`);
+    <p class="small muted m-0">Dürüm: half a flatbread wherever the plan had a roti.</p></div>`);
 }
 function shiftSheet(wk) {
   const cur = hp()['shift|' + wk] || '', eff = shiftForWeek(wk), days = shiftWorkDays();
@@ -4400,13 +4421,15 @@ const PLAN_ACTIONS = {
   'bread-set': (el) => { hp().bread = el.dataset.k; applyDislikes(); save(); rerender(); dislikeSheet(); },
   'dislike-tab': (el) => { dislikeTab = el.dataset.tab; dislikeSheet(); },
   'dislike-toggle': (el) => {
-    const ing = el.dataset.ing, cur = dislikes();
-    hp().dislikes = (cur.includes(ing) ? cur.filter((x) => x !== ing) : [...cur, ing]).join(',');
+    const ing = el.dataset.ing, from = el.dataset.from, cur = dislikes(), adding = !cur.includes(ing);
     const dlg = $('#layer dialog.sheet'), top = dlg ? dlg.scrollTop : 0;
+    hp().dislikes = (adding ? [...cur, ing] : cur.filter((x) => x !== ing)).join(',');
     applyDislikes(); save(); rerender(); dislikeSheet();
-    const chip = $(`#sheetBody [data-ing="${ing}"]`);          // the list is long: stay where you tapped
-    if (chip) chip.focus({ preventScroll: true });
-    if (dlg) dlg.scrollTop = top;
+    if (from) toast(`${dislikeName(ing)}: ${adding ? 'left out of your plan' : 'back in your plan'}`);
+    // From the search: ready to type the next one. From the long list: stay where you tapped.
+    const next = from === 'search' ? $('#dislikeSearch') : $(`#dislikeRest [data-ing="${ing}"]:not([data-from])`);
+    if (next) next.focus({ preventScroll: true });
+    if (dlg) dlg.scrollTop = from === 'search' ? 0 : top;
   },
   'shift-set': (el) => {
     const wk = el.dataset.wk;
@@ -6045,6 +6068,7 @@ document.addEventListener('click', (ev) => {
 }, true);
 /** Tab controls (role="tablist"): arrow keys, Home and End move between tabs and select them, as the ARIA tabs pattern expects. */
 document.addEventListener('keydown', (ev) => {
+  if (ev.key === 'Enter' && ev.target.id === 'dislikeSearch') { const hits = $$('#dislikeHits .chip'); if (hits.length === 1) hits[0].click(); else ev.target.blur(); return; }
   const t = ev.target;
   if (!t.matches || !t.matches('[role="tablist"] [role="tab"]') || !['ArrowLeft', 'ArrowRight', 'Home', 'End'].includes(ev.key)) return;
   const tabs = [...t.closest('[role="tablist"]').querySelectorAll('[role="tab"]')], i = tabs.indexOf(t);
@@ -6066,6 +6090,7 @@ document.addEventListener('input', (ev) => {
     return;
   }
   if (t.id === 'foodSearch') { filterFoodSheet(t.value); return; }
+  if (t.id === 'dislikeSearch') { dislikeHits(); return; }
   if (t.matches('[data-set]') && draft) {
     draft.entries[t.dataset.e].values[t.dataset.s] = clamp(Number(t.value) || 0, 0, 999);
     saveDraft();

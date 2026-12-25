@@ -112,5 +112,6 @@ const recipeCases = [
 ];
 
 const out = path.join(root, 'native', 'app', 'src', 'test', 'resources', 'web-meal-parity.json');
-fs.writeFileSync(out, JSON.stringify({ today: TODAY, dishGroups: M.dishGroups(), plans, grocery, recipeCases }));
+fs.writeFileSync(out, JSON.stringify({ today: TODAY, dishGroups: M.dishGroups(), finds: ['lemon', 'rice', 'Lemon  RICE', 'olives', 'yogurt', 'onion', 'Weißkohl', 'egg', 'dürüm', 'kohl', 'x', ''].map((q) => [q, M.findLeaveOut(q).map((x) => x[0])]),
+  stuck: [[], ['onion'], ['curd', 'fruit', 'quark', 'eggs', 'tea', 'chana', 'roastchana'], ['oil', 'onion']].map((d) => { M.setBread('roti'); M.setDislikes(d); return [d, M.nothingLeft()]; }), plans, grocery, recipeCases }));
 console.log(`web-meal-parity.json: ${plans.length} settings x ${weeks.length} weeks, ${grocery.length} x ${groWeeks.length} grocery weeks, ${recipeCases.map((r) => r.recipes.length).join('+')} recipes, ${(fs.statSync(out).size / 1024).toFixed(0)} KB`);

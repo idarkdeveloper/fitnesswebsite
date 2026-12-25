@@ -94,16 +94,23 @@ internal fun FormSheet(
                 dismissButton = { TextButton(onClick = { picking = null }) { Text("Cancel") } },
             ) { DatePicker(state) }
         } else {
-            val (h, m) = (values[f.key] ?: "").split(":").let { (it.getOrNull(0)?.toIntOrNull() ?: 9) to (it.getOrNull(1)?.toIntOrNull() ?: 0) }
-            val state = rememberTimePickerState(initialHour = h, initialMinute = m, is24Hour = true)
-            AlertDialog(
-                onDismissRequest = { picking = null },
-                containerColor = Garden.Surface,
-                title = { Text(f.label) },
-                text = { TimePicker(state) },
-                confirmButton = { TextButton(onClick = { values[f.key] = "%02d:%02d".format(state.hour, state.minute); picking = null }) { Text("OK") } },
-                dismissButton = { TextButton(onClick = { picking = null }) { Text("Cancel") } },
-            )
+            TimeDialog(f.label, values[f.key] ?: "", { picking = null }) { values[f.key] = it; picking = null }
         }
     }
+}
+
+/** Pick a time of day ("07:30"). */
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+internal fun TimeDialog(title: String, value: String, dismiss: () -> Unit, pick: (String) -> Unit) {
+    val (h, m) = value.split(":").let { (it.getOrNull(0)?.toIntOrNull() ?: 9) to (it.getOrNull(1)?.toIntOrNull() ?: 0) }
+    val state = rememberTimePickerState(initialHour = h, initialMinute = m, is24Hour = true)
+    AlertDialog(
+        onDismissRequest = dismiss,
+        containerColor = Garden.Surface,
+        title = { Text(title) },
+        text = { TimePicker(state) },
+        confirmButton = { TextButton(onClick = { pick("%02d:%02d".format(state.hour, state.minute)) }) { Text("OK") } },
+        dismissButton = { TextButton(onClick = dismiss) { Text("Cancel") } },
+    )
 }

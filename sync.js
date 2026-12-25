@@ -119,6 +119,11 @@
         const res = await client.from('sync_doc').delete().eq('user_id', user.id);
         if (res.error) throw syncError(res);
       },
+      /** The sign-in, the synced copy and its older copies (supabase/0004_delete_account.sql). */
+      async deleteAccount() {
+        const res = await client.rpc('delete_my_account');
+        if (res.error) throw syncError(res);
+      },
     };
   }
 
@@ -241,6 +246,13 @@
       persist();
       if (status.user) schedule(3000);
     },
+    /** The first-time setup is done. On a device that never belonged to an account, its answers are the starting point, not
+        changes: signing in later then keeps the account's own values wherever it has them. */
+    startFrom(state) {
+      if (store.owner) return;
+      store.meta = C.noteSave({ ...store.meta, stamps: {}, snap: null }, state, nowIso());
+      persist();
+    },
     /** Called by the Reset action after state is replaced. */
     noteReset(state) {
       store.meta = C.noteReset(store.meta, state);
@@ -281,6 +293,18 @@
       } catch (e) {
         APP().toast("Couldn't delete cloud data: " + (e.message || 'try again'));
       }
+    },
+    /** Delete the account itself, with everything stored under it. Data on this device stays. */
+    async deleteAccount() {
+      try { await adapter.deleteAccount(); } catch (e) {
+        const why = { offline: 'you are offline', unreachable: "the cloud can't be reached", auth: 'sign in again first' }[e && e.code] || 'try again later';
+        APP().toast(`Your account was not deleted: ${why}.`);
+        return false;
+      }
+      store.owner = null; store.lastSynced = null;
+      await api.signOut();
+      APP().toast('Your account is deleted. Your data on this device is unchanged.');
+      return true;
     },
     recovery() {
       try { return JSON.parse(localStorage.getItem(RECOVERY_KEY) || 'null'); } catch { return null; }

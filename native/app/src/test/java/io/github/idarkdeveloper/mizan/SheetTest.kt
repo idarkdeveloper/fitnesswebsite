@@ -101,9 +101,9 @@ class SheetTest {
 
     @Test fun eachPlanPhaseRaisesTheStepGoalOnce() {
         val store = Store(rule.activity)
-        store.seedPlan(85f, 7000); assertEquals(7000f, store.stepGoal)
-        store.changeGoals(steps = 7500f); store.seedPlan(85f, 7000); assertEquals("your own goal stays within a phase", 7500f, store.stepGoal)
-        store.seedPlan(85f, 9000); assertEquals(9000f, store.stepGoal)
-        store.seedPlan(85f, 9000); store.seedPlan(85f, 10000); assertEquals(10000f, store.stepGoal)
+        store.planPhase(7000); assertEquals(7000f, store.stepGoal)
+        store.changeGoals(steps = 7500f); store.planPhase(7000); assertEquals("your own goal stays within a phase", 7500f, store.stepGoal)
+        store.planPhase(9000); assertEquals(9000f, store.stepGoal)
+        store.planPhase(9000); store.planPhase(10000); assertEquals(10000f, store.stepGoal)
     }
 }

@@ -69,6 +69,9 @@ class Cloud(private val url: String, private val key: String, private val http: 
 
     suspend fun refresh(refresh: String): Session = io { session(call("POST", "/auth/v1/token?grant_type=refresh_token", obj("refresh_token" to refresh))) }
 
+    /** Delete the account itself with everything stored under it (supabase/0004_delete_account.sql). It cannot be undone. */
+    suspend fun deleteAccount(access: String) { io { call("POST", "/rest/v1/rpc/delete_my_account", JSONObject(), access) } }
+
     /**
      * End one sign-in on the server; the account's other devices stay signed in. Returns null when it is over (also when
      * the server no longer knew it), or the token to try again with when the server could not be reached.

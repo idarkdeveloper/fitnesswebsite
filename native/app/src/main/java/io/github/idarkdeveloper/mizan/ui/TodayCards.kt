@@ -55,6 +55,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import io.github.idarkdeveloper.mizan.data.Content
 import io.github.idarkdeveloper.mizan.data.GoalPlan
+import io.github.idarkdeveloper.mizan.data.goalPlan
 import io.github.idarkdeveloper.mizan.data.Store
 import io.github.idarkdeveloper.mizan.data.Training
 import io.github.idarkdeveloper.mizan.data.average7
@@ -289,9 +290,12 @@ internal fun WeekStrip(training: Training, today: String, selected: String, onPi
     }
 }
 
-/* ---------- The 14-week plan ---------- */
+/* ---------- Your own weight plan ---------- */
 
 private fun weekStartOf(g: GoalPlan, n: Int) = LocalDate.parse(g.start).plusWeeks(n - 1L)
+
+/** "Tue, Thu, Sat": the plan's strength days (Sunday is 0). */
+private fun planDays(g: GoalPlan) = g.trainingDays.sortedBy { (it + 6) % 7 }.joinToString(", ") { listOf("Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat")[it.mod(7)] }
 
 /** The 7-day average, or the latest weigh-in. */
 private fun currentWeight(store: Store, today: String): Float? = average7(store.weighIns(), LocalDate.parse(today)) ?: store.latestOn("weight", today)?.second
@@ -303,7 +307,7 @@ internal fun PlanCard(store: Store, g: GoalPlan, today: String, onOpen: () -> Un
     val w = wk.coerceAtLeast(1); val ph = g.phase(w) ?: g.phases.first(); val target = g.target(w)
     val now = currentWeight(store, today)
     val eyebrow = if (wk > 0) "Week $w of ${g.weeks} · ${ph.name}${if (w == g.recovery) " · recovery" else ""}" else "${g.weeks}-week plan"
-    Panel(onClick = onOpen, label = "14-week plan, ${if (wk > 0) "week $w of ${g.weeks}, ${ph.name}" else "starts ${LocalDate.parse(g.start).format(DAY_MONTH)}"}. This week's target ${one(target)} kilograms. Open the plan") {
+    Panel(onClick = onOpen, label = "${g.weeks}-week plan, ${if (wk > 0) "week $w of ${g.weeks}, ${ph.name}" else "starts ${LocalDate.parse(g.start).format(DAY_MONTH)}"}. This week's target ${one(target)} kilograms. Open the plan") {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Text(eyebrow, color = Garden.Apricot, fontWeight = FontWeight.Bold, fontSize = 13.sp, modifier = Modifier.weight(1f))
             Chevron()
@@ -314,24 +318,24 @@ internal fun PlanCard(store: Store, g: GoalPlan, today: String, onOpen: () -> Un
         }
         Box(Modifier.padding(vertical = 8.dp)) { Bar((wk - 1).coerceAtLeast(0) / g.weeks.toFloat(), Garden.Apricot) }
         if (wk == 0) Text("${if (LocalDate.parse(today).plusDays(1).toString() == g.start) "Starts tomorrow" else "Starts ${shortDate(g.start)}"} · rest today", color = Garden.Text, fontSize = 14.sp)
-        Text("${if (wk > 0) "" else "From then: "}${thousands(ph.steps)} steps a day · strength Tue, Thu, Sat · ${ph.cardio.firstOrNull().orEmpty().replace(Regex("^Sunday: "), "Sun ").removeSuffix(".")}", color = Garden.Muted, fontSize = 14.sp)
+        Text("${if (wk > 0) "" else "From then: "}${thousands(ph.steps)} steps a day · ${if (g.trainingDays.isEmpty()) "" else "strength ${planDays(g)} · "}${ph.cardio.firstOrNull().orEmpty().replace(Regex("^Sunday: "), "Sun ").removeSuffix(".")}", color = Garden.Muted, fontSize = 14.sp)
         if (now != null) Text("Now ${one(now)} kg" + if (wk > 0) " · ${if (now <= target + 0.3f) "on track" else "${one(now - target)} kg above"}" else "", color = Garden.Text, fontWeight = FontWeight.Bold, modifier = Modifier.padding(top = 6.dp))
     }
 }
 
 @Composable
 internal fun PlanPage(store: Store, content: Content, today: String, back: () -> Unit, onRoutine: () -> Unit) {
-    val g = content.plan ?: return
+    val g = store.goalPlan() ?: return
     val wk = g.weekOf(today).coerceIn(1, g.weeks); val ph = g.phase(wk) ?: g.phases.first()
     val now = currentWeight(store, today)
-    ScreenHeader("14-week plan", "", back)
-    Text("From ${one(g.startKg)} kg to about ${one(g.target(g.weeks))} kg by the end of February, the first stretch to ${one(g.goalKg)} kg (around September–October 2027 at a safe 0.7–1 kg a week).${now?.let { " Now: ${one(it)} kg (7-day average)." }.orEmpty()}", color = Garden.Muted)
+    ScreenHeader("${g.weeks}-week plan", "", back)
+    Text("From ${one(g.startKg)} kg to about ${one(g.target(g.weeks))} kg${if (g.by.isEmpty()) "" else " ${g.by}"}, the first stretch to ${one(g.goalKg)} kg${if (g.later.isEmpty()) "" else " (${g.later})"}.${now?.let { " Now: ${one(it)} kg (7-day average)." }.orEmpty()}", color = Garden.Muted)
     Panel {
         Text("This week: ${ph.name}${if (wk == g.recovery) ", recovery week" else ""}.", color = Garden.Text, fontWeight = FontWeight.Bold)
         Text(ph.focus, color = Garden.Text)
         (listOf(if (wk == g.recovery) "Strength: 2 sets per exercise, no finisher. Let your body recover." else ph.strength,
             "${thousands(ph.steps)} steps every day (your step goal is set to this).") + ph.cardio +
-            "About 1,800–1,900 kcal and 135 g protein a day: your food target follows your goal and weight.").forEach {
+            listOf(g.food).filter { it.isNotEmpty() }).forEach {
             Text("• $it", color = Garden.Text, modifier = Modifier.padding(top = 6.dp))
         }
     }

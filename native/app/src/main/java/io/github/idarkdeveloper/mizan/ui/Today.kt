@@ -80,7 +80,9 @@ import io.github.idarkdeveloper.mizan.data.weeklyRate
 import io.github.idarkdeveloper.mizan.data.weighIns
 import java.time.LocalDate
 import kotlin.math.abs
+import io.github.idarkdeveloper.mizan.data.Cloud
 import io.github.idarkdeveloper.mizan.data.Content
+import io.github.idarkdeveloper.mizan.data.goalPlan
 import io.github.idarkdeveloper.mizan.data.Store
 import io.github.idarkdeveloper.mizan.data.todayKey
 import io.github.idarkdeveloper.mizan.data.with
@@ -122,6 +124,7 @@ fun TodayScreen(store: Store, content: Content, onRoutine: () -> Unit, onWorkout
     food?.let { route -> FoodPages(store, content, day, route) { food = it }; return }
     log?.let { route -> TrackScreen(store, content, route) { log = null }; return }
     val training = content.training(store)
+    if (inner == "account") { BackHandler { inner = null }; AccountScreen(store, remember(content) { Cloud(content.syncUrl, content.syncKey) }) { inner = null }; return }
     if (inner == "report") { WeekReportScreen(store, content) { inner = null }; return }
     inner?.let { route ->
         val back = { inner = null }
@@ -199,8 +202,9 @@ fun TodayScreen(store: Store, content: Content, onRoutine: () -> Unit, onWorkout
             onWalk = { log = "edit:steps:$day" },
         )
         WeekStrip(training, day, selected) { picked = it }
-        content.plan?.let { PlanCard(store, it, day) { inner = "plan" } }
+        store.goalPlan()?.let { PlanCard(store, it, day) { inner = "plan" } }
         IntroRow(store) { inner = "intro" }
+        AccountOffer(store, content) { inner = "account" }
 
         Row(verticalAlignment = Alignment.CenterVertically) {
             Text(if (selected == day) "Today at a glance" else "Log", style = MaterialTheme.typography.titleLarge, color = Garden.Text, modifier = Modifier.weight(1f))

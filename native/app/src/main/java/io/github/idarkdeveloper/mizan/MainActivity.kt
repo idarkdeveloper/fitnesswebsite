@@ -1,6 +1,5 @@
 package io.github.idarkdeveloper.mizan
 
-import android.Manifest
 import android.content.Intent
 import android.os.Build
 import android.os.Bundle
@@ -26,6 +25,7 @@ import io.github.idarkdeveloper.mizan.ui.BootScreen
 import io.github.idarkdeveloper.mizan.ui.Garden
 import io.github.idarkdeveloper.mizan.ui.MizanApp
 import io.github.idarkdeveloper.mizan.ui.MizanTheme
+import io.github.idarkdeveloper.mizan.ui.SetupScreen
 import io.github.idarkdeveloper.mizan.ui.SharedReport
 import io.github.idarkdeveloper.mizan.ui.profileLink
 
@@ -46,14 +46,12 @@ class MainActivity : ComponentActivity() {
         content = Content(applicationContext)
         io.github.idarkdeveloper.mizan.data.RoomMeter.load(applicationContext)
         if (savedInstanceState == null) { open = opens(intent); signInFrom(intent); privacyFrom(intent); SharedReport.accept(this, intent) }
-        content.plan?.let { g -> store.seedPlan(g.goalKg, (g.phase(g.weekOf(todayKey()).coerceIn(1, g.weeks)) ?: g.phases.first()).steps) }
+        store.followPlan(todayKey())
         Reminders.schedule(this, store, content)
-        // The meal plan reminder is on from the start, so ask once (Android 13 and newer need your permission)
-        val r = store.reminders
-        if (Build.VERSION.SDK_INT >= 33 && (r.daily.enabled || r.plan.enabled || r.water.enabled) && store.firstNotificationAsk())
-            requestPermissions(arrayOf(Manifest.permission.POST_NOTIFICATIONS), 1)
         booting = savedInstanceState == null
-        setContent { Garden.use(store.theme); MizanTheme { Box { MizanApp(store, content, open) { open = null }; if (booting) BootScreen(play = !locked) { booting = false } } } }
+        setContent { Garden.use(store.theme); MizanTheme { Box {
+            if (store.setupDone) MizanApp(store, content, open) { open = null } else SetupScreen(store, content) { open = it }
+            if (booting) BootScreen(play = !locked) { booting = false } } } }
         guard()
         firstResume = savedInstanceState == null
         if (savedInstanceState == null) sync(2000)     // a little later: the first screen adds the starter foods
@@ -135,6 +133,7 @@ class MainActivity : ComponentActivity() {
         val email = store.pendingEmail
         if (email.isEmpty() || store.email.isNotEmpty()) return      // only a link this app asked for, and only when signed out
         store.signedIn(email, refresh); store.pendingEmail = ""
+        if (!store.setupDone) store.finishSetup(offer = false)      // the account has the answers
         open = "account"
         android.widget.Toast.makeText(this, "Signed in. Now bring in your data.", android.widget.Toast.LENGTH_LONG).show()
     }

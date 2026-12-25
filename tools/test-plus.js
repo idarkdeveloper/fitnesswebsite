@@ -9,6 +9,8 @@ const BASE = process.env.BASE || 'http://localhost:8765/index.html';
   const c = await b.newContext({ timezoneId: 'Europe/Berlin', viewport: { width: 412, height: 900 }, reducedMotion: 'reduce' });
   const p = await c.newPage(), errs = []; p.on('pageerror', (e) => errs.push(e.message));
   await p.clock.install({ time: new Date('2027-02-10T12:00:00') });       // a Wednesday in Ramadan
+  // Used before (no first-time setup), with shifts that take turns every week
+  await p.addInitScript(() => { if (!localStorage.getItem('pf2_state')) localStorage.setItem('pf2_state', JSON.stringify({ setupDone: true, hprofile: { 'shift|2026-11-23': 'evening', shiftDays: '1,2,3,4,5' } })); });
   await p.goto(BASE); await p.clock.runFor(800);
   const go = async (r) => { await p.evaluate(() => save()); await p.goto(`${BASE}#/${r}`); await p.reload(); await p.clock.runFor(600); };
 

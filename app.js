@@ -327,6 +327,7 @@ function defaultState() {
     v: 1,
     profile: { name: '', email: '', theme: 'garden', pro: false },
     life: {},                           // journal entries, calendar events and your own habits (life.js); synced
+    setupDone: false,                   // the first-time setup (setup.js) was finished or is not needed on this device (not synced)
     gardenDefault: true,                // this device has been moved to the Garden look once (not synced)
     routineId: 'foundation',
     trainingDays: [1, 2, 4, 5],         // 0 = Sun … 6 = Sat
@@ -363,6 +364,7 @@ function loadState() {
     const raw = JSON.parse(localStorage.getItem(STORAGE_KEY) || 'null');
     if (!raw || typeof raw !== 'object') return defaultState();
     const d = defaultState();
+    if (raw.setupDone === undefined) raw.setupDone = true;            // used before there was a setup
     if (raw.gardenDefault === undefined) raw.gardenDefault = false;   // saved before the Garden look: move over once
     return { ...d, ...raw, progOrder: raw.progOrder ?? 1, profile: { ...d.profile, ...(raw.profile || {}) }, reminder: { ...d.reminder, ...(raw.reminder || {}) }, planReminder: { ...d.planReminder, ...(raw.planReminder || {}) }, waterReminder: { ...d.waterReminder, ...(raw.waterReminder || {}) } };
   } catch {
@@ -668,6 +670,7 @@ const NAV = [
 ];
 
 function parseRoute() {
+  if (window.PF_SETUP && window.PF_SETUP.needed()) return { name: 'setup', arg: null, query: new URLSearchParams() };   // a new device: the setup comes first
   const h = location.hash.replace(/^#\/?/, '');
   const [path, query = ''] = h.split('?');
   const parts = path.split('/').filter(Boolean);
@@ -689,6 +692,7 @@ function updateSidebarFoot() {
 }
 
 const VIEWS = {};
+if (window.PF_SETUP) VIEWS.setup = window.PF_SETUP.view;
 if (window.PF_LIFE) Object.assign(VIEWS, window.PF_LIFE.views);   // More, Journal, Calendar (life.js)
 if (window.PF_PLUS) Object.assign(VIEWS, window.PF_PLUS.views);   // Weekly report, Fasting, Records, Photos (plus.js)
 let lastRouteKey = '';
@@ -1068,6 +1072,7 @@ VIEWS.today = () => {
     <section class="card session-card workout-card lime-card" aria-labelledby="sessH">${session}</section>
     <div class="wk-strip">${week}</div>
     ${goalPlanCard(tk)}
+    ${accountOffer()}
     ${!state.workouts.length && !state.seenIntro ? `<div class="intro-wrap mt-3"><button class="intro-row" data-action="intro-sheet">${icon('chart')}<span class="grow">New here? <b>How levels work</b></span>${icon('chevR')}</button><button class="icon-btn round bare intro-x" data-action="intro-dismiss" aria-label="Hide this tip">${icon('x')}</button></div>` : ''}
 
     </div><div class="today-side">
@@ -1608,7 +1613,6 @@ function hset(day, f, v) {
   else state.hlog[hk(day, f)] = v;
 }
 const hp = () => state.hprofile;
-/** One-time: the owner said the week of Mon 23 Nov 2026 is an evening shift (shifts alternate weekly). */
 /** What you don't eat, from hprofile.dislikes: ingredients ("okra") and whole dishes ("dish:lemonrice"). The meal plan leaves them out. */
 const dislikes = () => String(hp().dislikes || '').split(',').filter(Boolean);
 const applyDislikes = () => {
@@ -1616,19 +1620,6 @@ const applyDislikes = () => {
   window.PF_MEALS.setDislikes(dislikes());
   window.PF_MEALS.setBread(hp().bread);
 };
-function seedShift() {
-  const h = state.hprofile;
-  if (!h || (h.shiftSeeded && h.dislikesSeeded && h.teaSeeded && h.breadSeeded)) return;
-  // Each setting is seeded once on its own flag, so a later one still lands on a phone that already has the earlier ones.
-  if (!h.shiftSeeded) {
-    if (!Object.keys(h).some((k) => k.startsWith('shift|'))) { h['shift|2026-11-23'] = 'evening'; if (h.shiftDays == null) h.shiftDays = '1,2,3,4,5'; }
-    h.shiftSeeded = 1;
-  }
-  if (!h.dislikesSeeded) { if (h.dislikes == null) h.dislikes = 'cabbage'; h.dislikesSeeded = 1; }   // the owner doesn't like white cabbage
-  if (!h.breadSeeded) { if (h.bread == null) h.bread = 'durum'; h.breadSeeded = 1; }   // shop-bought dürüm, not home-made roti
-  if (!h.teaSeeded) { const d = String(h.dislikes || '').split(',').filter(Boolean); if (!d.includes('tea')) h.dislikes = [...d, 'tea'].join(','); h.teaSeeded = 1; }   // nor drinks tea
-  save();
-}
 const nf = (n) => Math.round(n).toLocaleString('en-US');
 const kg = (n) => (Math.round(n * 10) / 10).toFixed(1);
 const fmtSleep = (min) => `${Math.floor(min / 60)}h ${String(Math.round(min % 60)).padStart(2, '0')}m`;
@@ -3789,56 +3780,70 @@ function careSheet(id, day) {
     <button class="btn block lg mt-4 ${done ? 'ghost' : ''}" data-action="care-tick" data-id="${id}" data-day="${day}" data-close="1">${done ? 'Mark as not done' : 'Done'}</button>`);
 }
 
-/* ---------- 14-week plan towards 85 kg (goalplan.js) ---------- */
-/** Once: the owner said yes to the plan, so set goal 85 kg at 1 kg a week, Dumbbell Full Body on Tue/Thu/Sat.
-    Each new phase sets that phase's step goal (once per phase, so a goal you change yourself sticks until the next). */
-function seedGoalPlan() {
-  const G = window.PF_GOALPLAN, h = state.hprofile;
-  if (!G || !h) return;
-  let changed = false;
-  if (!h.goalPlanSeeded) {
-    h.goalWeight = G.GOAL_KG; h.rate = 1; h.goalPlanSeeded = 1;
-    state.routineId = 'dumbbell-full'; state.trainingDays = [2, 4, 6];
-    changed = true;
-  }
-  const ph = G.phaseOf(G.weekOf(todayKey()) || 1);
-  if (ph && h.planStepsSet !== ph.steps) { h.stepGoal = ph.steps; h.planStepsSet = ph.steps; changed = true; }
-  if (changed) save();
+/* ---------- A dated weight plan ----------
+   Private to the account: it lives in the planner map as state.life.goalplan (synced, never part of the app's files):
+   { start: Monday, weeks, startKg, goalKg, recovery: week, targets: [kg at the end of each week], trainingDays,
+     phases: [{ name, from, to, steps, strength, cardio: [], focus }], by, later, food }  (by/later/food are short texts).
+   Without one, the plan card is simply not there. */
+function goalPlan() {
+  const G = (state.life || {}).goalplan;
+  if (!G || !/^\d{4}-\d\d-\d\d$/.test(G.start || '') || !(G.weeks > 0) || !Array.isArray(G.phases) || !G.phases.length || !Array.isArray(G.targets) || G.targets.length < G.weeks) return null;
+  return {
+    ...G,
+    /** Week number for a day, 0 before the start, weeks + 1 after the end. */
+    weekOf: (day) => (day < G.start ? 0 : Math.min(G.weeks + 1, Math.floor(Math.round((fromKey(day) - fromKey(G.start)) / DAY_MS) / 7) + 1)),
+    phaseOf: (wk) => G.phases.find((p) => wk >= p.from && wk <= p.to) || G.phases[0],
+    targetKg: (wk) => G.targets[wk - 1],
+    weekStart: (wk) => keyAdd(G.start, (wk - 1) * 7),
+    strengthDays: [1, 2, 3, 4, 5, 6, 0].filter((d) => (G.trainingDays || []).includes(d)).map((d) => WEEKDAY_SHORT[d]).join(', '),
+  };
+}
+/** Each new phase of the plan sets that phase's step goal, once, so a goal you change yourself sticks until the next. */
+function planPhase() {
+  const G = goalPlan(), h = state.hprofile;
+  if (!G) return;
+  const wk = G.weekOf(todayKey());
+  if (wk > G.weeks) return;
+  const { steps } = G.phaseOf(wk || 1);
+  if (h.planStepsSet !== steps) { h.stepGoal = steps; h.planStepsSet = steps; save(); }
 }
 function goalPlanCard(tk) {
-  const G = window.PF_GOALPLAN;
-  if (!G || !hp().goalPlanSeeded) return '';
+  const G = goalPlan();
+  if (!G) return '';
   const wk = G.weekOf(tk);
-  if (wk > G.WEEKS) return '';
+  if (wk > G.weeks) return '';
   const w = Math.max(1, wk), ph = G.phaseOf(w), cur = avg7(tk) ?? latestOn('weight', tk)?.v;
   const target = G.targetKg(w);
   const status = cur == null ? '' : cur <= target + 0.3 ? '<b>on track</b>' : `${kg(cur - target)} kg above`;
   const when = wk ? 'kg target by Sunday' : 'kg, week 1 target';
-  return `<button class="goal-sum hero-card mt-3" data-action="goal-plan" aria-label="14-week plan, ${wk ? `week ${w} of ${G.WEEKS}, ${ph.name}` : `starts Monday ${esc(fmtShort(fromKey(G.START)).replace(/^\w+ /, ''))}`}. This week's target ${kg(target)} kilograms. Open the plan">
-      <span class="row-between"><span class="hero-eyebrow">${wk ? `Week ${w} of ${G.WEEKS} · ${ph.name}${w === G.RECOVERY ? ' · recovery' : ''}` : `${G.WEEKS}-week plan`}</span>${icon('chevR')}</span>
+  const cardio = ((ph.cardio || [])[0] || '').replace(/^Sunday: /, 'Sun ').replace(/\.$/, '');
+  return `<button class="goal-sum hero-card mt-3" data-action="goal-plan" aria-label="${G.weeks}-week plan, ${wk ? `week ${w} of ${G.weeks}, ${esc(ph.name)}` : `starts Monday ${esc(fmtShort(fromKey(G.start)).replace(/^\w+ /, ''))}`}. This week's target ${kg(target)} kilograms. Open the plan">
+      <span class="row-between"><span class="hero-eyebrow">${wk ? `Week ${w} of ${G.weeks} · ${esc(ph.name)}${w === G.recovery ? ' · recovery' : ''}` : `${G.weeks}-week plan`}</span>${icon('chevR')}</span>
       <span class="hero-num"><b>${kg(target)}</b><span>${when}</span></span>
-      <span class="goal-bar" aria-hidden="true"><span style="width:${(Math.max(0, wk - 1) / G.WEEKS) * 100}%"></span></span>
-      ${wk ? '' : `<span class="hero-sub hero-upcoming">${keyAdd(tk, 1) === G.START ? 'Starts tomorrow' : `Starts ${esc(fmtShort(fromKey(G.START)))}`} · rest today</span>`}
-      <span class="hero-sub">${wk ? '' : 'From then: '}${nf(ph.steps)} steps a day · strength Tue, Thu, Sat · ${esc(ph.cardio[0].replace(/^Sunday: /, 'Sun ').replace(/\.$/, ''))}</span>
+      <span class="goal-bar" aria-hidden="true"><span style="width:${(Math.max(0, wk - 1) / G.weeks) * 100}%"></span></span>
+      ${wk ? '' : `<span class="hero-sub hero-upcoming">${keyAdd(tk, 1) === G.start ? 'Starts tomorrow' : `Starts ${esc(fmtShort(fromKey(G.start)))}`} · rest today</span>`}
+      <span class="hero-sub">${wk ? '' : 'From then: '}${[`${nf(ph.steps)} steps a day`, G.strengthDays && `strength ${G.strengthDays}`, esc(cardio)].filter(Boolean).join(' · ')}</span>
       ${cur != null ? `<span class="hero-pill">Now <b>${kg(cur)} kg</b>${wk ? ` · ${status}` : ''}</span>` : ''}
     </button>`;
 }
 function goalPlanSheet() {
-  const G = window.PF_GOALPLAN, tk = todayKey(), wk = Math.max(1, Math.min(G.WEEKS, G.weekOf(tk)));
+  const G = goalPlan(), tk = todayKey();
+  if (!G) return;
+  const wk = clamp(G.weekOf(tk), 1, G.weeks);
   const cur = avg7(tk) ?? latestOn('weight', tk)?.v;
-  const rows = Array.from({ length: G.WEEKS }, (_, i) => {
+  const rows = Array.from({ length: G.weeks }, (_, i) => {
     const n = i + 1, ph = G.phaseOf(n);
-    return `<li class="${n === wk ? 'cur' : n < wk ? 'past' : ''}"><span class="gw">W${n}</span><span class="grow small">${esc(fmtShort(fromKey(G.weekStart(n))).replace(/^\w+ /, ''))} · ${ph.name}${n === G.RECOVERY ? ' · recovery' : ''}</span><span class="small">${nf(ph.steps)} steps</span><b class="small">${kg(G.targetKg(n))} kg</b></li>`;
+    return `<li class="${n === wk ? 'cur' : n < wk ? 'past' : ''}"><span class="gw">W${n}</span><span class="grow small">${esc(fmtShort(fromKey(G.weekStart(n))).replace(/^\w+ /, ''))} · ${esc(ph.name)}${n === G.recovery ? ' · recovery' : ''}</span><span class="small">${nf(ph.steps)} steps</span><b class="small">${kg(G.targetKg(n))} kg</b></li>`;
   }).join('');
   const ph = G.phaseOf(wk);
-  openSheet('14-week plan', `
-    <p class="small muted m-0 sheet-meta">From ${kg(G.START_KG)} kg to about ${kg(G.targetKg(G.WEEKS))} kg by the end of February, the first stretch to <b>${G.GOAL_KG} kg</b> (around September–October 2027 at a safe 0.7–1 kg a week).${cur != null ? ` Now: <b>${kg(cur)} kg</b> (7-day average).` : ''}</p>
-    <div class="note-box mt-3"><b>This week: ${ph.name}${wk === G.RECOVERY ? ', recovery week' : ''}.</b> ${esc(ph.focus)}
+  openSheet(`${G.weeks}-week plan`, `
+    <p class="small muted m-0 sheet-meta">From ${kg(G.startKg)} kg to about ${kg(G.targetKg(G.weeks))} kg${G.by ? ` ${esc(G.by)}` : ''}, the first stretch to <b>${G.goalKg} kg</b>${G.later ? ` (${esc(G.later)})` : ''}.${cur != null ? ` Now: <b>${kg(cur)} kg</b> (7-day average).` : ''}</p>
+    <div class="note-box mt-3"><b>This week: ${esc(ph.name)}${wk === G.recovery ? ', recovery week' : ''}.</b> ${esc(ph.focus)}
       <ul class="plan-ul">
-        <li>${wk === G.RECOVERY ? 'Strength: 2 sets per exercise, no finisher. Let your body recover.' : esc(ph.strength)}</li>
+        <li>${wk === G.recovery ? 'Strength: 2 sets per exercise, no finisher. Let your body recover.' : esc(ph.strength)}</li>
         <li>${nf(ph.steps)} steps every day (your step goal is set to this).</li>
-        ${ph.cardio.map((c) => `<li>${esc(c)}</li>`).join('')}
-        <li>About 1,800–1,900 kcal and 135 g protein a day: your food target follows your goal and weight.</li>
+        ${(ph.cardio || []).map((c) => `<li>${esc(c)}</li>`).join('')}
+        ${G.food ? `<li>${esc(G.food)}</li>` : ''}
       </ul></div>
     <h3 class="sheet-sub">Week by week</h3>
     <ul class="goal-weeks mt-2">${rows}</ul>
@@ -5220,7 +5225,7 @@ function privacySheet() {
   openSheet('Privacy & Terms', `
     <p><strong>Privacy.</strong> Everything you enter is stored in your browser's local storage. Clearing your browser data or using Reset All Progress deletes it.</p>
     <p><strong>Barcode scanning.</strong> The camera is used only while the scan screen is open and the picture stays on the phone; only the barcode number is sent to Open Food Facts (a free, open food database) to look up the product.</p>
-    <p><strong>Cloud sync (optional).</strong> Only if you sign in under Profile → Account, a copy of your workouts, levels, stages, joined ladders, health logs (weight, food, steps, sleep, water, measurements), targets, name and app settings is stored in a private Supabase database so your devices can sync. Your email field, reminders and anything else on this device are never uploaded. Only the owner's account can read or write that copy. Some older copies are kept so a mistake can be undone. Delete cloud data removes them all.</p>
+    <p><strong>Cloud sync (optional).</strong> Only if you sign in under Profile → Account, a copy of your workouts, levels, stages, joined ladders, health logs (weight, food, steps, sleep, water, measurements), targets, name and app settings is stored in a private Supabase database in the EU (Ireland) so your devices can sync. You are asked to agree before you sign in. Your email field, reminders and anything else on this device are never uploaded. Only the owner's account can read or write that copy. Some older copies are kept so a mistake can be undone. Delete cloud data removes them all; Delete my account also removes your sign-in.</p>
     <p><strong>Imagery.</strong> Exercise photos are AI-generated illustrations (mostly with Figma), not photographs of real athletes. Follow the written cues for exact form.</p>
     <p><strong>Terms.</strong> Mizan is provided as-is for general fitness education. Exercise carries inherent risk; train within your abilities, warm up properly, and stop if anything hurts. Consult a qualified professional if you have health concerns.</p>`);
 }
@@ -5292,7 +5297,8 @@ function accountCard() {
     <button class="list-item" data-action="sync-now"><span>${esc(st.user.email || 'Signed in')}<span class="li-sub" data-sync-line>${esc(syncLine(st))}</span></span>${icon('cloud')}</button>
     ${recRow}
     <button class="list-item" data-action="sync-signout"><span>Sign out<span class="li-sub">Your data stays on this device</span></span>${icon('chevR')}</button>
-    <button class="list-item danger" data-action="sync-delete"><span>Delete cloud data</span>${icon('trash')}</button>
+    <button class="list-item danger" data-action="sync-delete"><span>Delete cloud data<span class="li-sub">You can sign in and sync again later</span></span>${icon('trash')}</button>
+    <button class="list-item danger" data-action="account-delete"><span>Delete my account<span class="li-sub">The sign-in and everything stored under it</span></span>${icon('trash')}</button>
   </div>`;
 }
 
@@ -5313,11 +5319,21 @@ function installSheet() {
     <ol class="m-0">${steps.map((s) => `<li class="mb-2">${s}</li>`).join('')}</ol>`);
 }
 
+/** After the setup, once there is something worth keeping: save it to an account? Asked once; "Not now" ends it. */
+function accountOffer() {
+  const S = window.PFSync;
+  if (!state.offerAccount || !S || !S.status().configured || S.signedIn() || (!state.workouts.length && !state.meals.length)) return '';
+  return `<section class="card mt-3" aria-labelledby="offerH"><h2 class="h3 m-0" id="offerH">Save this to your account?</h2>
+      <p class="muted small mt-2 mb-3">Right now it is only on this device. Signed in, it is backed up and on your other devices too.</p>
+      <div class="row gap-2"><button class="btn ghost grow" data-action="offer-no">Not now</button><button class="btn grow" data-action="sync-signin">Sign in</button></div></section>`;
+}
+
 function signInSheet() {
   openSheet('Back up & sync', `
-    <p class="muted m-0 mb-4">Sign in to keep your workouts and progress in sync across your devices. This app works fully without signing in.</p>
+    <p class="muted m-0 mb-4">Sign in to keep your workouts and progress in sync across your devices. This app works fully without signing in. Accounts are by invitation for now.</p>
     <div class="field"><label for="syncEmail">Get a sign-in link by email</label>
       <input class="input" id="syncEmail" type="email" autocomplete="email" placeholder="you@example.com" maxlength="120" /></div>
+    <label class="check-row mt-4"><input type="checkbox" id="syncConsent" /> <span class="small">I agree that Mizan stores a copy of what I log, including health data such as weight, food, sleep and workouts, in its database in the EU (Ireland), to back it up and sync my devices. I can delete it at any time in Profile.</span></label>
     <button class="btn block lg mt-3" data-action="sync-email">Email me a link</button>
     <p class="muted small m-0 mt-3">${isNativeApp() ? 'Tap the link in the email on this phone: it opens Mizan.' : 'Open the link in this same browser.'}</p>`);
 }
@@ -5734,7 +5750,7 @@ async function hcBoot() {
 window.PF_APP = {
   getState: () => state,
   setState: (s) => { state = s; save(); applyTheme(); if (!sheetOpen() && !document.activeElement?.matches('input, textarea')) rerender(); },
-  freshState: () => { const s = defaultState(); s.profile.theme = state.profile.theme; return s; },
+  freshState: () => { const s = defaultState(); s.profile.theme = state.profile.theme; s.setupDone = true; return s; },   // for a signed-in account
   downloadJson,
   toast,
 };
@@ -5746,10 +5762,12 @@ const ACTIONS = {
     else installSheet();
   },
   'sync-signin': signInSheet,
-  'sync-google': () => window.PFSync.signInGoogle(),
+  'offer-no': () => { state.offerAccount = false; save(); rerender(); },
   'sync-email': async () => {
     const email = ($('#syncEmail')?.value || '').trim();
     if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email)) { toast('Enter a valid email'); return; }
+    if (!$('#syncConsent')?.checked) { toast('Tick the box first: without it nothing may be stored'); $('#syncConsent')?.focus(); return; }
+    state.consentAt = new Date().toISOString(); save();      // when you agreed; stays on this device
     if (await window.PFSync.signInEmail(email)) codeSheet(email);
   },
   'sync-code': async () => {
@@ -5761,6 +5779,11 @@ const ACTIONS = {
   'sync-now': () => window.PFSync.syncNow(),
   'sync-signout': () => askConfirm({ title: 'Sign out?', text: 'Cloud sync stops on this device. Your data stays here.', ok: 'Sign out' }, () => window.PFSync.signOut()),
   'sync-delete': () => askConfirm({ title: 'Delete your cloud copy?', text: 'The copy in the cloud is deleted and you are signed out. Data on this device is not affected.', ok: 'Delete cloud copy', danger: true }, () => window.PFSync.deleteCloud()),
+  'account-delete': () => askConfirm({
+    title: 'Delete your account?', ok: 'Delete my account', cancel: 'Keep my account', danger: true,
+    text: 'Your sign-in, the copy in the cloud and all its older copies are deleted for good. Your other devices are signed out. Data on this device stays. New accounts are closed for now, so you cannot make a new one yourself.',
+    extra: '<button class="link-btn small mt-3" data-action="export">Export a backup first</button>',
+  }, () => window.PFSync.deleteAccount()),
   'sync-recovery': () => {
     const r = window.PFSync.recovery();
     if (!r) return;
@@ -6008,6 +6031,8 @@ const ACTIONS = {
   }, () => {
     const theme = state.profile.theme;
     state = defaultState(); state.profile.theme = theme; state.hmigrated = true;
+    state.setupDone = !!(window.PFSync && window.PFSync.signedIn());   // not signed in: start with the setup again
+    applyDislikes();
     seedQuickFoods();
     if (window.PF_PLUS) window.PF_PLUS.wipePhotos();
     if (window.PFSync) window.PFSync.noteReset(state);   // a reset replaces older data on synced devices too
@@ -6024,6 +6049,7 @@ const ACTIONS = {
     });
   },
 };
+if (window.PF_SETUP) Object.assign(ACTIONS, window.PF_SETUP.actions);
 if (window.PF_LIFE) Object.assign(ACTIONS, window.PF_LIFE.actions);
 if (window.PF_PLUS) Object.assign(ACTIONS, window.PF_PLUS.actions);
 
@@ -6172,7 +6198,7 @@ document.addEventListener('change', async (ev) => {
       });
       return;
     }
-    state = { ...d, ...data, profile: { ...d.profile, ...(data.profile || {}) }, reminder: { ...d.reminder, ...(data.reminder || {}) }, planReminder: { ...d.planReminder, ...(data.planReminder || {}) } };
+    state = { ...d, ...data, profile: { ...d.profile, ...(data.profile || {}) }, reminder: { ...d.reminder, ...(data.reminder || {}) }, planReminder: { ...d.planReminder, ...(data.planReminder || {}) }, setupDone: true };
     save(); applyTheme(); rerender(); toast('Data imported');
   } catch {
     toast("That file doesn't look like a Mizan backup");
@@ -6281,6 +6307,7 @@ window.addEventListener('hashchange', () => { closeSheet(); stopRest(); render()
 if (window.PFInstall) window.PFInstall.onChange(() => { if (parseRoute().name === 'profile' && !sheetOpen()) rerender(); });
 // Called by sync.js once it loads: refresh the Account card when sync status changes.
 window.PF_onSyncReady = () => window.PFSync.onChange((st) => {
+  if (st.user && !state.setupDone) { state.setupDone = true; save(); closeSheet(); render(); }   // "I already have an account"
   updateSidebarFoot();
   // The first sync of a new device started or ended: swap the page and its skeleton.
   if (SK_VIEWS.includes(parseRoute().name) && skShown !== firstPull() && !sheetOpen()) { rerender(); return; }
@@ -6291,8 +6318,7 @@ window.PF_onSyncReady = () => window.PFSync.onChange((st) => {
 });
 importOldTracker();
 seedQuickFoods();
-seedShift();
-seedGoalPlan();
+planPhase();
 applyDislikes();
 applyTheme();
 if (movedToGarden) save();   // saved (and synced) once, so another device does not switch it back
@@ -6336,7 +6362,7 @@ async function checkForUpdate() {
   lastVersionCheck = Date.now();
   const v = await siteVersion();
   if (!v || v === loadedVersion) return;
-  if (draft || sheetOpen() || parseRoute().name === 'workout' || document.activeElement?.matches('input, textarea, select')) return;
+  if (draft || sheetOpen() || ['workout', 'setup'].includes(parseRoute().name) || document.activeElement?.matches('input, textarea, select')) return;
   location.reload();
 }
 document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') { checkForUpdate(); weatherLoad(); roomRefresh(); } });

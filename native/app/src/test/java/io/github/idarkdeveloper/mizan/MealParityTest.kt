@@ -196,7 +196,7 @@ class MealParityTest {
     }
 
     @Test fun dislikesAndBreadChangeThePlan() {
-        val store = Store(rule.activity); val content = Content(rule.activity)
+        val store = Store(rule.activity).asSample(); val content = Content(rule.activity)
         rule.setContent { MizanTheme { MealsScreen(store, content) } }
         rule.onNodeWithText("Foods you don't eat").performScrollTo().performClick()
         shot("parity-dislikes")
@@ -213,7 +213,7 @@ class MealParityTest {
 
     /** A dish ruled out goes from every week, and only the meals that had it change. */
     @Test fun aDishYouDoNotWant() {
-        val store = Store(rule.activity); val content = Content(rule.activity)
+        val store = Store(rule.activity).asSample(); val content = Content(rule.activity)
         fun week(w: String) = content.planner.weekPlan(w, store.dislikes(), store.breadKind()).flatMap { d -> d.map { it.second } }
         val weeks = generateSequence(LocalDate.parse("2026-11-30")) { it.plusDays(7) }.takeWhile { it.year < 2028 }.map { it.toString() }.toList()
         val before = weeks.map(::week)
@@ -235,7 +235,7 @@ class MealParityTest {
     }
 
     @Test fun typeAFoodToLeaveItOut() {
-        val store = Store(rule.activity); val content = Content(rule.activity)
+        val store = Store(rule.activity).asSample(); val content = Content(rule.activity)
         rule.setContent { MizanTheme { MealsScreen(store, content) } }
         rule.onNodeWithText("Foods you don't eat").performScrollTo().performClick()
         fun type(s: String) = rule.onNode(androidx.compose.ui.test.hasSetTextAction()).performTextReplacement(s)

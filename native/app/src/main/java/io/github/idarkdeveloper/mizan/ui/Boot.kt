@@ -97,7 +97,7 @@ fun BootScreen(play: Boolean = true, onDone: () -> Unit) {
 }
 
 @Composable
-private fun Mark(ms: () -> Float) {
+internal fun Mark(ms: () -> Float) {
     val heart = remember { path(HEART) }; val lift = remember { path(LIFT) }; val stops = remember { path(STOPS) }
     val measure = remember { PathMeasure() }
     val rail = railColor(Garden.palette.id); val color = Garden.Apricot

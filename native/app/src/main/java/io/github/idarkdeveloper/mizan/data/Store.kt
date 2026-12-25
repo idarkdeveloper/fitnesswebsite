@@ -52,7 +52,7 @@ class Store(context: Context) {
         private set
 
     var waterGoal by mutableStateOf(prefs.getFloat("waterGoal", 2500f)); private set     // ml
-    var stepGoal by mutableStateOf(prefs.getFloat("stepGoal", 9000f)); private set
+    var stepGoal by mutableStateOf(prefs.getFloat("stepGoal", 8000f)); private set
     var sleepGoal by mutableStateOf(prefs.getFloat("sleepGoal", 450f)); private set     // minutes (7 h 30 min)
     var theme by mutableStateOf(prefs.getString("theme", "garden") ?: "garden"); private set
 
@@ -69,32 +69,37 @@ class Store(context: Context) {
     var profileEmail by mutableStateOf(prefs.getString("profileEmail", "") ?: ""); private set
     fun changeProfileEmail(value: String) { profileEmail = value.trim().take(80); prefs.edit().putString("profileEmail", profileEmail).apply() }
 
-    /** First run: start from the 14-week plan's goal weight and this phase's step goal (you can change both in Profile). */
-    fun seedPlan(goalKg: Float, steps: Int) {
-        if (!prefs.getBoolean("rateSeeded", false)) {
-            prefs.edit().putBoolean("rateSeeded", true).apply()
-            val h = life("hp") ?: JSONObject()
-            if (!h.has("rate")) lifePut("hp", h.with("rate" to 1.0))
-        }
+    /** Follow your own weight plan (life "goalplan", if you have one): each new phase sets its step goal once, so a goal you change yourself stays until the next. */
+    fun followPlan(today: String) {
+        val g = goalPlan() ?: return
+        val week = g.weekOf(today)
+        if (week <= g.weeks) planPhase((g.phase(week.coerceAtLeast(1)) ?: g.phases.first()).steps)
+    }
+
+    internal fun planPhase(steps: Int) {
         val h = life("hp") ?: JSONObject()
-        if (prefs.getBoolean("planSeeded", false)) {
-            // Each new phase raises the step goal once, so a goal you change yourself stays until the next phase
-            // (hprofile.planStepsSet, as on the web). Phones seeded before this was recorded only note the phase.
-            if (h.optInt("planStepsSet") != steps) {
-                // planStepsSet is not uploaded, so a sync can bring an older one back: raise only once per phase here.
-                if (h.has("planStepsSet") && prefs.getInt("planStepsHere", 0) != steps) changeGoals(steps = steps.toFloat())
-                lifePut("hp", h.with("planStepsSet" to steps))
-            }
-            prefs.edit().putInt("planStepsHere", steps).apply()
-            return
+        if (h.optInt("planStepsSet") != steps) {
+            // planStepsSet is not uploaded, so a sync can bring an older one back: change the goal only once per phase here.
+            if (prefs.getInt("planStepsHere", 0) != steps) changeGoals(steps = steps.toFloat())
+            lifePut("hp", h.with("planStepsSet" to steps))
         }
-        prefs.edit().putBoolean("planSeeded", true).apply()
-        if (lastImport > 0) return      // the account's goals are yours already: a plan's default must not replace (and sync over) them
-        if (goalWeight == null) changeGoalWeight(goalKg)
-        changeGoals(steps = steps.toFloat())
-        lifePut("hp", h.with("planStepsSet" to steps))
         prefs.edit().putInt("planStepsHere", steps).apply()
     }
+
+    /* ---------- First-time setup and the account: this phone only, never synced ---------- */
+    /** The setup is over or was not needed. A phone that used the app before the setup existed ("planSeeded") never sees it. */
+    var setupDone by mutableStateOf(prefs.getBoolean("setupDone", prefs.contains("planSeeded"))); private set
+    /** Offer the account once there is something worth saving (a workout or a meal). */
+    var offerAccount by mutableStateOf(prefs.getBoolean("offerAccount", false)); private set
+    fun finishSetup(offer: Boolean) {
+        setupDone = true; offerAccount = offer
+        prefs.edit().putBoolean("setupDone", true).putBoolean("offerAccount", offer).apply()
+    }
+    fun closeOffer() { offerAccount = false; prefs.edit().putBoolean("offerAccount", false).apply() }
+    /** When you agreed that your data is stored in your account. */
+    var consentAt: Long
+        get() = prefs.getLong("consentAt", 0L)
+        set(v) { prefs.edit().putLong("consentAt", v).apply() }
 
     fun changeTheme(id: String) { theme = id; prefs.edit().putString("theme", id).apply() }
 
@@ -115,9 +120,8 @@ class Store(context: Context) {
     var restSeconds by mutableStateOf(prefs.getInt("restSeconds", 90)); private set
     var warmup by mutableStateOf(prefs.getBoolean("warmup", true)); private set
     var voice by mutableStateOf(prefs.getBoolean("voice", true)); private set
-    /** Planned weekly loss in kg (the web app's hprofile.rate); the 14-week plan sets 1. */
-    var rate by mutableStateOf(prefs.getFloat("rate", 1f)); private set
-    fun changeRate(kg: Float) { rate = kg; prefs.edit().putFloat("rate", kg).apply() }
+    /** Planned weekly loss in kg (the web app's hprofile.rate). */
+    val rate: Float get() = (life("hp")?.optDouble("rate", 0.0)?.takeIf { it > 0 } ?: 0.5).toFloat()
     fun changeRest(seconds: Int) { restSeconds = seconds.coerceIn(5, 600); prefs.edit().putInt("restSeconds", restSeconds).apply() }
     fun changeWarmup(on: Boolean) { warmup = on; prefs.edit().putBoolean("warmup", on).apply() }
     fun changeVoice(on: Boolean) { voice = on; prefs.edit().putBoolean("voice", on).apply() }
@@ -162,8 +166,6 @@ class Store(context: Context) {
     /** "Prayer time notifications": this phone only, because the website cannot send them. Never synced. */
     var prayerAlerts by mutableStateOf(prefs.getBoolean("prayerAlerts", false)); private set
     fun changePrayerAlerts(on: Boolean) { prayerAlerts = on; prefs.edit().putBoolean("prayerAlerts", on).apply() }
-    /** True once, the first time the app is opened: the moment to ask Android for permission to notify. */
-    fun firstNotificationAsk(): Boolean = !prefs.getBoolean("askedNotify", false).also { prefs.edit().putBoolean("askedNotify", true).apply() }
     val waterReminder: Boolean get() = reminders.water.enabled
     var healthConnected by mutableStateOf(prefs.getBoolean("health", false)); private set
     fun changeHealth(on: Boolean) { healthConnected = on; prefs.edit().putBoolean("health", on).apply() }
@@ -211,7 +213,6 @@ class Store(context: Context) {
         data.optJSONObject("profile")?.let { p -> p.optString("name").takeIf { it.isNotBlank() }?.let { rename(it) }; p.optString("theme").takeIf { it.isNotBlank() }?.let { changeTheme(it) } }
         data.optJSONObject("hprofile")?.let { h ->
             changeGoals(h.optDouble("waterGoal", waterGoal.toDouble()).toFloat(), h.optDouble("stepGoal", stepGoal.toDouble()).toFloat(), h.optDouble("sleepGoal", sleepGoal.toDouble()).toFloat())
-            if (h.optDouble("rate", 0.0) > 0) changeRate(h.optDouble("rate").toFloat())
             if (h.has("goalWeight") && !h.isNull("goalWeight")) changeGoalWeight(h.optDouble("goalWeight").toFloat().takeIf { it > 0f })
         }
         data.optJSONObject("hprofile")?.let { importProfile(it) }
@@ -378,9 +379,9 @@ class Store(context: Context) {
     fun reset() {
         epoch++; photos.wipe(); syncDir.deleteRecursively(); removed.clear(); syncOn = false; lastSync = 0L; lastSyncResult = ""
         log.clear(); life.clear(); eaten.clear(); myFoods.clear(); grocery = JSONObject(); stock = JSONObject(); careshop = JSONObject(); weatherCache = null; healthState = JSONObject(); prefs.edit().clear().apply()
-        restSeconds = 90; rate = 1f; warmup = true; voice = true; draft = null
-        name = ""; email = ""; lastImport = 0L; reminders = ReminderSettings(); prayerAlerts = false; healthConnected = false; goalWeight = null; waterGoal = 2500f; stepGoal = 9000f; sleepGoal = 450f; theme = "garden"
-        seed()
+        restSeconds = 90; warmup = true; voice = true; draft = null
+        name = ""; email = ""; lastImport = 0L; reminders = ReminderSettings(); prayerAlerts = false; healthConnected = false; goalWeight = null; waterGoal = 2500f; stepGoal = 8000f; sleepGoal = 450f; theme = "garden"
+        setupDone = false; offerAccount = false
     }
 
     var goalWeight by mutableStateOf(prefs.getFloat("goalWeight", 0f).takeIf { it > 0f })
@@ -432,7 +433,6 @@ class Store(context: Context) {
         // Once: earlier versions kept the plan and training days inside "cfg", which is the web app's budget entry.
         life["cfg"]?.let { if (it.has("routineId") || it.has("trainingDays")) quietly { lifePut("cfg", it) } }
         migrateGroceryTicks()
-        seed()
     }
 
     /** Once: earlier versions saved the time a challenge was joined; the web app saves the day. */
@@ -446,7 +446,15 @@ class Store(context: Context) {
         prefs.edit().putBoolean("joinedDays", true).apply()
     }
 
-    private fun seed() { seedSettings(life["hp"] ?: JSONObject())?.let { lifePut("hp", it) } }
+    /** Once: earlier versions fell back to one built-in routine when none was chosen. A phone that relied on it keeps it. */
+    private fun keepOldRoutine() {
+        if (!prefs.contains("planSeeded") || prefs.getBoolean("routineKept", false)) return
+        prefs.edit().putBoolean("routineKept", true).apply()
+        var tr = life["tr"] ?: JSONObject()
+        if (tr.optString("routineId").isBlank()) tr = tr.with("routineId" to "dumbbell-full")
+        if (!tr.has("trainingDays")) tr = tr.with("trainingDays" to JSONArray(listOf(2, 4, 6)))
+        lifePut("tr", tr)
+    }
 
     fun life(key: String): JSONObject? = life[key]
     fun lifeEntries(): Map<String, JSONObject> = life.toSortedMap()
@@ -491,6 +499,7 @@ class Store(context: Context) {
     // Last, so that everything is loaded: run the migration, then note what a longer sync allow-list now covers.
     init {
         migrateJoined()
+        keepOldRoutine()
         runCatching { upgradeSnapshot(this, SyncState(syncDir)) }
     }
 

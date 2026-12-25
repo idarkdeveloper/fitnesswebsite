@@ -84,7 +84,7 @@ class TimelineTest {
 
     /** Put the case's settings, training days, events and habits into an otherwise empty app. */
     private fun setUp(store: Store, c: JSONObject) {
-        store.reset()
+        store.reset(); store.asSample()
         val hp = c.getJSONObject("hp")
         store.changeGoals(steps = hp.getInt("stepGoal").toFloat(), water = hp.optInt("waterGoal", 2500).toFloat())
         for (k in hp.keys()) store.hpSet(k to hp.get(k))

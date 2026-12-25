@@ -56,6 +56,7 @@ import androidx.compose.ui.unit.sp
 import io.github.idarkdeveloper.mizan.data.Content
 import io.github.idarkdeveloper.mizan.data.GoalPlan
 import io.github.idarkdeveloper.mizan.data.goalPlan
+import io.github.idarkdeveloper.mizan.data.Shops
 import io.github.idarkdeveloper.mizan.data.Store
 import io.github.idarkdeveloper.mizan.data.Training
 import io.github.idarkdeveloper.mizan.data.average7
@@ -81,23 +82,20 @@ private fun count(n: Int, one: String) = "$n $one${if (n == 1) "" else "s"}"
 /* ---------- Banners ---------- */
 
 /**
- * The meal plan banner: from the reminder day until Saturday, until something on that week's list is ticked.
- * Returns the text and 0 (this week) or 1 (next week: from Friday).
+ * The meal plan banner: from the reminder day until the last shopping day (after holidays, until shops open again), or until something on that week's list is ticked.
+ * Returns the text and 0 (this week) or 1 (next week).
  */
 internal fun planBanner(store: Store, today: String, now: LocalTime = LocalTime.now()): Pair<String, Int>? {
     val pr = store.reminders.plan
     if (!pr.enabled) return null
     val d = LocalDate.parse(today)
-    val t = d.dayOfWeek.value - 1                                   // Monday = 0
-    val r = (pr.day + 6) % 7
     val at = runCatching { LocalTime.parse(pr.time) }.getOrDefault(LocalTime.of(18, 0))
-    val dueNow = d.dayOfWeek.value % 7 == pr.day && !now.isBefore(at)
-    if (!dueNow && !(t > r && t <= 5)) return null
-    val week = if (t >= 4) 1 else 0
+    val dueNow = d.dayOfWeek.value - 1 == Shops.remindIdx(d, pr.day) && !now.isBefore(at)
+    if (!dueNow && !Shops.stays(d, pr.day)) return null
+    val week = Shops.week(d)
     val start = LocalDate.parse(mondayOfDay(today)).plusWeeks(week.toLong()).toString()
     if (store.grocery.keys().asSequence().any { it.startsWith("$start|") }) return null     // already shopping from the list
-    val whenText = when (t) { 5 -> " Shops are closed tomorrow, so shop today."; 4 -> " Shop tomorrow: shops are closed on Sunday."; else -> "" }
-    return (if (week == 1) "Next week's meal plan is ready." else "This week's meal plan is ready.") + whenText to week
+    return "${if (week == 1) "Next week's" else "This week's"} meal plan is ready. ${Shops.advice(d)}".trim() to week
 }
 
 /** The grocery list of this week (0) or next week (1), opened from the banner; a row's name opens its sheet. */

@@ -83,7 +83,7 @@ fun nextWorkout(now: LocalDateTime, s: ReminderSettings.Daily, trainingDays: Lis
     if (!s.enabled) null else nextFire(now, listOf(timeOf(s.time))) { it.dayOfWeek.value in trainingDays && !trained(it) }
 
 fun nextPlan(now: LocalDateTime, s: ReminderSettings.Plan): LocalDateTime? =
-    if (!s.enabled) null else nextFire(now, listOf(timeOf(s.time))) { it.dayOfWeek.value % 7 == s.day }
+    if (!s.enabled) null else nextFire(now, listOf(timeOf(s.time))) { it.dayOfWeek.value - 1 == Shops.remindIdx(it, s.day) }
 
 /**
  * [reachedToday]: the water goal is already met, so nothing more today. [dry]: inside a fast, so not then. It looks
@@ -125,11 +125,10 @@ fun Store.prayerCallDue(content: Content, day: String, prayer: String, now: Loca
 fun trainText(names: List<String>): String = if (names.isEmpty()) "Today's session is waiting. A few sets is all it takes!"
 else "${if (names.size > 1) "${names.dropLast(1).joinToString(", ")} and ${names.last()}" else names[0]} today. A few sets is all it takes!"
 
-/** From Friday it is about next week's shopping. [day]: 0 = Sunday. */
-fun planTitle(day: Int): String = if ((day + 6) % 7 >= 4) "Groceries for next week" else "This week's groceries"
+/** Once next week's plan is out (Friday, or earlier before a holiday) it is about next week's shopping. */
+fun planTitle(day: LocalDate): String = if (Shops.week(day) == 1) "Groceries for next week" else "This week's groceries"
 
-fun planText(day: Int): String = "${if ((day + 6) % 7 >= 4) "Next week's" else "This week's"} meal plan is ready." +
-    when (day) { 6 -> " Shops are closed tomorrow, so get the groceries today."; 5 -> " Check the grocery list and shop tomorrow."; else -> " Time to get the groceries." }
+fun planText(day: LocalDate): String = "${if (Shops.week(day) == 1) "Next week's" else "This week's"} meal plan is ready. ${Shops.advice(day).ifEmpty { "Time to get the groceries." }}"
 
 fun litresText(ml: Float): String = "%.2f".format(java.util.Locale.UK, ml / 1000f).trimEnd('0').trimEnd('.')
 
@@ -233,7 +232,7 @@ object Reminders {
 
     internal fun plan(context: Context, store: Store) {
         if (!store.reminders.plan.enabled) return
-        val day = LocalDate.now().dayOfWeek.value % 7
+        val day = LocalDate.now()
         post(context, Channel.PLAN_C, planTitle(day), planText(day))
     }
 

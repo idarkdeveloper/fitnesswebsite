@@ -595,7 +595,7 @@ window.PF_MEALS = (function () {
     return [name, serving, Math.max(0, Math.round(kcal / 5) * 5), Math.max(0, Math.round(protein)), ings];
   }
 
-  const PANTRY_NOTE = 'Also check you have: salt, haldi, red chilli powder, jeera, garam masala and tandoori masala (Asia shop, they last for months), plus ginger, garlic, green chillies and fresh coriander (Koriander) from the supermarket. Next week\'s plan comes out on Friday; shops are closed on Sundays, so shop on Saturday. Halal: buy meat with a halal label or from a Turkish or halal butcher; for cheese look for "mikrobielles Lab" or "vegetarisch"; avoid Gelatine (gummies, some desserts and yoghurts) and Alkohol in the ingredients. Scanning a barcode checks this for you.';
+  const PANTRY_NOTE = 'Also check you have: salt, haldi, red chilli powder, jeera, garam masala and tandoori masala (Asia shop, they last for months), plus ginger, garlic, green chillies and fresh coriander (Koriander) from the supermarket. Next week\'s plan comes out on Friday, or earlier before a public holiday; shops are closed on Sundays and public holidays. Halal: buy meat with a halal label or from a Turkish or halal butcher; for cheese look for "mikrobielles Lab" or "vegetarisch"; avoid Gelatine (gummies, some desserts and yoghurts) and Alkohol in the ingredients. Scanning a barcode checks this for you.';
 
   return { NUT, nutFrom, dishNut, SECTIONS, ING, DISH, QUICK, QUICK_DE, QUICK_OUT, QUICK_DRINKS, POOLS, weekPlan, dishGroups, leaveOutList, findLeaveOut, nothingLeft, setDislikes, setBread, PANTRY_NOTE, GROUPS, SWAP, altsFor, swapAmount, dishWith, registerCustom };
 })();

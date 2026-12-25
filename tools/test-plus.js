@@ -14,6 +14,20 @@ const BASE = process.env.BASE || 'http://localhost:8765/index.html';
   await p.goto(BASE); await p.clock.runFor(800);
   const go = async (r) => { await p.evaluate(() => save()); await p.goto(`${BASE}#/${r}`); await p.reload(); await p.clock.runFor(600); };
 
+  // Groceries around Christmas: shops are closed from Friday to Sunday
+  { const q = await (await b.newContext({ timezoneId: 'Europe/Berlin', viewport: { width: 412, height: 900 }, reducedMotion: 'reduce' })).newPage(); q.on('pageerror', (e) => errs.push(e.message));
+    await q.addInitScript(() => localStorage.setItem('pf2_state', JSON.stringify({ setupDone: true })));
+    const at = async (t, route) => { await q.clock.setFixedTime(new Date(t)); await q.goto(`${BASE}#/${route}`); await q.reload(); await q.waitForTimeout(400); };
+    const banner = () => q.evaluate(() => [...document.querySelectorAll('.banner')].map((x) => x.innerText).filter((x) => /meal plan is ready/.test(x)).map((x) => x.split('\n')[0]));
+    await q.clock.install({ time: new Date('2026-12-23T18:30:00') });
+    await at('2026-12-18T18:30:00', 'today'); ok('an ordinary Friday', await banner(), ["Next week's meal plan is ready. Shop tomorrow: shops are closed on Sunday."]);
+    await at('2026-12-23T18:30:00', 'today'); ok('reminder before Christmas', await banner(), ["Next week's meal plan is ready. Shop tomorrow: shops are closed after that until Monday. Many close around 14:00 on 24 December."]);
+    await at('2026-12-25T10:00:00', 'today'); ok('Christmas Day', await banner(), ["Next week's meal plan is ready. Shops are closed until Monday, so shop then."]);
+    await q.click('[data-action="open-groceries"]'); await q.waitForTimeout(300);
+    ok('said on the list too', await q.textContent('.note-box'), 'Shops are closed until Monday, so shop then.');
+    await at('2026-12-28T09:00:00', 'today'); ok('open again on Monday', await banner(), ["This week's meal plan is ready. Shops are open again today."]);
+    await q.context().close(); }
+
   // Dates: Umm al-Qura, with your own shift
   ok('Ramadan 2027', await p.evaluate(() => PF_PLUS.ramadan('2026-12-24')), { start: '2027-02-08', end: '2027-03-08', days: 29 });
   ok('off by default', await p.evaluate(() => PF_PLUS.isFast('2027-02-10')), false);

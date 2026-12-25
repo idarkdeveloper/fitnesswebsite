@@ -71,6 +71,7 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import io.github.idarkdeveloper.mizan.data.Content
+import io.github.idarkdeveloper.mizan.data.Shops
 import io.github.idarkdeveloper.mizan.data.Store
 
 private data class Tab(val label: String, val icon: ImageVector)
@@ -105,7 +106,7 @@ fun MizanApp(store: Store, content: Content, open: String? = null, onOpened: () 
     LaunchedEffect(open) {
         when (open) {
             null -> return@LaunchedEffect
-            "plan" -> { nextWeek = java.time.LocalDate.now().dayOfWeek.value >= 5; tab = 2 }      // from Friday it is about next week
+            "plan" -> { nextWeek = Shops.week(java.time.LocalDate.now()) == 1; tab = 2 }      // from Friday, or earlier before a holiday
             "prayers" -> { path = "more/prayers"; tab = 5 }
             "account" -> { path = "more/profile/account"; tab = 5 }
             else -> tab = 0

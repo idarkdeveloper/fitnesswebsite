@@ -61,6 +61,7 @@ import io.github.idarkdeveloper.mizan.data.FastTimes
 import io.github.idarkdeveloper.mizan.data.fastTimes
 import io.github.idarkdeveloper.mizan.data.rtClock
 import io.github.idarkdeveloper.mizan.data.PlannedMeal
+import io.github.idarkdeveloper.mizan.data.Shops
 import io.github.idarkdeveloper.mizan.data.ShiftInfo
 import io.github.idarkdeveloper.mizan.data.Store
 import io.github.idarkdeveloper.mizan.data.breadKind
@@ -95,7 +96,7 @@ internal fun MealPage(scroll: ScrollState = rememberScrollState(), content: @Com
 fun MealsScreen(store: Store, content: Content, nextWeek: Boolean = false, onRoutine: () -> Unit = {}) {
     val today = todayKey(); val ti = LocalDate.parse(today).dayOfWeek.value - 1
     var tab by rememberSaveable { mutableIntStateOf(0) }            // 0 = Meals, 1 = Grocery
-    var weekPick by rememberSaveable { mutableIntStateOf(if (nextWeek) 1 else -1) }      // -1 = automatic: the Grocery tab shows next week from Friday
+    var weekPick by rememberSaveable { mutableIntStateOf(if (nextWeek) 1 else -1) }      // -1 = automatic: the Grocery tab shows next week once its plan is out
     var picked by rememberSaveable { mutableIntStateOf(-1) }        // the day of the week on screen, -1 = the usual one
     var inner by rememberSaveable { mutableStateOf<String?>(null) } // null, "shift", "dislikes", "recipe|<dish>|<portions>" or "item|<ingredient>|<need>"
     var logPick by rememberSaveable { mutableStateOf<String?>(null) }   // the day of the food log on screen, null = today
@@ -112,7 +113,7 @@ fun MealsScreen(store: Store, content: Content, nextWeek: Boolean = false, onRou
         return
     }
 
-    val week = if (weekPick >= 0) weekPick else if (tab == 1 && ti >= 4) 1 else 0
+    val week = if (weekPick >= 0) weekPick else if (tab == 1) Shops.week(LocalDate.parse(today)) else 0
     val start = LocalDate.parse(mondayOfDay(today)).plusWeeks(week.toLong()).toString()
 
     val v = inner
@@ -141,7 +142,7 @@ fun MealsScreen(store: Store, content: Content, nextWeek: Boolean = false, onRou
             if (tab != i) picked = -1
             tab = i
         }
-        SlidingSegmented(listOf("This week", if (ti >= 4) "Next week · ready" else "Next week"), week, Role.RadioButton) { weekPick = it; picked = -1 }
+        SlidingSegmented(listOf("This week", if (Shops.week(LocalDate.parse(today)) == 1) "Next week · ready" else "Next week"), week, Role.RadioButton) { weekPick = it; picked = -1 }
         if (tab == 1) GroceryList(store, content, start, week == 1, grocery) { ing, need -> inner = "item|$ing|$need" }
         else {
             if (week == 0) {

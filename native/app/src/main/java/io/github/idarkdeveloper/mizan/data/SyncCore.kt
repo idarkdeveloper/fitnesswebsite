@@ -158,6 +158,11 @@ object SyncCore {
 
     /* ---------- Merge ---------- */
 
+    /** Has anything been logged or written here? Settings and the starter foods every device gets don't count. */
+    fun hasEntries(d: JSONObject): Boolean =
+        listOf("workouts", "levels", "current", "joined", "meals", "hlog", "stock", "grocery", "careshop", "videos").any { k -> ((d.opt(k) as? JSONArray)?.length() ?: (d.opt(k) as? JSONObject)?.length() ?: 0) > 0 } ||
+            d.optJSONObject("life")?.keys()?.asSequence()?.any { it != "cfg" } == true
+
     data class Merged(val doc: JSONObject, val lostLocal: Boolean)
 
     private fun gen(doc: JSONObject) = doc.optLong("gen")
@@ -171,9 +176,7 @@ object SyncCore {
         val ld = local.optJSONObject("data") ?: JSONObject()
         if (gen(local) != gen(remote)) {
             if (gen(remote) > gen(local)) {
-                val lost = (ld.optJSONArray("workouts")?.length() ?: 0) > 0 || (ld.optJSONObject("levels")?.length() ?: 0) > 0 ||
-                    (ld.optJSONArray("meals")?.length() ?: 0) > 0 || (ld.optJSONObject("hlog")?.length() ?: 0) > 0
-                return Merged(copyObj(remote), lost)
+                return Merged(copyObj(remote), hasEntries(ld))
             }
             return Merged(copyObj(local), false)
         }

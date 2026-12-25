@@ -28,6 +28,7 @@ The site address used below is `https://idarkdeveloper.github.io/fitnesswebsite/
    insert into public.allowed_emails values ('you@example.com');
    ```
    Only emails in this list can sync. Everyone else who signs in sees nothing and can't write anything.
+4. Run the whole of [`supabase/0003_history.sql`](../supabase/0003_history.sql) the same way. It keeps older cloud copies. (Skip `0002`: it is only for projects set up before 0001 was changed.)
 
 ## 3. Allow the site to receive sign-ins
 
@@ -100,5 +101,24 @@ After sending a link, the app shows a code box. The link and the code both work,
   - Click **Restore project** in the Supabase dashboard; nothing is lost.
   - Using the app at least weekly keeps it awake.
 - **Email links:** Supabase's built-in email service sends only a few emails per hour. That's fine for one person; if you hit the limit, use Google or wait an hour.
-- **Deleting:** **Profile → Delete cloud data** removes your synced copy. To also remove the account, delete the user in **Authentication → Users**.
+- **Deleting:** **Profile → Delete cloud data** removes your synced copy and all its older copies. Other devices don't put it back; to upload again, sign out and sign in on one of them. To also remove the account, delete the user in **Authentication → Users**.
 - **Tests:** `node tools/test-merge.js` checks the merge rules. `tools/test-sync-browser.js` runs two simulated devices against a fake cloud; it needs Playwright.
+
+## Bring back an older cloud copy
+
+The database keeps the last 20 copies, plus the last copy of each day for 30 days. Use this when something went wrong and synced to every device.
+
+1. In **SQL Editor**, list what there is:
+   ```sql
+   select version, saved_at, jsonb_array_length(doc->'data'->'workouts') as workouts, pg_column_size(doc) as bytes
+   from private.sync_doc_history order by version desc;
+   ```
+2. Put one back, with its version number in place of `123`:
+   ```sql
+   update public.sync_doc d
+   set doc = jsonb_set(h.doc, '{gen}', to_jsonb((d.doc->>'gen')::int + 1))
+   from private.sync_doc_history h
+   where h.user_id = d.user_id and h.version = 123;
+   ```
+   Raising `gen` makes this copy win on every device, like a reset. Without it, each device would merge its own copy back in.
+3. Open the app on each device. What was there before is kept as a backup under **Profile → Account**. The copy you replaced is in the list too, so this can be undone.

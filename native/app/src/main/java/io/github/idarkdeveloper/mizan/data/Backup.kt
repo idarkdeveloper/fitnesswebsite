@@ -116,10 +116,6 @@ fun Store.bringBack(text: String): Int? {
     fun size() = logEntries().size + lifeEntries().size + mealLog.size + savedFoods.size
     val before = size()
     mergeBackup(file)
-    // the planner: journal, calendar, habits, goals, books, money, notes
-    file.optJSONObject("life")?.let { l ->
-        for (k in l.keys()) if (syncedLifeKey(k) && life(k) == null) l.optJSONObject(k)?.let { lifePut(k, if (k == "cfg") it.with("routineId" to null, "trainingDays" to null) else copyOf(it)) }
-    }
     return size() - before
 }
 
@@ -149,6 +145,14 @@ fun Store.mergeBackup(file: JSONObject) {
     val ids = mealLog.map { it.str("id") }.toSet()
     val meals = file.optJSONArray("meals")?.let { a -> (0 until a.length()).mapNotNull { a.optJSONObject(it) } }.orEmpty()
         .filter { it.str("id").isNotEmpty() && it.str("id") !in ids && !it.optDouble("kcal").isNaN() }
+    // the planner: journal, calendar, habits, goals, books, money, notes
+    file.optJSONObject("life")?.let { l ->
+        for (k in l.keys()) if (syncedLifeKey(k) && life(k) == null) l.optJSONObject(k)?.let { lifePut(k, if (k == "cfg") it.with("routineId" to null, "trainingDays" to null) else copyOf(it)) }
+    }
+    addMissing("videos", file.optJSONObject("videos"))
+    file.optJSONObject("grocery")?.let { g -> for (k in g.keys()) if (!grocery.has(k)) groceryPut(k, g.get(k)) }
+    file.optJSONObject("stock")?.let { s -> for (k in s.keys()) if (!stock.has(k)) s.optJSONObject(k)?.let { stockPut(k, copyOf(it)) } }
+    file.optJSONObject("careshop")?.let { s -> for (k in s.keys()) if (!careshop.has(k)) careshopPut(k, s.opt(k).let { it != JSONObject.NULL && it != 0 && it != false }) }
     if (meals.isNotEmpty()) changeMealLog((mealLog + meals).sortedBy { it.str("at") })
     file.optJSONObject("hlog")?.let { h ->
         for (k in h.keys()) {

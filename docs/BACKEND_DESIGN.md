@@ -114,6 +114,10 @@ The client makes two calls:
 - Turn off "Allow new signups" once the owner's account exists.
 - The allowlist policy is the real guarantee: a stranger who manages to sign in still gets 0 rows and cannot write anything.
 
+### 2.3 Older copies
+
+`supabase/0003_history.sql`: a trigger keeps every replaced document in `private.sync_doc_history`: the last 20, plus the last of each day for 30 days. Clients can't reach it. It is deleted with the cloud copy. Restoring: `SUPABASE_SETUP.md`.
+
 ## 3. The synced document and merge rules
 
 ### 3.1 Shape
@@ -206,7 +210,7 @@ Each run downloads, merges, uploads if anything changed, and updates the status 
 
 **Account guard (decision 5):** if a different user signs in on a device that already has data, the app offers a backup download, then clears local data and pulls the new account's document.
 
-**First sign-in:** if the cloud has no document, upload the local one. If it has one, merge as usual. Existing local history is never thrown away.
+**First sign-in:** if the cloud has no document, upload the local one. A device that has synced before treats a missing document as deleted on purpose: it uploads nothing until you sign out and in again. If it has one, merge as usual. Existing local history is never thrown away.
 
 ## 5. Failure modes
 

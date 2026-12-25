@@ -54,6 +54,8 @@ add('no remote yet, future stamp', doc(rich, { stamps: { restSeconds: '2099-01-0
 add('no local', null, doc(rich), NOW);
 add('remote is a newer generation', doc(rich), doc({}, { gen: 1 }), NOW);
 add('local is a newer generation', doc({}, { gen: 2 }), doc(rich, { gen: 1 }), NOW);
+add('remote is a newer generation, only a journal entry here', doc({ life: { 'j:2026-12-22': { text: 'x' } } }), doc({}, { gen: 1 }), NOW);
+add('remote is a newer generation, only settings here', doc({ life: { cfg: { budget: 1 } }, foods: rich.foods }), doc({}, { gen: 1 }), NOW);
 add('newer generation, empty local', doc(), doc(rich, { gen: 3 }), NOW);
 for (const [label, ls, rs] of [['local newer', at(9), at(8)], ['remote newer', at(8), at(9)], ['equal', at(8), at(8)], ['only local', at(8), null], ['only remote', null, at(8)],
   ['neither', null, null], ['local far future', '2099-05-01T00:00:00.000Z', at(8)], ['both far future', '2099-05-01T00:00:00.000Z', '2098-01-01T00:00:00.000Z'],

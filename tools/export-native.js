@@ -94,7 +94,7 @@ const faq = literal('FAQ').map(([q, a]) => [q, q === 'Where is my data stored?' 
 let privacy = [...appJs.match(/function privacySheet\(\) \{[\s\S]*?\n\}/)[0].matchAll(/<p><strong>(.*?)<\/strong> (.*?)<\/p>/g)].map((m) => [m[1].replace(/\.$/, ''), m[2]]);
 const rules = { Privacy: [["in your browser's local storage", 'on this phone'], ['Clearing your browser data', "Clearing the app's storage"]],
   'Cloud sync (optional)': [['Your email field, reminders and anything else on this device are never uploaded.', 'This app uploads your changes only while syncing is switched on. The email field on your profile is never uploaded.'],
-    ['Delete cloud data removes it.', 'Delete cloud data, on the Mizan website, removes it.']] };
+    ['Delete cloud data removes them all.', 'Delete cloud data, on the Mizan website, removes it.']] };
 privacy = privacy.map(([t, a]) => [t, (rules[t] || []).reduce((x, [from, to]) => reword(x, from, to), a)]);
 privacy.splice(2, 0, ['Health Connect', 'Only if you connect it, this app reads your steps, sleep and weight from Health Connect and puts them in your daily log. It never writes to Health Connect.']);
 const help = { faq, privacy };

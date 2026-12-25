@@ -289,4 +289,26 @@ test('importing a backup merges health data without overwriting local values', (
   assert.deepStrictEqual(out.meals.map((m) => m.id), ['b', 'a']);
 });
 
+test('a reset elsewhere says so when only a journal entry, a product or a grocery tick is lost', () => {
+  for (const [k, v] of [['life', { 'j|2026-11-07': { t: 'x' } }], ['stock', { a: { name: 'Soap' } }], ['grocery', { '2026-11-02|dal': 1 }]]) {
+    const c = cloud(); const a = device(); const b = device(); sync(a, c); sync(b, c);
+    edit(b, (s) => { s[k] = v; }); reset(a); sync(a, c);
+    assert.strictEqual(sync(b, c).lostLocal, true, k);
+  }
+  const c = cloud(); const a = device(); const b = device(); sync(a, c);
+  edit(b, (s) => { s.foods = { roti: { name: 'Roti', kcal: 90 } }; s.life = { cfg: { x: 1 } }; }); reset(a); sync(a, c);
+  assert.strictEqual(sync(b, c).lostLocal, false, 'settings and starter foods only');
+});
+
+test('importing a backup brings back journal, groceries, care products and videos; what is here wins', () => {
+  const s = hbase(); s.life = { 'j|1': { t: 'here' } }; s.stock = { a: { left: 5 } };
+  const file = hbase(); file.life = { 'j|1': { t: 'file' }, 'j|2': { t: 'file' } }; file.stock = { a: { left: 9 }, b: { left: 1 } };
+  file.grocery = { 'w|dal': 1 }; file.careshop = { p: 1 }; file.videos = { squats: 'abc' };
+  const out = C.mergeImport(s, file);
+  assert.deepStrictEqual(out.life, { 'j|1': { t: 'here' }, 'j|2': { t: 'file' } });
+  assert.deepStrictEqual(out.stock, { a: { left: 5 }, b: { left: 1 } });
+  assert.deepStrictEqual([out.grocery, out.careshop, out.videos], [{ 'w|dal': 1 }, { p: 1 }, { squats: 'abc' }]);
+  assert.strictEqual(C.stable(C.mergeImport(out, file)), C.stable(out));
+});
+
 console.log(`\n${passed} passed${process.exitCode ? ', some FAILED' : ''}`);

@@ -98,6 +98,7 @@ const ids = (page) => page.evaluate(() => window.PF_APP.getState().workouts.map(
   // Import while signed in merges.
   const file = { workouts: [{ id: 'f1', at: '2026-01-01T10:00:00Z', routineName: 'Old', entries: [] }], levels: { squats: 1, lunges: 2 }, profile: { theme: 'dark' } };
   await phone.setInputFiles('#importFile', { name: 'backup.json', mimeType: 'application/json', buffer: Buffer.from(JSON.stringify(file)) });
+  await phone.click('[data-action="confirm-ok"]');
   await phone.waitForFunction(() => window.PF_APP.getState().workouts.some((w) => w.id === 'f1'));
   assert.strictEqual(await phone.evaluate(() => window.PF_APP.getState().profile.theme), 'light');
   assert.strictEqual(await phone.evaluate(() => window.PF_APP.getState().levels.squats), 3);
@@ -119,7 +120,7 @@ const ids = (page) => page.evaluate(() => window.PF_APP.getState().workouts.map(
 
   // Reset on the phone beats unsynced work on the laptop, which gets a backup.
   await addWorkout(laptop, 'l3', 'lunges', 1);       // not synced yet
-  await phone.click('button[data-action="reset"]');
+  await phone.click('button[data-action="reset"]'); await phone.click('[data-action="confirm-ok"]');
   await sync(phone); await sync(laptop);
   assert.deepStrictEqual(await ids(laptop), []);
   assert.deepStrictEqual(await laptop.evaluate(() => window.PF_APP.getState().levels), {});
@@ -142,6 +143,46 @@ const ids = (page) => page.evaluate(() => window.PF_APP.getState().workouts.map(
   await plain.waitForSelector('text=Stored on this device');
   assert.deepStrictEqual(errs, []);
   step('without sync settings the app runs fully local');
+
+  // Deleting the cloud copy on one device: the other must not put it back until it signs in again.
+  cloud.doc = null; cloud.version = 0;
+  const own = await device(browser, 'own', errors); const other = await device(browser, 'other', errors);
+  await addWorkout(own, 'd1', 'squats', 1); await sync(own); await sync(other);
+  await own.evaluate(() => window.PFSync.deleteCloud());
+  await other.evaluate(() => window.PFSync.syncNow());
+  await other.waitForFunction(() => /was deleted/.test(window.PFSync.status().detail));
+  assert.strictEqual(cloud.doc, null); assert.deepStrictEqual(await ids(other), ['d1']);
+  await other.evaluate(async () => { const a = window.__PF_SYNC_ADAPTER__, u = a._user; await window.PFSync.signOut(); a._user = u; a._onAuth(u); });
+  await other.waitForFunction(() => window.PFSync.status().state === 'ok');
+  assert.ok(cloud.doc, 'signing in again uploads');
+  step('a deleted cloud copy stays deleted until you sign in again');
+
+  // No room for the backup before a reset: nothing is replaced until it has been downloaded.
+  cloud.doc = { ...cloud.doc, gen: cloud.doc.gen + 1, data: { ...cloud.doc.data, workouts: [], levels: {} }, stamps: {}, deleted: {} }; cloud.version++;
+  await other.evaluate(() => {
+    const set = Storage.prototype.setItem;
+    Storage.prototype.setItem = function (k, v) { if (k === 'pf2_sync_recovery') throw new DOMException('full', 'QuotaExceededError'); return set.call(this, k, v); };
+    window.__yes = window.confirm; window.confirm = () => false; window.PFSync.syncNow();
+  });
+  await other.waitForFunction(() => /keeps its data/.test(window.PFSync.status().detail));
+  assert.deepStrictEqual(await ids(other), ['d1']);
+  const saved = other.waitForEvent('download');
+  await other.evaluate(() => { window.confirm = () => true; window.PFSync.syncNow(); });
+  assert.match((await saved).suggestedFilename(), /^mizan-before-reset/);
+  await other.waitForFunction(() => window.PF_APP.getState().workouts.length === 0);
+  step('without room for a backup, a reset elsewhere waits until it is downloaded');
+
+  // Another account on a device that holds only a journal entry: backed up, never mixed in.
+  cloud.doc = null; cloud.version = 0;
+  const shared = await device(browser, 'shared', errors); await sync(shared);
+  await shared.evaluate(() => { window.PF_APP.getState().life['j|2026-12-24'] = { t: 'account one' }; window.save(); }); await sync(shared);
+  cloud.doc = null; cloud.version = 0;
+  const kept = shared.waitForEvent('download');
+  await shared.evaluate(() => { const a = window.__PF_SYNC_ADAPTER__; a._user = { id: 'owner-2', email: 'two@example.com' }; a._onAuth(a._user); });
+  await kept; await shared.waitForFunction(() => window.PFSync.status().state === 'ok');
+  assert.ok(cloud.doc && !JSON.stringify(cloud.doc).includes('account one'));
+  step('a different account never gets the journal of the first one');
+  assert.deepStrictEqual(errors, []);
 
   await browser.close();
   console.log(`\nall browser checks passed (cloud version ${cloud.version}, uploads ${cloud.puts})`);

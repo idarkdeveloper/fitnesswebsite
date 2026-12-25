@@ -89,6 +89,14 @@
     }
   }
 
+  /** Has anything been logged or written here? Settings and the starter foods every device gets don't count. */
+  function hasEntries(data) {
+    const d = data || {};
+    const some = (v) => (Array.isArray(v) ? v.length : isObj(v) ? Object.keys(v).length : 0) > 0;
+    return ['workouts', 'levels', 'current', 'joined', 'meals', 'hlog', 'stock', 'grocery', 'careshop', 'videos'].some((k) => some(d[k]))
+      || Object.keys(d.life || {}).some((k) => k !== 'cfg');
+  }
+
   /** What the device remembers to detect changes between saves. */
   function snapshot(state) {
     const d = pick(state);
@@ -169,10 +177,7 @@
     if (!local) return { doc: clone(remote), lostLocal: false };
     if (local.gen !== remote.gen) {
       if (remote.gen > local.gen) {
-        const ld = local.data || {};
-        const lostLocal = (ld.workouts || []).length > 0 || Object.keys(ld.levels || {}).length > 0
-          || (ld.meals || []).length > 0 || Object.keys(ld.hlog || {}).length > 0;
-        return { doc: clone(remote), lostLocal };
+        return { doc: clone(remote), lostLocal: hasEntries(local.data) };
       }
       return { doc: clone(local), lostLocal: false };
     }
@@ -229,6 +234,7 @@
    * Import a backup file while signed in: merge, don't replace.
    * Workouts are combined, levels take the max, started categories and joined ladders
    * missing locally are added; local settings win.
+   * So are the journal and planner, groceries, care products and your own videos.
    */
   function mergeImport(state, fileState) {
     const cur = pick(state);
@@ -247,7 +253,8 @@
     const hlog = { ...Object.fromEntries(Object.entries(file.hlog).filter(([, v]) => Number.isFinite(v))), ...cur.hlog };
     const hprofile = { ...file.hprofile, ...cur.hprofile };
     const foods = { ...file.foods, ...cur.foods };
-    return { ...clone(state), workouts, levels, current, joined, meals, hlog, hprofile, foods };
+    const rest = Object.fromEntries(['life', 'grocery', 'stock', 'careshop', 'videos'].map((k) => [k, { ...file[k], ...cur[k] }]));
+    return { ...clone(state), workouts, levels, current, joined, meals, hlog, hprofile, foods, ...rest };
   }
 
   /** Put a merged document's data back into full app state, keeping device-local fields. */
@@ -272,7 +279,7 @@
     return { gen: doc.gen, stamps: clone(doc.stamps || {}), deleted: clone(doc.deleted || {}), snap: snapshot(state) };
   }
 
-  const api = { SCHEMA, pick, registers, snapshot, emptyMeta, noteSave, noteReset, toDoc, validateDoc, merge, mergeImport, applyDoc, metaFromDoc, stable };
+  const api = { SCHEMA, pick, hasEntries, registers, snapshot, emptyMeta, noteSave, noteReset, toDoc, validateDoc, merge, mergeImport, applyDoc, metaFromDoc, stable };
   if (typeof module === 'object' && module.exports) module.exports = api;
   else root.PFSyncCore = api;
 })(typeof window !== 'undefined' ? window : globalThis);

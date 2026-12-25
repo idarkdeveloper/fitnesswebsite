@@ -131,8 +131,13 @@
     timer = setTimeout(run, ms);
   }
 
-  function saveRecovery(state, reason) {
-    try { localStorage.setItem(RECOVERY_KEY, JSON.stringify({ at: nowIso(), reason, state })); } catch { /* ignore */ }
+  let declined = false;   // said no to downloading the backup below; "Sync now" asks again
+  /** Keep what a reset elsewhere is about to replace. True once it is safe: kept here, or downloaded when there is no room. */
+  function keepBeforeReset(app, state) {
+    try { localStorage.setItem(RECOVERY_KEY, JSON.stringify({ at: nowIso(), reason: 'reset-elsewhere', state })); return 'kept'; } catch { /* no room */ }
+    if (declined || !confirm('Progress was reset on another device, but this device has no room to keep a backup. Download what this device had, then continue?')) { declined = true; return ''; }
+    app.downloadJson(state, 'mizan-before-reset');
+    return 'downloaded';
   }
 
   async function run() {
@@ -148,16 +153,22 @@
           const bad = C.validateDoc(rdoc);
           if (bad) { setStatus('error', `Couldn't read cloud data (${bad}). Your data on this device is unchanged.`); return; }
         }
+        if (!rdoc && store.version != null) {
+          // This device has synced before, so the copy was deleted on purpose: don't put it back.
+          setStatus('error', "Your cloud copy was deleted, so nothing was uploaded. To upload this device's data, sign out and sign in again.");
+          return;
+        }
         // From here to setState there is no await, so no local edit can slip in between.
         const app = APP();
         const state = app.getState();
         const { doc, lostLocal } = C.merge(C.toDoc(state, store.meta), rdoc, nowIso());
-        if (lostLocal) saveRecovery(state, 'reset-elsewhere');
+        const kept = lostLocal && keepBeforeReset(app, state);
+        if (lostLocal && !kept) { setStatus('error', 'Progress was reset on another device. This device keeps its data until you download it: tap to sync again.'); return; }
         const next = C.applyDoc(state, doc);
         store.meta = C.metaFromDoc(doc, next);
         persist();
         if (C.stable(C.pick(next)) !== C.stable(C.pick(state))) app.setState(next);
-        if (lostLocal) app.toast('Progress was reset on another device. Profile → Account has a backup of this device.');
+        if (lostLocal) app.toast(kept === 'kept' ? 'Progress was reset on another device. Profile → Account has a backup of this device.' : 'Progress was reset on another device. This device\'s data was downloaded.');
 
         if (!rdoc || C.stable(doc) !== C.stable(rdoc)) {
           const res = await adapter.putDoc(doc, remote ? remote.version : null);
@@ -187,11 +198,6 @@
   }
 
   /* ---------- sign-in, account guard ---------- */
-  function hasLocalData(state) {
-    const d = C.pick(state);
-    return d.workouts.length > 0 || Object.keys(d.levels).length > 0 || Object.keys(d.current).length > 0;
-  }
-
   function onUser(user) {
     const prev = status.user;
     status.user = user;
@@ -202,7 +208,7 @@
       return;
     }
     const app = APP();
-    if (store.owner && store.owner !== user.id && hasLocalData(app.getState())) {
+    if (store.owner && store.owner !== user.id && C.hasEntries(app.getState())) {
       // A different account on this device: back up local data, then start fresh (decision 5).
       const ok = confirm('This device has data from a different account. Download it as a backup and start fresh for this account?');
       if (!ok) { api.signOut(); return; }
@@ -237,7 +243,7 @@
     },
     mergeImport: (state, file) => C.mergeImport(state, file),
 
-    syncNow() { schedule(0); },
+    syncNow() { declined = false; schedule(0); },
     async signInGoogle() {
       try { await adapter.signInGoogle(); } catch (e) { APP().toast('Sign-in failed: ' + (e.message || 'try again')); }
     },
@@ -257,6 +263,7 @@
     },
     async signOut() {
       try { await adapter.signOut(); } catch { /* still signed out locally */ }
+      store.version = null; persist();                     // signing in again starts over, also after the cloud copy was deleted
       onUser(null);
     },
     /** Delete the cloud copy and sign out. Data on this device stays. */

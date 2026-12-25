@@ -5,7 +5,7 @@ name: Design QA
 
 on:
   pull_request:
-    paths: ['*.html', '*.js', '*.css', 'tools/design-qa.js', '.github/workflows/design-qa.yml']
+    paths: ['*.html', '*.js', '*.css', 'tools/*.js', '.github/workflows/design-qa.yml']
   workflow_dispatch:
 
 permissions:
@@ -33,7 +33,7 @@ jobs:
           for i in $(seq 1 20); do curl -sf http://localhost:8765/ >/dev/null && break; sleep 0.5; done
 
       - name: Test sync merging, fasting, report, records and photos
-        run: node tools/test-merge.js && node tools/test-plus.js
+        run: node tools/test-merge.js && node tools/test-plus.js && node tools/test-sync-browser.js http://localhost:8765/
 
       - name: Run design QA
         run: node tools/design-qa.js http://localhost:8765/ design-qa

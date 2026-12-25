@@ -264,6 +264,14 @@ class TodayParityTest {
         store.set(day(2), "neck", 41f); store.set(day(2), "hips", null); store.lifePut("wo:w1", null); store.lifePut("lv", obj("wall-pushups" to 3))
         store.mergeBackup(read)
         assertEquals(41f, store.get(day(2), "neck")); assertEquals(118f, store.get(day(2), "hips")); assertNotNull(store.life("wo:w1")); assertEquals(3, store.life("lv")!!.getInt("wall-pushups"))
+        // so are the planner, groceries, care products and your own videos
+        store.lifePut("j:$today", obj("text" to "Mine")); store.stockPut("s1", obj("name" to "Soap", "left" to 5))
+        store.mergeBackup(org.json.JSONObject(read.toString()).put("life", obj("j:$today" to obj("text" to "File"), "j:2026-01-02" to obj("text" to "Old day")))
+            .put("stock", obj("s1" to obj("name" to "Soap", "left" to 9), "s2" to obj("name" to "Cream", "left" to 1))).put("grocery", obj("2026-01-05|dal" to 1))
+            .put("careshop", obj("p1" to 1)).put("videos", obj("squats" to "abcdefghijk")))
+        assertEquals("Mine", store.life("j:$today")!!.getString("text")); assertEquals("Old day", store.life("j:2026-01-02")!!.getString("text"))
+        assertEquals(5, store.stock.getJSONObject("s1").getInt("left")); assertEquals(1, store.stock.getJSONObject("s2").getInt("left"))
+        assertEquals(1, store.grocery.getInt("2026-01-05|dal")); assertEquals(true, store.careshop.has("p1")); assertEquals("abcdefghijk", store.life("videos")!!.getString("squats"))
 
         // a backup of this app's earlier shape still loads
         val old = readBackup(org.json.JSONObject().put("app", "mizan-native").put("name", "Old").put("log", obj("2026-12-01|weight" to 101.5))

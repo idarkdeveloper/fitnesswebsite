@@ -1609,7 +1609,7 @@ function hset(day, f, v) {
 }
 const hp = () => state.hprofile;
 /** One-time: the owner said the week of Mon 23 Nov 2026 is an evening shift (shifts alternate weekly). */
-/** Ingredients you don't eat, from hprofile.dislikes ("cabbage,okra"); the meal plan leaves out dishes with them. */
+/** What you don't eat, from hprofile.dislikes: ingredients ("okra") and whole dishes ("dish:lemonrice"). The meal plan leaves them out. */
 const dislikes = () => String(hp().dislikes || '').split(',').filter(Boolean);
 const applyDislikes = () => {
   if (!window.PF_MEALS || !window.PF_MEALS.setDislikes) return;
@@ -3934,13 +3934,24 @@ function daysText(days) {
 }
 /** Vegetables and proteins the plan can leave out. Leaving one out swaps in other dishes for the rest of the plan. */
 const DISLIKE_NAMES = { tea: 'Tea and chai' };
+const dislikeName = (x) => DISLIKE_NAMES[x] || (x.startsWith('dish:') ? (window.PF_MEALS.DISH[x.slice(5)] || [x.slice(5)])[0] : ingShort(x));
+let dislikeTab = 'food';
 function dislikeSheet() {
   const M = window.PF_MEALS, dl = dislikes();
   const used = new Set(Object.values(M.DISH).flatMap((d) => Object.keys(d[4])));
   const pick = (g) => M.GROUPS[g].filter((x) => used.has(x) && M.ING[x]);
-  const chips = (list) => list.map((x) => `<button class="chip ${dl.includes(x) ? 'on' : ''}" aria-pressed="${dl.includes(x)}" data-action="dislike-toggle" data-ing="${x}">${dl.includes(x) ? 'Not for me: ' : ''}${esc(DISLIKE_NAMES[x] || ingShort(x))}</button>`).join('');
-  openSheet("Foods you don't eat", `
-    <p class="small muted m-0">Tap what you don't eat. Plans, recipes and the grocery list leave out every dish with it and pick others. Tap again to bring it back.</p>
+  const chips = (list) => list.map((x) => `<button class="chip ${dl.includes(x) ? 'on' : ''}" aria-pressed="${dl.includes(x)}" data-action="dislike-toggle" data-ing="${x}">${dl.includes(x) ? 'Not for me: ' : ''}${esc(dislikeName(x))}</button>`).join('');
+  const tabs = `<div class="segmented" role="tablist" aria-label="What to leave out" style="--n:2;--i:${dislikeTab === 'food' ? 0 : 1}">
+      ${[['food', 'Ingredients'], ['dish', 'Dishes']].map(([k, n]) => `<button role="tab" aria-selected="${dislikeTab === k}" class="${dislikeTab === k ? 'on' : ''}" data-action="dislike-tab" data-tab="${k}">${n}</button>`).join('')}
+    </div>`;
+  if (dislikeTab === 'dish') {
+    openSheet("Foods you don't eat", `${tabs}
+      <p class="small muted m-0 mt-3">Tap a dish you don't want, like lemon rice. Only the meals with it change; the rest of your week stays. Tap again to bring it back.</p>
+      ${M.dishGroups().map(([title, ids]) => `<h3 class="sheet-sub">${title}</h3><div class="chips">${chips(ids.map((id) => 'dish:' + id))}</div>`).join('')}`);
+    return;
+  }
+  openSheet("Foods you don't eat", `${tabs}
+    <p class="small muted m-0 mt-3">Tap what you don't eat. Plans, recipes and the grocery list leave out every dish with it and pick others. Tap again to bring it back.</p>
     <h3 class="sheet-sub">Vegetables</h3><div class="chips">${chips(pick('veg'))}</div>
     <h3 class="sheet-sub">Protein</h3><div class="chips">${chips(pick('protein'))}</div>
     <h3 class="sheet-sub">Drinks</h3><div class="chips">${chips(['tea'])}</div>
@@ -4293,7 +4304,7 @@ VIEWS.plan = () => {
         ${icon('timer')}<span class="grow"><b>${wsh ? `${SHIFTS[wsh].name}, ${SHIFTS[wsh].hours}` : 'No shift this week'}</b><span class="d-block small muted">${wsh ? `${daysText(shiftWorkDays())} · meals timed around it` : 'Working shifts? Set them and meals are timed around them'}</span></span>${icon('chevR')}</button>`;
     const dl = dislikes();
     const dislikeRow = `<button class="card flat soft shift-row mt-2" data-action="dislike-sheet">
-        ${icon('x')}<span class="grow"><b>Foods you don't eat</b><span class="d-block small muted">${dl.length ? esc(dl.map((x) => DISLIKE_NAMES[x] || ingShort(x)).join(', ')) + ' · left out of the plan' : 'None. Tap to leave something out'}${hp().bread === 'durum' ? ' · Dürüm instead of roti' : ''}</span></span>${icon('chevR')}</button>`;
+        ${icon('x')}<span class="grow"><b>Foods you don't eat</b><span class="d-block small muted">${dl.length ? esc(dl.map(dislikeName).join(', ')) + ' · left out of the plan' : 'None. Tap to leave something out'}${hp().bread === 'durum' ? ' · Dürüm instead of roti' : ''}</span></span>${icon('chevR')}</button>`;
     body = `
       ${wkOff ? '' : mealDayPanel()}
       <h2 class="h2 mv-h">Meal plan</h2>
@@ -4387,10 +4398,15 @@ const PLAN_ACTIONS = {
   'shift-sheet': (el) => shiftSheet(el.dataset.wk),
   'dislike-sheet': () => dislikeSheet(),
   'bread-set': (el) => { hp().bread = el.dataset.k; applyDislikes(); save(); rerender(); dislikeSheet(); },
+  'dislike-tab': (el) => { dislikeTab = el.dataset.tab; dislikeSheet(); },
   'dislike-toggle': (el) => {
     const ing = el.dataset.ing, cur = dislikes();
     hp().dislikes = (cur.includes(ing) ? cur.filter((x) => x !== ing) : [...cur, ing]).join(',');
+    const dlg = $('#layer dialog.sheet'), top = dlg ? dlg.scrollTop : 0;
     applyDislikes(); save(); rerender(); dislikeSheet();
+    const chip = $(`#sheetBody [data-ing="${ing}"]`);          // the list is long: stay where you tapped
+    if (chip) chip.focus({ preventScroll: true });
+    if (dlg) dlg.scrollTop = top;
   },
   'shift-set': (el) => {
     const wk = el.dataset.wk;

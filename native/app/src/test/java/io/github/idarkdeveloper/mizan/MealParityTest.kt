@@ -11,6 +11,8 @@ import com.github.takahirom.roborazzi.captureRoboImage
 import io.github.idarkdeveloper.mizan.data.Content
 import io.github.idarkdeveloper.mizan.data.Store
 import io.github.idarkdeveloper.mizan.data.blockedFor
+import io.github.idarkdeveloper.mizan.data.breadKind
+import io.github.idarkdeveloper.mizan.data.dislikes
 import io.github.idarkdeveloper.mizan.data.clearGrocery
 import io.github.idarkdeveloper.mizan.data.groceryList
 import io.github.idarkdeveloper.mizan.data.groceryRecord
@@ -205,6 +207,29 @@ class MealParityTest {
         assertTrue(eaten.none { "chicken" in it.ing || it.id == "durum" })
         rule.onNodeWithContentDescription("Back").performClick()
         shot("parity-week-after-dislikes")
+    }
+
+    /** A dish ruled out goes from every week, and only the meals that had it change. */
+    @Test fun aDishYouDoNotWant() {
+        val store = Store(rule.activity); val content = Content(rule.activity)
+        fun week(w: String) = content.planner.weekPlan(w, store.dislikes(), store.breadKind()).flatMap { d -> d.map { it.second } }
+        val weeks = generateSequence(LocalDate.parse("2026-11-30")) { it.plusDays(7) }.takeWhile { it.year < 2028 }.map { it.toString() }.toList()
+        val before = weeks.map(::week)
+        assertTrue(before.any { w -> w.any { m -> m.any { it.first == "lemonrice" } } })
+        rule.setContent { MizanTheme { MealsScreen(store, content) } }
+        rule.onNodeWithText("Foods you don't eat").performScrollTo().performClick()
+        rule.onNodeWithText("Dishes").performClick()
+        rule.onNodeWithText("Lemon rice with peanuts").performScrollTo().performClick()
+        rule.onNodeWithText("Not for me: Lemon rice with peanuts").assertExists(); shot("parity-dislikes-dish")
+        assertEquals("cabbage,tea,dish:lemonrice", store.hp().optString("dislikes"))
+        weeks.forEachIndexed { k, w -> week(w).forEachIndexed { i, m ->
+            assertTrue(w, m.none { it.first == "lemonrice" })
+            if (before[k][i].none { it.first == "lemonrice" }) assertEquals("$w $i", before[k][i], m)
+        } }
+        rule.onNodeWithContentDescription("Back").performClick()
+        rule.onNodeWithText("Lemon rice with peanuts", substring = true).assertExists()       // named on the row of the Meal page
+        val groups = web.getJSONArray("dishGroups")
+        assertEquals((0 until groups.length()).map { i -> groups.getJSONArray(i).let { it.getString(0) to it.getJSONArray(1).strings() } }, content.planner.dishGroups { content.dishes.getValue(it).name })
     }
 
     @Test fun groceryScreens() {

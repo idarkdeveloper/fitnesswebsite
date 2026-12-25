@@ -233,7 +233,11 @@ private fun WeekPlan(store: Store, content: Content, today: String, start: Strin
     }
 }
 
-private fun dislikeName(content: Content, id: String) = if (id == "tea") "Tea and chai" else content.ingShort(id)
+private fun dislikeName(content: Content, id: String) = when {
+    id == "tea" -> "Tea and chai"
+    id.startsWith("dish:") -> id.drop(5).let { content.dishes[it]?.name ?: it }
+    else -> content.ingShort(id)
+}
 
 /** "Foods you don't eat" and the bread choice: the plan, recipes and grocery list are worked out again at once. */
 @Composable
@@ -241,10 +245,21 @@ internal fun DislikesView(store: Store, content: Content, back: () -> Unit) {
     val dl = store.dislikes()
     val used = content.dishes.values.flatMap { it.ing.keys }.toSet()
     fun pick(group: String) = content.planner.groups.firstOrNull { it.first == group }?.second.orEmpty().filter { it in used && it in content.ingredients }
-    ScreenHeader("Foods you don't eat", "Tap what you don't eat. Plans, recipes and the grocery list leave out every dish with it and pick others. Tap again to bring it back.", back)
+    var dishes by rememberSaveable { mutableStateOf(false) }
+    val chip: @Composable (String) -> Unit = { x -> Chip((if (x in dl) "Not for me: " else "") + dislikeName(content, x), x in dl, Role.Checkbox) { store.toggleDislike(x) } }
+    ScreenHeader("Foods you don't eat", if (dishes) "Tap a dish you don't want, like lemon rice. Only the meals with it change; the rest of your week stays. Tap again to bring it back."
+        else "Tap what you don't eat. Plans, recipes and the grocery list leave out every dish with it and pick others. Tap again to bring it back.", back)
+    SlidingSegmented(listOf("Ingredients", "Dishes"), if (dishes) 1 else 0) { dishes = it == 1 }
+    if (dishes) {
+        content.planner.dishGroups { content.dishes[it]?.name ?: it }.forEach { (title, ids) ->
+            GroupLabel(title)
+            Chips { ids.forEach { chip("dish:$it") } }
+        }
+        return
+    }
     listOf("Vegetables" to pick("veg"), "Protein" to pick("protein"), "Drinks" to listOf("tea")).forEach { (title, list) ->
         GroupLabel(title)
-        Chips { list.forEach { x -> Chip((if (x in dl) "Not for me: " else "") + dislikeName(content, x), x in dl, Role.Checkbox) { store.toggleDislike(x) } } }
+        Chips { list.forEach { chip(it) } }
     }
     GroupLabel("Bread with meals")
     Chips {

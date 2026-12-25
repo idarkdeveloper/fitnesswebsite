@@ -118,6 +118,10 @@ The client makes two calls:
 
 `supabase/0003_history.sql`: a trigger keeps every replaced document in `private.sync_doc_history`: the last 20, plus the last of each day for 30 days. Clients can't reach it. It is deleted with the cloud copy. Restoring: `SUPABASE_SETUP.md`.
 
+### 2.4 Signing out
+
+Signing out ends that device's sign-in only (`scope=local`). The Android app remembers a sign-in it could not end while offline and ends it when it is next opened. To sign out every device at once, delete the sessions in the Supabase dashboard.
+
 ## 3. The synced document and merge rules
 
 ### 3.1 Shape

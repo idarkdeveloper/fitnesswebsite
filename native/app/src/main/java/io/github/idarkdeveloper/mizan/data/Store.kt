@@ -190,7 +190,12 @@ class Store(context: Context) {
         get() = prefs.getString("pendingEmail", "") ?: ""
         set(v) { prefs.edit().putString("pendingEmail", v).apply() }
     fun signedIn(email: String, refresh: String) { this.email = email; prefs.edit().putString("email", email).putString("refresh", refresh).apply() }
+    /** Sign-ins that were left on this phone but not yet ended on the server (Sync.endSignIns). */
+    var endingTokens: Set<String>
+        get() = prefs.getStringSet("ending", null)?.toSet().orEmpty()
+        set(v) { prefs.edit().putStringSet("ending", v).apply() }
     fun signedOut() {
+        if (refreshToken.isNotEmpty()) endingTokens = endingTokens + refreshToken
         val holds = if (lastImport > 0) email else ""      // whose data was brought in here
         epoch++; email = ""; prefs.edit().remove("email").remove("refresh").remove("lastSync").remove("lastSyncResult").apply()
         lastSync = 0L; lastSyncResult = ""

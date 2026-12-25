@@ -858,6 +858,29 @@ class SyncTest {
         }
     }
 
+    @Test fun signingOutEndsThisSignInOnTheServer() {
+        val store = blankStore(); val seen = mutableListOf<HttpRequest>()
+        var answer: (HttpRequest) -> HttpReply = { throw java.io.IOException("offline") }
+        val cloud = Cloud("https://example.invalid", "anon", { seen += it; answer(it) })
+        fun end() = runBlocking { Sync.endSignIns(store, cloud) }
+        store.signedIn(me, "r1"); store.signedOut()
+        assertEquals("", store.refreshToken); assertEquals(setOf("r1"), store.endingTokens)
+        end(); assertEquals(setOf("r1"), store.endingTokens)                       // offline: remembered, also after a restart
+        assertEquals(setOf("r1"), Store(rule.activity).endingTokens)
+
+        val renewed = HttpReply(200, """{"access_token":"A","refresh_token":"r2"}""")
+        answer = { if ("token" in it.url) renewed else HttpReply(503, "") }
+        end(); assertEquals(setOf("r2"), store.endingTokens)                       // renewed, but not ended yet
+        store.signedIn(me, "new")                                                  // signing in again is not touched
+        answer = { if ("token" in it.url) renewed else HttpReply(204, "") }
+        seen.clear(); end()
+        assertEquals(emptySet<String>(), store.endingTokens); assertEquals("new", store.refreshToken)
+        assertEquals("POST https://example.invalid/auth/v1/logout?scope=local", seen.last().run { "$method $url" }); assertEquals("Bearer A", seen.last().headers["Authorization"])
+
+        store.signedOut(); answer = { HttpReply(400, """{"msg":"Invalid Refresh Token"}""") }
+        end(); assertEquals(emptySet<String>(), store.endingTokens)                // the server had ended it already
+    }
+
     @Test fun thePlanMovesOutOfTheWebAppsBudgetEntry() {
         val store = blankStore()
         rule.activity.getSharedPreferences("mizan", 0).edit().putString("life", """{"cfg":{"budget":200,"routineId":"full-body","trainingDays":[1,4]}}""").commit()

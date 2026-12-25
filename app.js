@@ -879,23 +879,23 @@ function reminderBanner() {
 }
 
 const WEEKDAYS = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
-/** True on the reminder's weekday once its time has passed (the moment to notify). */
+/** True on the reminder's day once its time has passed (the moment to notify). Before a holiday the day comes earlier (shops.js). */
 function planReminderDue() {
   const pr = state.planReminder;
   if (!pr.enabled || !window.PF_MEALS) return false;
   const now = new Date();
   const [hh, mm] = pr.time.split(':').map(Number);
-  return now.getDay() === pr.day && now.getHours() * 60 + now.getMinutes() >= hh * 60 + mm;
+  const k = todayKey();
+  return planIdx(k) === window.PF_SHOPS.remindIdx(k, pr.day) && now.getHours() * 60 + now.getMinutes() >= hh * 60 + mm;
 }
-/** The Today banner stays from the reminder until the end of Saturday, the last shopping day before Sunday. */
+/** The Today banner stays from the reminder until the last shopping day, and after holidays until shops have opened again. */
 function planBannerDue() {
   const pr = state.planReminder;
   if (!pr.enabled || !window.PF_MEALS) return false;
-  const r = (pr.day + 6) % 7, t = planIdx(todayKey());               // Monday = 0 … Saturday = 5
-  return planReminderDue() || (t > r && t <= 5);
+  return planReminderDue() || window.PF_SHOPS.stays(todayKey(), pr.day);
 }
-/** Next week's plan comes out on Friday: Friday–Sunday the reminder and Groceries are about next week. */
-const planReminderWeek = () => (planIdx(todayKey()) >= 4 ? 1 : 0);
+/** Next week's plan is out on Friday, or earlier before a holiday: from then on the reminder and Groceries are about next week. */
+const planReminderWeek = () => window.PF_SHOPS.week(todayKey());
 /* ---------- The old Android app is retired ----------
    The first Android app was this site in a Capacitor shell. The Kotlin app in native/ replaced it, also called Mizan. A copy that is still
    installed keeps working, so there Today says how to move. Export can't save a file inside that shell: signing in is the way. */
@@ -923,9 +923,7 @@ function planBanner() {
   const w = planReminderWeek();
   const start = keyAdd(weekStart(todayKey()), 7 * w);
   if (Object.keys(state.grocery).some((k) => k.startsWith(start + '|'))) return '';   // already shopping from the list
-  const wd = new Date().getDay();
-  const when = wd === 6 ? ' Shops are closed tomorrow, so shop today.' : wd === 5 ? ' Shop tomorrow: shops are closed on Sunday.' : '';
-  return `<div class="banner">${icon('bell')}<span class="grow">${w ? "Next week's meal plan is ready." : "This week's meal plan is ready."}${when}</span>
+  return `<div class="banner">${icon('bell')}<span class="grow">${w ? "Next week's" : "This week's"} meal plan is ready. ${window.PF_SHOPS.advice(todayKey())}</span>
     <button class="btn subtle sm" data-action="open-groceries" data-w="${w}">Groceries</button></div>`;
 }
 
@@ -4291,7 +4289,7 @@ VIEWS.plan = () => {
   if (!window.PF_MEALS) return '<p class="muted">Meal plan data is missing.</p>';
   const tk = todayKey();
   const ti = planIdx(tk);
-  const wkOff = planWeek ?? (planTab === 'groceries' && ti >= 4 ? 1 : 0);   // from Friday, shop for next week
+  const wkOff = planWeek ?? (planTab === 'groceries' ? planReminderWeek() : 0);   // from Friday (earlier before a holiday), shop for next week
   planWkShown = wkOff;
   const start = keyAdd(weekStart(tk), 7 * wkOff);
   const sel = planSel ?? (wkOff ? 0 : ti);
@@ -4351,12 +4349,14 @@ VIEWS.plan = () => {
       </section>
       ${nextDays}`;
   } else {
+    const shopNote = window.PF_SHOPS.advice(tk);
     body = `
       <section class="card groc-head mt-4">
         <div class="ring-wrap sm">${ringSvg(all.length ? ticked / all.length : 0, 52, 6)}<div class="ring-c"><b class="small">${ticked}/${all.length}</b></div></div>
         <div class="grow"><div class="fw-bold">${wkOff ? 'Next week' : 'This week'}, one person</div><div class="small muted">Amounts are suggestions${withTopUps ? ', with your daily top-ups' : ''}. Tap an item to note what you bought or a swap.</div></div>
         ${ticked ? `<button class="link-btn" data-action="grocery-clear" data-wk="${start}">Clear</button>` : ''}
       </section>
+      ${shopNote ? `<div class="note-box mt-3">${shopNote}</div>` : ''}
       ${sections.map((s) => {
         const n = s.items.filter((it) => it.covered || state.grocery[`${start}|${it.id}`]).length;
         return `<div class="sec-head sm"><h2 class="group-label m-0">${esc(s.name)}</h2><span class="small muted">${n} / ${s.items.length}</span></div>
@@ -4382,7 +4382,7 @@ VIEWS.plan = () => {
       <button role="tab" aria-selected="${planTab === 'groceries'}" data-action="plan-tab" data-tab="groceries">Grocery · ${all.length}</button>
     </div>
     <div class="chips wk-switch mt-3 mb-0" role="group" aria-label="Which week">
-      ${['This week', 'Next week'].map((n, w) => `<button class="chip ${wkOff === w ? 'on' : ''}" aria-pressed="${wkOff === w}" data-action="plan-week" data-w="${w}">${n}${w && ti >= 4 ? ' · ready' : ''}</button>`).join('')}
+      ${['This week', 'Next week'].map((n, w) => `<button class="chip ${wkOff === w ? 'on' : ''}" aria-pressed="${wkOff === w}" data-action="plan-week" data-w="${w}">${n}${w && planReminderWeek() ? ' · ready' : ''}</button>`).join('')}
     </div>
     <div role="tabpanel">${body}</div>
     <p class="muted small mt-5">General healthy-eating guidance, not medical advice. If you have diabetes, kidney problems or take regular medication, check the plan with your doctor or a dietitian first.</p>`;
@@ -5174,7 +5174,7 @@ function planReminderSheet() {
       <div class="field"><label for="prDay">Day</label><select class="input" id="prDay" data-bind="planRemDay">${[1, 2, 3, 4, 5, 6, 0].map((d) => `<option value="${d}" ${pr.day === d ? 'selected' : ''}>${WEEKDAYS[d]}</option>`).join('')}</select></div>
       <div class="field"><label for="prTime">Time</label><input class="input" id="prTime" type="time" value="${esc(pr.time)}" data-bind="planRemTime" /></div>
     </div>
-    <p class="small muted mt-4 m-0">Next week's plan comes out every Friday, so you can shop on Saturday (shops are closed on Sunday). From Friday, Groceries shows next week's list, and the banner on Today stays until Saturday evening or until you start ticking it off.</p>
+    <p class="small muted mt-4 m-0">Next week's plan comes out on Friday, so you can shop on Saturday. When Friday or Saturday is a public holiday, the plan and a Friday or Saturday reminder come earlier, before the shops close. Holidays that only some German states have are not included.</p>
     ${isNativeApp() ? '' : `<button class="btn ghost block mt-4" data-action="plan-ics">${icon('calendar')} Add to my calendar</button>
     <p class="small muted mt-2 m-0">Adds a repeating event with an alert to your phone's calendar, so it reminds you even when Mizan is closed.</p>`}
     <p class="small muted mt-4 m-0">${isNativeApp() ? `${nativeNotifLine()} You also see a banner on Today.</p>${nativeNotifButtons()}<p class="m-0">` : perm === 'granted' ? 'In-app: you get a notification while Mizan is open, and a banner on Today.' : 'In-app: you see a banner on Today on that day.'}</p>`);
@@ -5656,9 +5656,9 @@ function plannedNotifications() {
         if (at > now && !(window.PF_PLUS && window.PF_PLUS.dryAt(k, m))) out.push({ id: 3000 + i * 24 + j, title: 'Drink water', body: waterReminderText(d), schedule: { at, allowWhileIdle: true }, isExactNotification: notifExact === 'granted', channelId: 'water', actionTypeId: 'water', extra: { route: '#/today' } });
       });
     }
-    if (pr.enabled && d.getDay() === pr.day) {
+    if (pr.enabled && planIdx(k) === window.PF_SHOPS.remindIdx(k, pr.day)) {
       const at = atTime(d, pr.time);
-      if (at > now) out.push({ id: 2000 + i, title: planReminderTitle(d.getDay()), body: planReminderText(d.getDay()), schedule: { at, allowWhileIdle: true }, isExactNotification: notifExact === 'granted', channelId: 'mealplan', extra: { route: '#/plan' } });
+      if (at > now) out.push({ id: 2000 + i, title: planReminderTitle(k), body: planReminderText(k), schedule: { at, allowWhileIdle: true }, isExactNotification: notifExact === 'granted', channelId: 'mealplan', extra: { route: '#/plan' } });
     }
   }
   return out;
@@ -6216,10 +6216,9 @@ function applyTheme() {
   if (meta) meta.content = { midnight: '#0e1116', light: '#f4f6f8', dark: '#08090b', garden: '#1b1424' }[t];
 }
 
-/** The meal plan reminder's text for a day of the week (0 = Sun). From Friday the plan shown is next week's. */
-function planReminderText(wd) {
-  const next = ((wd + 6) % 7) >= 4;
-  return `${next ? "Next week's" : "This week's"} meal plan is ready.${wd === 6 ? ' Shops are closed tomorrow, so get the groceries today.' : wd === 5 ? ' Check the grocery list and shop tomorrow.' : ' Time to get the groceries.'}`;
+/** The meal plan reminder's text on day `k`. */
+function planReminderText(k) {
+  return `${window.PF_SHOPS.week(k) ? "Next week's" : "This week's"} meal plan is ready. ${window.PF_SHOPS.advice(k) || 'Time to get the groceries.'}`;
 }
 const TRAIN_REMINDER_TEXT = "Today's session is waiting. A few sets is all it takes!";
 const TRAIN_REMINDER_TITLE = 'Time to train';
@@ -6257,15 +6256,15 @@ function addWaterGlass() {
   toast(`Water: ${L1(hget(day, 'water'))} L`);
 }
 
-/** Plan reminder title: from Friday it's about next week's shopping. */
-const planReminderTitle = (wd) => (((wd + 6) % 7) >= 4 ? 'Groceries for next week' : "This week's groceries");
+/** Plan reminder title: once next week's plan is out it's about next week's shopping. */
+const planReminderTitle = (k) => (window.PF_SHOPS.week(k) ? 'Groceries for next week' : "This week's groceries");
 
 function checkPlanReminder() {
   const pr = state.planReminder;
   if (!planReminderDue() || !('Notification' in window) || Notification.permission !== 'granted') return;
   const k = dayKey(today());
   if (pr.lastNotified === k) return;
-  try { new Notification(planReminderTitle(new Date().getDay()), { body: planReminderText(new Date().getDay()) }); } catch { /* ignore */ }
+  try { new Notification(planReminderTitle(k), { body: planReminderText(k) }); } catch { /* ignore */ }
   pr.lastNotified = k;
   save();
 }

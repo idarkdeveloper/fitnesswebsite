@@ -188,6 +188,11 @@ class TodayParityTest {
         assertEquals("Next week's meal plan is ready. Shop tomorrow: shops are closed on Sunday." to 1, planBanner(store, "2026-12-18", LocalTime.of(18, 0)))
         assertEquals("Next week's meal plan is ready. Shops are closed tomorrow, so shop today." to 1, planBanner(store, "2026-12-19", LocalTime.of(9, 0)))
         assertNull(planBanner(store, "2026-12-20", LocalTime.of(19, 0)))
+        // Christmas: shops are closed Friday to Sunday, so it comes earlier and stays until they open again
+        assertNull(planBanner(store, "2026-12-23", LocalTime.of(17, 0)))
+        assertEquals("Next week's meal plan is ready. Shops are closed until Monday, so shop then." to 1, planBanner(store, "2026-12-25", LocalTime.of(9, 0)))
+        assertEquals("This week's meal plan is ready. Shops are open again today." to 0, planBanner(store, "2026-12-28", LocalTime.of(9, 0)))
+        assertNull(planBanner(store, "2026-12-29", LocalTime.of(9, 0)))
         store.groceryPut("2026-12-21|onion", 1)
         assertNull(planBanner(store, "2026-12-19", LocalTime.of(9, 0)))
 

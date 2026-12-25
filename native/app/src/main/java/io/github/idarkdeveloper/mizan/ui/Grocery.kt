@@ -34,6 +34,7 @@ import androidx.compose.ui.unit.sp
 import io.github.idarkdeveloper.mizan.data.Content
 import io.github.idarkdeveloper.mizan.data.GroceryItem
 import io.github.idarkdeveloper.mizan.data.GroceryWeek
+import io.github.idarkdeveloper.mizan.data.Shops
 import io.github.idarkdeveloper.mizan.data.Store
 import io.github.idarkdeveloper.mizan.data.clearGrocery
 import io.github.idarkdeveloper.mizan.data.fmtAmt
@@ -52,6 +53,7 @@ import io.github.idarkdeveloper.mizan.data.swapAmount
 import io.github.idarkdeveloper.mizan.data.swapPreview
 import io.github.idarkdeveloper.mizan.data.tickGrocery
 import org.json.JSONObject
+import java.time.LocalDate
 
 /** The Grocery tab: what one week needs, by shop section, ticked off as you buy it. A row's name opens [onItem]. */
 @Composable
@@ -70,6 +72,7 @@ internal fun GroceryList(store: Store, content: Content, monday: String, next: B
         }
         if (ticked > 0) TextButton(onClick = { store.clearGrocery(monday) }) { Text("Clear") }
     }
+    Shops.advice(LocalDate.now()).takeIf { it.isNotEmpty() }?.let { Panel { Text(it, color = Garden.Text) } }
     week.sections.forEach { (section, items) ->
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.Bottom) {
             Box(Modifier.weight(1f)) { GroupLabel(section) }

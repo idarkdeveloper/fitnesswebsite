@@ -225,7 +225,7 @@ class TrainingTest {
         assertEquals(at(24, 18), nextWorkout(at(22, 9), daily, tts) { it.dayOfMonth == 22 })     // already trained
         assertNull(nextWorkout(at(22, 9), daily, emptyList()) { false })
         val plan = ReminderSettings.Plan()                                                       // default: on, Friday 18:00
-        assertEquals(at(25, 18), nextPlan(at(22, 9), plan))
+        assertEquals("before the Christmas closure", at(23, 18), nextPlan(at(22, 9), plan))
         assertEquals(LocalDateTime.of(2027, 1, 1, 18, 0), nextPlan(at(25, 18), plan))
         assertEquals(at(27, 10, 30), nextPlan(at(22, 9), ReminderSettings.Plan(true, 0, "10:30")))   // 0 is Sunday
         val water = ReminderSettings.Water(true, 1.5, "09:00", "13:00")
@@ -240,9 +240,9 @@ class TrainingTest {
 
     @Test fun reminderWordingAndSettings() {
         assertEquals("Pushups and Leg Raises today. A few sets is all it takes!", trainText(listOf("Pushups", "Leg Raises")))
-        assertEquals("Groceries for next week", planTitle(5))
-        assertEquals("Next week's meal plan is ready. Check the grocery list and shop tomorrow.", planText(5))
-        assertEquals("This week's groceries", planTitle(1))
+        assertEquals("Groceries for next week", planTitle(LocalDate.parse("2026-12-18")))
+        assertEquals("Next week's meal plan is ready. Shop tomorrow: shops are closed on Sunday.", planText(LocalDate.parse("2026-12-18")))
+        assertEquals("This week's groceries", planTitle(LocalDate.parse("2026-12-14")))
         val store = Store(rule.activity)
         assertEquals(ReminderSettings(), store.reminders)
         store.importCloud(JSONObject("""{"reminders":{"daily":{"enabled":true,"time":"07:30"},"plan":{"enabled":false,"day":6,"time":"09:00"},"water":{"enabled":true,"every":3,"from":"08:00","to":"20:00"}}}"""))

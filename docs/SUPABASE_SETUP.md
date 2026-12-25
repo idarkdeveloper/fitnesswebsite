@@ -101,7 +101,7 @@ After sending a link, the app shows a code box. The link and the code both work,
   - Click **Restore project** in the Supabase dashboard; nothing is lost.
   - Using the app at least weekly keeps it awake.
 - **Email links:** Supabase's built-in email service sends only a few emails per hour. That's fine for one person; if you hit the limit, use Google or wait an hour.
-- **Deleting:** **Profile → Delete cloud data** removes your synced copy and all its older copies. Other devices don't put it back; to upload again, sign out and sign in on one of them. To also remove the account, delete the user in **Authentication → Users**.
+- **Deleting:** **Profile → Delete cloud data** removes your synced copy and all its older copies. Other devices don't put it back; to upload again, sign out and sign in on one of them. **Delete my account** (website and Android app) also removes the sign-in and the allowlist entry; it needs `supabase/0004_delete_account.sql`. To let that person back in, add the email to `allowed_emails` and create the user again in **Authentication → Users**.
 - **Tests:** `node tools/test-merge.js` checks the merge rules. `tools/test-sync-browser.js` runs two simulated devices against a fake cloud; it needs Playwright.
 
 ## Bring back an older cloud copy

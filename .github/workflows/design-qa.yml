@@ -32,8 +32,8 @@ jobs:
           python3 -m http.server 8765 >/dev/null 2>&1 &
           for i in $(seq 1 20); do curl -sf http://localhost:8765/ >/dev/null && break; sleep 0.5; done
 
-      - name: Test sync merging, fasting, report, records and photos
-        run: node tools/test-merge.js && node tools/test-plus.js && node tools/test-sync-browser.js http://localhost:8765/
+      - name: Test sync merging, fasting, report, records, photos and the first-time setup
+        run: node tools/test-merge.js && node tools/test-plus.js && node tools/test-setup.js && node tools/test-sync-browser.js http://localhost:8765/
 
       - name: Run design QA
         run: node tools/design-qa.js http://localhost:8765/ design-qa

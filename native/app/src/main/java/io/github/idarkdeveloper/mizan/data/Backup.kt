@@ -14,6 +14,9 @@ private val GOALS = listOf("waterGoal", "stepGoal", "sleepGoal", "goalWeight")
 /** Is this log entry part of the web app's state? (Health Connect marks and this app's own ticks are not.) */
 private fun webLog(field: String) = !field.startsWith("hc:") && field != "rt:workout" && !field.startsWith("rt:meal:") && !field.startsWith("rt:care:")
 
+/** The planner entries a backup holds: what syncs, plus your own weight plan (which this app only reads). */
+private fun backupLifeKey(k: String) = syncedLifeKey(k) || k == "goalplan"
+
 private fun copyOf(o: JSONObject?) = SyncCore.copyObj(o)
 
 /** Everything on this phone as a web app backup. */
@@ -21,9 +24,9 @@ fun Store.webBackup(): JSONObject {
     val log = JSONObject()
     for ((k, v) in logEntries()) if (webLog(k.substringAfter('|'))) log.put(k, jsonNumber(v))
     val profile = copyOf(hp()).with("waterGoal" to jsonNumber(waterGoal), "stepGoal" to jsonNumber(stepGoal), "sleepGoal" to jsonNumber(sleepGoal),
-        "goalWeight" to goalWeight?.let { jsonNumber(it) }, "goalPlanSeeded" to 1)
+        "goalWeight" to goalWeight?.let { jsonNumber(it) })
     val planner = JSONObject()
-    for ((k, v) in lifeEntries()) if (syncedLifeKey(k)) planner.put(k, if (k == "cfg") v.with("routineId" to null, "trainingDays" to null) else copyOf(v))
+    for ((k, v) in lifeEntries()) if (backupLifeKey(k)) planner.put(k, if (k == "cfg") v.with("routineId" to null, "trainingDays" to null) else copyOf(v))
     val r = reminders
     val tr = life("tr")
     val out = obj(
@@ -70,7 +73,7 @@ private fun fromNative(o: JSONObject): JSONObject {
         when {
             k.startsWith("wo:") -> workouts.put(v)
             k.startsWith("gro:") -> v.keys().forEach { grocery.put("${k.removePrefix("gro:")}|$it", 1) }
-            syncedLifeKey(k) -> planner.put(k, v)
+            backupLifeKey(k) -> planner.put(k, v)
         }
     }
     val out = obj("profile" to obj("name" to o.optString("name")), "hprofile" to hp, "hlog" to (o.optJSONObject("log") ?: JSONObject()), "life" to planner,
@@ -147,7 +150,7 @@ fun Store.mergeBackup(file: JSONObject) {
         .filter { it.str("id").isNotEmpty() && it.str("id") !in ids && !it.optDouble("kcal").isNaN() }
     // the planner: journal, calendar, habits, goals, books, money, notes
     file.optJSONObject("life")?.let { l ->
-        for (k in l.keys()) if (syncedLifeKey(k) && life(k) == null) l.optJSONObject(k)?.let { lifePut(k, if (k == "cfg") it.with("routineId" to null, "trainingDays" to null) else copyOf(it)) }
+        for (k in l.keys()) if (backupLifeKey(k) && life(k) == null) l.optJSONObject(k)?.let { lifePut(k, if (k == "cfg") it.with("routineId" to null, "trainingDays" to null) else copyOf(it)) }
     }
     addMissing("videos", file.optJSONObject("videos"))
     file.optJSONObject("grocery")?.let { g -> for (k in g.keys()) if (!grocery.has(k)) groceryPut(k, g.get(k)) }

@@ -172,7 +172,6 @@ internal fun ResetPage(store: Store, content: Content, back: () -> Unit, export:
         // start again the way a first run does, keeping the look
         store.changeTheme(theme); Garden.use(theme)
         store.seedFoods(content.quickFoods)
-        content.plan?.let { g -> store.seedPlan(g.goalKg, (g.phase(g.weekOf(todayKey()).coerceIn(1, g.weeks)) ?: g.phases.first()).steps) }
         Reminders.schedule(context, store); DayWidget.refresh(context)
         back()
     }, modifier = Modifier.fillMaxWidth().heightIn(min = 52.dp)) { Text("Reset everything") }

@@ -53,7 +53,8 @@ class TodayParityTest {
 
     private fun seeded(): Store {
         val store = Store(rule.activity)
-        store.rename("sam rivers"); store.changeGoalWeight(85f)
+        store.asSample().withPlan()
+        store.rename("sam rivers"); store.changeGoalWeight(80f)
         for (i in 2L..24L step 2) store.set(day(i), "weight", 110f + i * 0.12f)
         for (i in 1L..20L) { store.set(day(i), "steps", 6000f + i * 300); store.set(day(i), "sleep", 400f + i * 4); store.set(day(i), "water", 1500f + i * 60) }
         store.set(day(20), "bodyfat", 36f); store.set(day(2), "bodyfat", 34.2f); store.set(day(20), "muscle", 62f); store.set(day(2), "muscle", 62.6f); store.set(day(2), "visceral", 14f)
@@ -191,9 +192,9 @@ class TodayParityTest {
         assertNull(planBanner(store, "2026-12-19", LocalTime.of(9, 0)))
 
         // each new phase sets the step goal once; your own goal stays until the next one
-        store.seedPlan(85f, 7000); assertEquals(7000f, store.stepGoal)
-        store.changeGoals(steps = 8000f); store.seedPlan(85f, 7000); assertEquals(8000f, store.stepGoal)
-        store.seedPlan(85f, 9000); assertEquals(9000f, store.stepGoal)
+        store.planPhase(7000); assertEquals(7000f, store.stepGoal)
+        store.changeGoals(steps = 8000f); store.planPhase(7000); assertEquals(8000f, store.stepGoal)
+        store.planPhase(9000); assertEquals(9000f, store.stepGoal)
     }
 
     @Test fun profileAndHelp() {
@@ -231,7 +232,7 @@ class TodayParityTest {
         tap("Reset everything")
         assertEquals("", store.name); assertEquals("garden", store.theme)
         assertEquals(true, store.savedFoods.isNotEmpty())           // the starter foods are back, as after a first run
-        assertEquals(85f, store.goalWeight)                          // and so is the plan's goal
+        assertEquals(null, store.goalWeight); assertEquals(false, store.setupDone)      // and the setup asks again
     }
 
     @Test fun backupGoesBothWays() {
@@ -255,7 +256,7 @@ class TodayParityTest {
         store.replaceWithBackup(read)
         val again = Store(rule.activity)
         assertNull(again.get("2020-01-01", "steps")); assertEquals(43f, again.get(day(2), "neck")); assertEquals(36f, again.get(day(20), "bodyfat"))
-        assertEquals("sam rivers", again.name); assertEquals("me@example.com", again.profileEmail); assertEquals(85f, again.goalWeight)
+        assertEquals("sam rivers", again.name); assertEquals("me@example.com", again.profileEmail); assertEquals(80f, again.goalWeight)
         assertEquals("Fine", again.life("j:$today")!!.getString("text")); assertNotNull(again.life("wo:w1")); assertEquals(1, again.grocery.getInt("2026-12-21|onion"))
         assertEquals(0L, again.lastImport); assertEquals(emptySet<String>(), again.removedPaths)
         assertEquals("[2,7]", again.life("tr")!!.getJSONArray("trainingDays").toString())

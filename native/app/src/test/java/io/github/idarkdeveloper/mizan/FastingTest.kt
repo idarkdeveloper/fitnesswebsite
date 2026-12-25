@@ -268,7 +268,7 @@ class FastingTest {
     }
 
     @Test fun routineOnAFastingEarlyShiftDay() {
-        store.setRamadan("on" to true)
+        store.asSample(); store.setRamadan("on" to true)
         // the first early-shift day on or before today, shown as a fasting day
         val today = LocalDate.now()
         val day = (0L..30L).map { today.minusDays(it).toString() }.first { store.shiftOn(it) == "morning" }

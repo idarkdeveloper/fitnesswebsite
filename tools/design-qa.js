@@ -26,7 +26,11 @@ const SCREENS = ['', 'track', 'track/body', 'track/habits', 'movements', 'catego
 // [name, button that opens it, screen it is on (default Today)]
 const SHEETS = [['Trends sheet', '[data-action="habit-history"]'], ['Add food sheet', '[data-action="track-food"]'],
   ["Foods you don't eat sheet", '[data-action="dislike-sheet"]', 'plan'], ['Body fat & muscle sheet', '[data-action="comp-log"]', 'track/body'],
-  ['Wake & sleep times sheet', '[data-action="rt-times"]', 'routine'], ['14-week plan sheet', '.goal-sum'], ['Measurement ruler sheet', '.mb-tile[data-f="waist"]', 'track/body']];
+  ['Wake & sleep times sheet', '[data-action="rt-times"]', 'routine'], ['Weight plan sheet', '.goal-sum'], ['Account sheet', '[data-action="account"]', 'profile'], ['Measurement ruler sheet', '.mb-tile[data-f="waist"]', 'track/body']];
+// A weight plan that runs now, so its card and sheet are checked too.
+const PLAN = (() => { const d = new Date(); d.setDate(d.getDate() - ((d.getDay() + 6) % 7) - 21); const start = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+  const ph = (name, from, to, steps) => ({ name, from, to, steps, strength: '3 dumbbell sessions: leave 2 reps in reserve on every set.', cardio: ['Sunday: brisk walk, 45 min.'], focus: 'Learn the lifts and build the walking habit.' });
+  return { start, weeks: 14, startKg: 96, goalKg: 80, recovery: 9, targets: Array.from({ length: 14 }, (_, i) => 95 - i * 0.5), trainingDays: [2, 4, 6], by: 'by spring', later: 'around next autumn', food: 'Your food target follows your goal and weight.', phases: [ph('Foundation', 1, 4, 7000), ph('Build', 5, 14, 9000)] }; })();
 const BIG_ART = '.garden-hero, .art, .ring-wrap, .wchart, .habit-chart, .medal, .hero, .celebrate, .lv-art, .ex-hero, .thumb, .mb-fig, .wheel, .water-scene';
 
 async function check(p, label, scale) {
@@ -158,6 +162,21 @@ async function setTextSize(p, scale) {
   await p.waitForTimeout(100);
 }
 
+/** The first-time setup, screen by screen (setup.js), and the sign-in sheet it opens. */
+async function checkSetup(p, where, test, shot) {
+  await p.goto(BASE); await p.evaluate(() => { localStorage.clear(); }); await p.reload(); await p.waitForSelector('.setup'); await p.waitForTimeout(400);
+  const plain = () => p.evaluate(() => document.querySelectorAll('[style*="font-size"]').forEach((el) => { el.style.fontSize = ''; }));   // undo the last enlargement
+  for (let i = 0; i < 7; i++) {
+    await plain();
+    const name = await p.textContent('.setup h1');
+    if (name === 'About you') { await p.selectOption('#suSex', 'female'); await p.fill('#suAge', '40'); await p.fill('#suHeight', '165'); await p.fill('#suWeight', '80'); await p.fill('#suGoalKg', '70'); }
+    if (name === 'What brings you here?') await p.check('input[value="lose"]');
+    await test(`${where} · setup: ${name}`); if (shot) await shot(`setup-${i}`);
+    if (i === 0) { await p.click('[data-action="sync-signin"]'); await p.waitForSelector('dialog[open]'); await p.waitForTimeout(250); await test(`${where} · sign-in sheet`); await p.keyboard.press('Escape'); await p.waitForTimeout(250); await plain(); }
+    if (i < 6) { await p.click('[data-action="setup-next"]'); await p.waitForTimeout(150); }
+  }
+}
+
 (async () => {
   fs.mkdirSync(OUT, { recursive: true });
   const b = await chromium.launch();
@@ -169,11 +188,13 @@ async function setTextSize(p, scale) {
     p.on('pageerror', (e) => problems.push({ where: phone, kind: 'errors', msg: e.message }));
     p.on('console', (m) => { if (m.type() === 'error' && !/Failed to load resource|net::ERR/.test(m.text())) problems.push({ where: phone, kind: 'errors', msg: m.text() }); });
     p.on('dialog', (d) => { problems.push({ where: phone, kind: 'errors', msg: `browser ${d.type()}(): ${d.message()}` }); d.dismiss(); });
+    for (const scale of TEXT_SIZES) await checkSetup(p, `${phone} · text ${Math.round(scale * 100)}%`, async (where) => { await setTextSize(p, scale); problems.push(...await check(p, where, scale)); checked++; },
+      scale === 1 ? (name) => p.screenshot({ path: path.join(OUT, `${phone.replace(/\W+/g, '')}-${name}.png`), fullPage: true }) : null);
     // A fresh install whose every day is a training day, so Today shows a session.
-    await p.goto(BASE); await p.evaluate(() => localStorage.clear()); await p.reload(); await p.waitForTimeout(500);
+    await p.goto(BASE); await p.evaluate((plan) => { localStorage.clear(); localStorage.setItem('pf2_state', JSON.stringify({ setupDone: true, life: { goalplan: plan } })); }, PLAN); await p.reload(); await p.waitForTimeout(500);
     await p.evaluate(() => { const k = 'pf2_state'; const st = JSON.parse(localStorage.getItem(k)); st.trainingDays = [0, 1, 2, 3, 4, 5, 6];
       // A few weigh-ins and step counts, so the weight chart and Trends bars are drawn and checked too.
-      for (let i = 0; i < 8; i++) { const d = new Date(); d.setDate(d.getDate() - i * 3); const day = d.toISOString().slice(0, 10); st.hlog[day + '|weight'] = 116.2 - i * 0.4; st.hlog[day + '|steps'] = 6000 + i * 700; }
+      for (let i = 0; i < 8; i++) { const d = new Date(); d.setDate(d.getDate() - i * 3); const day = d.toISOString().slice(0, 10); st.hlog[day + '|weight'] = 96.2 - i * 0.4; st.hlog[day + '|steps'] = 6000 + i * 700; }
       localStorage.setItem(k, JSON.stringify(st)); });
     for (const scale of TEXT_SIZES) {
       for (const s of SCREENS) {
@@ -198,7 +219,8 @@ async function setTextSize(p, scale) {
   for (const theme of ['midnight', 'light', 'dark', 'garden']) {
     const ctx = await b.newContext({ ...PHONES[0][1], hasTouch: false, reducedMotion: 'reduce' });
     const p = await ctx.newPage();
-    await p.goto(BASE); await p.evaluate(() => localStorage.clear()); await p.reload(); await p.waitForTimeout(400);
+    await checkSetup(p, `${PHONES[0][0]} · ${theme}`, async (where) => { await p.evaluate((t) => { state.profile.theme = t; applyTheme(); }, theme); await p.waitForTimeout(300); problems.push(...await checkContrast(p, where)); checked++; });
+    await p.goto(BASE); await p.evaluate((plan) => { localStorage.clear(); localStorage.setItem('pf2_state', JSON.stringify({ setupDone: true, life: { goalplan: plan } })); }, PLAN); await p.reload(); await p.waitForTimeout(400);
     await p.evaluate((t) => { const st = JSON.parse(localStorage.getItem('pf2_state')); st.trainingDays = [0, 1, 2, 3, 4, 5, 6]; st.profile.theme = t; localStorage.setItem('pf2_state', JSON.stringify(st)); }, theme);
     for (const s of SCREENS) {
       await p.goto(BASE + '#/' + s); await p.reload(); await p.waitForTimeout(450);

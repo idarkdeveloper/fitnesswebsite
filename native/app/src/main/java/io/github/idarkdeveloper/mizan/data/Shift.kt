@@ -63,21 +63,3 @@ fun Store.toggleShiftDay(day: Int) {
     val cur = shiftDays()
     hpSet("shiftDays" to (if (day in cur) cur - day else cur + day).sorted().joinToString(","))
 }
-
-/** The one-time seeds of the web app (seedShift), each on its own flag. */
-internal fun seedSettings(h: JSONObject): JSONObject? {
-    val flags = listOf("shiftSeeded", "dislikesSeeded", "breadSeeded", "teaSeeded")
-    if (flags.all { h.has(it) }) return null
-    var out = h
-    if (!out.has("shiftSeeded")) {
-        if (out.keys().asSequence().none { it.startsWith("shift|") }) out = out.with("shift|2026-11-23" to "evening", "shiftDays" to (if (out.has("shiftDays")) out.getString("shiftDays") else "1,2,3,4,5"))
-        out = out.with("shiftSeeded" to 1)
-    }
-    if (!out.has("dislikesSeeded")) out = out.with("dislikes" to (if (out.has("dislikes")) out.getString("dislikes") else "cabbage"), "dislikesSeeded" to 1)
-    if (!out.has("breadSeeded")) out = out.with("bread" to (if (out.has("bread")) out.getString("bread") else "durum"), "breadSeeded" to 1)
-    if (!out.has("teaSeeded")) {
-        val d = out.optString("dislikes").split(',').filter { it.isNotEmpty() }
-        out = out.with("dislikes" to (if ("tea" in d) d else d + "tea").joinToString(","), "teaSeeded" to 1)
-    }
-    return out
-}

@@ -229,13 +229,13 @@ test('meals from two devices combine; a deleted meal stays deleted', () => {
 
 test('daily values merge per field: weight on one device, steps on the other', () => {
   const c = cloud(); const a = device(hbase()); const b = device(hbase());
-  edit(a, (s) => { s.hlog['2026-11-07|weight'] = 114.6; });
+  edit(a, (s) => { s.hlog['2026-11-07|weight'] = 94.6; });
   edit(b, (s) => { s.hlog['2026-11-07|steps'] = 8200; });
   sync(a, c); sync(b, c); sync(a, c);
-  for (const d of [a, b]) assert.deepStrictEqual(d.state.hlog, { '2026-11-07|weight': 114.6, '2026-11-07|steps': 8200 });
-  edit(b, (s) => { s.hlog['2026-11-07|weight'] = 114.2; });          // a later correction wins
+  for (const d of [a, b]) assert.deepStrictEqual(d.state.hlog, { '2026-11-07|weight': 94.6, '2026-11-07|steps': 8200 });
+  edit(b, (s) => { s.hlog['2026-11-07|weight'] = 94.2; });          // a later correction wins
   sync(b, c); sync(a, c);
-  assert.strictEqual(a.state.hlog['2026-11-07|weight'], 114.2);
+  assert.strictEqual(a.state.hlog['2026-11-07|weight'], 94.2);
   edit(a, (s) => { delete s.hlog['2026-11-07|steps']; });            // clearing a value syncs too
   sync(a, c); sync(b, c);
   assert.ok(!('2026-11-07|steps' in b.state.hlog));
@@ -280,11 +280,11 @@ test('validateDoc rejects malformed health data', () => {
 test('importing a backup merges health data without overwriting local values', () => {
   const s = hbase(); s.hlog['2026-11-07|weight'] = 114; s.hprofile.goalWeight = 90;
   s.meals.push({ id: 'a', day: '2026-11-07', at: '2026-11-07T08:00:00Z', name: 'Eggs', kcal: 150 });
-  const file = hbase(); file.hlog['2026-11-07|weight'] = 120; file.hlog['2026-11-01|weight'] = 116; file.hprofile.goalWeight = 80;
+  const file = hbase(); file.hlog['2026-11-07|weight'] = 120; file.hlog['2026-11-01|weight'] = 96; file.hprofile.goalWeight = 80;
   file.meals.push({ id: 'a', day: '2026-11-07', at: '2026-11-07T08:00:00Z', name: 'Eggs', kcal: 150 }, { id: 'b', day: '2026-11-01', at: '2026-11-01T08:00:00Z', name: 'Rice', kcal: 300 });
   const out = C.mergeImport(s, file);
   assert.strictEqual(out.hlog['2026-11-07|weight'], 114);
-  assert.strictEqual(out.hlog['2026-11-01|weight'], 116);
+  assert.strictEqual(out.hlog['2026-11-01|weight'], 96);
   assert.strictEqual(out.hprofile.goalWeight, 90);
   assert.deepStrictEqual(out.meals.map((m) => m.id), ['b', 'a']);
 });

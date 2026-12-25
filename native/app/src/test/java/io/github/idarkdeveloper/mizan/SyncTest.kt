@@ -167,7 +167,7 @@ class SyncTest {
         store.reset(); store.signedIn(me, "r")       // deleted everything, signed in again: nothing seeded yet
         store.importCloud(data(fake.doc)); noteImport(store, SyncState(store.syncDir), me, fake.doc, fake.version)
         val later = Store(rule.activity)             // the next launch
-        later.seedPlan(85f, 9999); later.seedFoods(content.quickFoods)
+        later.followPlan(day); later.seedFoods(content.quickFoods)
         assertEquals(7000f, later.stepGoal); assertEquals(setOf("f1"), later.savedFoods.keys)
         assertEquals("Up to date", sync(later, fake).message)
         assertTrue(fake.puts.isEmpty())
@@ -571,10 +571,10 @@ class SyncTest {
 
     @Test fun aPhasesStepGoalIsRaisedOnlyOnce() {
         val store = blankStore()
-        store.seedPlan(85f, 7000); store.seedPlan(85f, 9000)
+        store.planPhase(7000); store.planPhase(9000)
         assertEquals(9000f, store.stepGoal)
         store.changeGoals(steps = 8500f); store.hpSet("planStepsSet" to 7000)     // a sync brought the web app's older note back
-        store.seedPlan(85f, 9000)
+        store.planPhase(9000)
         assertEquals(8500f, store.stepGoal)
     }
 

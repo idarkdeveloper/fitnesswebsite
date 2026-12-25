@@ -103,16 +103,6 @@ class Content(private val context: Context) {
     fun care(store: Store): Care = cachedCare ?: Care(store, json).also { cachedCare = it }
     private var cachedCare: Care? = null
 
-    /** The 14-week plan: weekly weight targets and phases. Week numbers start at 1; 0 means it has not started. */
-    val plan: GoalPlan? by lazy {
-        json.optJSONObject("goalPlan")?.let { g ->
-            GoalPlan(g.getString("start"), g.getInt("weeks"), g.getDouble("goalKg").toFloat(), g.optInt("recovery"),
-                g.getJSONArray("targets").let { a -> (0 until a.length()).map { a.getDouble(it).toFloat() } },
-                g.getJSONArray("phases").objects().map { ph -> GoalPhase(ph.getString("name"), ph.getInt("from"), ph.getInt("to"), ph.getInt("steps"), ph.optString("strength"), ph.optJSONArray("cardio")?.let { c -> (0 until c.length()).map { c.getString(it) } } ?: emptyList(), ph.optString("focus")) },
-                g.optString("routineId"), g.optJSONArray("trainingDays")?.let { a -> (0 until a.length()).map { a.getInt(it) } } ?: emptyList(), g.optDouble("startKg", 0.0).toFloat())
-        }
-    }
-
     /** The Daily log's body fields (app.js COMP, COMP_MORE, MEASURES) with their hints. */
     val body: BodyFields by lazy { BodyFields.from(json.getJSONObject("body")) }
 
@@ -332,11 +322,26 @@ data class ExerciseArt(
 
 data class GoalPhase(val name: String, val from: Int, val to: Int, val steps: Int, val strength: String, val cardio: List<String>, val focus: String)
 
-data class GoalPlan(val start: String, val weeks: Int, val goalKg: Float, val recovery: Int, val targets: List<Float>, val phases: List<GoalPhase>, val routineId: String, val trainingDays: List<Int>, val startKg: Float = 0f) {
+/** Your own weight plan: weekly targets and phases. Week numbers start at 1; [trainingDays] counts Sunday as 0. */
+data class GoalPlan(val start: String, val weeks: Int, val goalKg: Float, val recovery: Int, val targets: List<Float>, val phases: List<GoalPhase>, val trainingDays: List<Int>, val startKg: Float,
+    /** Words for when the plan ends, when the goal is reached, and what to eat. */ val by: String, val later: String, val food: String) {
     /** Week number for [day]: 0 before the start, weeks + 1 after the end. */
     fun weekOf(day: String): Int = java.time.temporal.ChronoUnit.DAYS.between(LocalDate.parse(start), LocalDate.parse(day)).let { if (it < 0) 0 else minOf(weeks + 1, (it / 7).toInt() + 1) }
     fun phase(week: Int): GoalPhase? = phases.firstOrNull { week in it.from..it.to }
     fun target(week: Int): Float = targets[(week - 1).coerceIn(0, targets.size - 1)]
+}
+
+/** The plan kept in your own data (life "goalplan"), as goalPlan() in app.js reads it; null when there is none. The app only reads it. */
+fun Store.goalPlan(): GoalPlan? = life("goalplan")?.let { g ->
+    runCatching {
+        fun ints(o: JSONObject, key: String) = o.optJSONArray(key)?.let { a -> (0 until a.length()).map { a.getInt(it) } }.orEmpty()
+        LocalDate.parse(g.getString("start"))
+        val targets = g.getJSONArray("targets").let { a -> (0 until a.length()).map { a.getDouble(it).toFloat() } }
+        val phases = g.getJSONArray("phases").objects().map { ph -> GoalPhase(ph.getString("name"), ph.getInt("from"), ph.getInt("to"), ph.getInt("steps"), ph.str("strength"),
+            ph.optJSONArray("cardio")?.let { a -> (0 until a.length()).map { a.getString(it) } }.orEmpty(), ph.str("focus")) }
+        GoalPlan(g.getString("start"), g.getInt("weeks"), g.getDouble("goalKg").toFloat(), g.optInt("recovery"), targets, phases, ints(g, "trainingDays"),
+            g.getDouble("startKg").toFloat(), g.str("by"), g.str("later"), g.str("food")).takeIf { it.weeks > 0 && targets.size >= it.weeks && phases.isNotEmpty() }
+    }.getOrNull()
 }
 
 /** The fixed times of a day in the routine, and the key each one is ticked under ("<day>|rt:<key>" = 1). */

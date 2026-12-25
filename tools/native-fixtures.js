@@ -58,15 +58,15 @@ function targetsFor(c) {
   return { ...c, out: T && { kcal: T.kcal, protein: T.protein, tdee: Math.round(T.tdee), formula: Math.round(T.formula), adaptive: !!T.adaptive },
     ref: W.nutReference(T), top: (() => { const d = W.dayInfo(1, '2026-12-21'); return W.topUps(d, T); })() };
 }
-const me = { sex: 'male', age: 33, height: 178, goalWeight: 85, rate: 1 };
+const me = { sex: 'male', age: 40, height: 180, goalWeight: 80, rate: 1 };
 const logged = (n, kcal) => Array.from({ length: n }, (_, i) => ({ id: 'm' + i, day: W.keyAdd('2026-12-22', -(i + 1)), at: '', name: 'x', kcal }));
 const weighed = Object.fromEntries(Array.from({ length: 11 }, (_, i) => [`${W.keyAdd('2026-12-22', -(2 * i + 1))}|weight`, 112 + 0.2 * i]));
 const targets = [
-  { hp: {}, hlog: { '2026-12-20|weight': 112.7 } },
+  { hp: {}, hlog: { '2026-12-20|weight': 92.7 } },
   { hp: me, hlog: {} },
-  { hp: me, hlog: { '2026-12-20|weight': 112.7 } },
-  { hp: me, hlog: { '2026-12-20|weight': 112.7, '2026-12-18|weight': 113.4, '2026-12-01|weight': 116 } },
-  { hp: { ...me, activity: 1.55, rate: 0.5 }, hlog: { '2026-10-02|weight': 118.4 } },
+  { hp: me, hlog: { '2026-12-20|weight': 92.7 } },
+  { hp: me, hlog: { '2026-12-20|weight': 92.7, '2026-12-18|weight': 93.4, '2026-12-01|weight': 96 } },
+  { hp: { ...me, activity: 1.55, rate: 0.5 }, hlog: { '2026-10-02|weight': 98.4 } },
   { hp: { sex: 'female', age: 61, height: 152, goalWeight: 45, rate: 1, activity: 1.2 }, hlog: { '2026-12-21|weight': 52 } },
   { hp: { sex: 'female', age: 28, height: 168 }, hlog: { '2026-12-21|weight': 64.3 } },
   { hp: me, hlog: weighed, meals: logged(16, 2100) },

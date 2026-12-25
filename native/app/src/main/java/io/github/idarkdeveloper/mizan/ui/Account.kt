@@ -9,6 +9,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.Checkbox
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
@@ -150,6 +151,8 @@ internal fun AccountScreen(store: Store, cloud: Cloud, back: () -> Unit) {
     var note by rememberSaveable { mutableStateOf("") }
 
     var page by rememberSaveable { mutableStateOf("") }      // "" or "backups"
+    var agreed by rememberSaveable { mutableStateOf(false) }
+    var deleting by rememberSaveable { mutableStateOf(false) }  // "Delete your account?" is being asked
     var leaving by rememberSaveable { mutableStateOf(false) }   // "Sign out?" is being asked
     if (page == "backups") {
         BackHandler { page = "" }
@@ -163,7 +166,7 @@ internal fun AccountScreen(store: Store, cloud: Cloud, back: () -> Unit) {
         val remote = cloud.getDoc(Sync.freshAccess(store, cloud))
         val data = remote?.doc?.optJSONObject("data")
         if (store.epoch != epoch) return@withLock
-        if (data == null) note = "Your account has no saved data yet. Sign in on the Mizan website, or in the old Mizan app, first."
+        if (data == null) note = "Your account is empty so far. Switch on syncing below to fill it from this phone."
         else {
             val state = SyncState(store.syncDir)
             Sync(store, { error("not used") }).note()                  // keep the time of changes made before this
@@ -181,7 +184,7 @@ internal fun AccountScreen(store: Store, cloud: Cloud, back: () -> Unit) {
     }
 
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).pagePadding(), verticalArrangement = Arrangement.spacedBy(14.dp)) {
-        ScreenHeader("Account", "Bring in your data from the Mizan website or the old Mizan app.", back)
+        ScreenHeader("Account", if (store.email.isEmpty()) "Sign in to back up and sync. Accounts are by invitation for now; the app works fully without one." else "Your data from the Mizan website, on this phone too.", back)
         when {
             !cloud.available -> EmptyNote("This build has no account settings, so sign-in is not available.")
             store.email.isNotEmpty() -> {
@@ -215,7 +218,18 @@ internal fun AccountScreen(store: Store, cloud: Cloud, back: () -> Unit) {
                     Text("Cloud sync stops on this phone. Your data stays here, and your other devices stay signed in.", color = Garden.Muted, modifier = Modifier.padding(vertical = 8.dp))
                     BigButton("Yes, sign out") { leaving = false; store.signedOut(); Sync.endSignInsSoon(store, cloud); note = "Signed out. Your data stays on this phone." }
                     TextButton(onClick = { leaving = false }, modifier = Modifier.heightIn(min = 48.dp)) { Text("Stay signed in") }
-                } else OutlinedButton(onClick = { leaving = true }, modifier = Modifier.heightIn(min = 48.dp)) { Text("Sign out") }
+                } else OutlinedButton(onClick = { leaving = true; deleting = false }, modifier = Modifier.heightIn(min = 48.dp)) { Text("Sign out") }
+                if (deleting) Panel {
+                    Text("Delete your account?", color = Garden.Text, style = MaterialTheme.typography.titleMedium)
+                    Text("Your sign-in, the copy in the cloud and all its older copies are deleted for good. Your other devices are signed out. Data on this phone stays. New accounts are closed for now, so you cannot make a new one yourself. For a copy to keep, use Export data in Profile first.",
+                        color = Garden.Muted, modifier = Modifier.padding(vertical = 8.dp))
+                    BigButton("Keep my account") { deleting = false }
+                    TextButton(onClick = { run {
+                        Sync.lock.withLock { cloud.deleteAccount(Sync.freshAccess(store, cloud)) }
+                        deleting = false; store.signedOut(); Sync.endSignInsSoon(store, cloud)
+                        note = "Your account is deleted. Your data on this phone is unchanged."
+                    } }, modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)) { Text(if (busy) "Working…" else "Delete my account", color = Garden.Danger) }
+                } else TextButton(onClick = { deleting = true; leaving = false }, modifier = Modifier.heightIn(min = 48.dp)) { Text("Delete my account", color = Garden.Danger) }
             }
             else -> Panel {
                 OutlinedTextField(value = email, onValueChange = { email = it.trim() }, label = { Text("Email of your Mizan account") }, singleLine = true,
@@ -227,9 +241,17 @@ internal fun AccountScreen(store: Store, cloud: Cloud, back: () -> Unit) {
                     OutlinedTextField(value = code, onValueChange = { code = it.filter(Char::isDigit).take(8) }, label = { Text("Or the code, if the email has one") }, singleLine = true,
                         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number), modifier = Modifier.fillMaxWidth().padding(top = 10.dp))
                 }
+                if (!sent) Row(Modifier.padding(top = 12.dp).fillMaxWidth().heightIn(min = 48.dp).toggleable(value = agreed, role = Role.Checkbox) { agreed = it; note = "" },
+                    verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Checkbox(checked = agreed, onCheckedChange = null)
+                    Text("I agree that Mizan stores a copy of what I log, including health data such as weight, food, sleep and workouts, in its database in the EU (Ireland), to back it up and sync my devices. I can delete it at any time here.",
+                        color = Garden.Text, fontSize = 14.sp, modifier = Modifier.weight(1f))
+                }
                 Column(Modifier.padding(top = 12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     if (!sent) BigButton(if (busy) "Sending…" else "Email me a sign-in link") {
-                        if (!email.contains('@')) note = "Enter the email address of your account." else run { cloud.requestCode(email); store.pendingEmail = email; sent = true; note = "Check your email." }
+                        if (!email.contains('@')) note = "Enter the email address of your account."
+                        else if (!agreed) note = "Tick the box first: without it nothing may be stored."
+                        else run { store.consentAt = System.currentTimeMillis(); cloud.requestCode(email); store.pendingEmail = email; sent = true; note = "Check your email." }
                     } else {
                         BigButton(if (busy) "Signing in…" else "Sign in") {
                             if (link.isEmpty() && code.length < 6) note = "Paste the link from the email, or enter the code." else run {

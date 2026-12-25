@@ -159,7 +159,7 @@ fun Store.applyRegister(path: String, value: Any?) {
         path == "hprofile.stepGoal" -> num?.let { changeGoals(steps = it) }
         path == "hprofile.sleepGoal" -> num?.let { changeGoals(sleep = it) }
         path == "hprofile.goalWeight" -> changeGoalWeight(num)
-        head == "hprofile" -> { if (tail == "rate" && num != null && num > 0f) changeRate(num); lifePut("hp", hp().with(tail to SyncCore.copy(v))) }
+        head == "hprofile" -> lifePut("hp", hp().with(tail to SyncCore.copy(v)))
         head == "life" -> lifePut(tail, (v as? JSONObject)?.let { SyncCore.copyObj(it) })
         head == "foods" -> foodPut(tail, (v as? JSONObject)?.let { SyncCore.copyObj(it) })
         head == "current" -> lifePut("cur", (life("cur") ?: JSONObject()).with(tail to (v as? Number)?.toInt()))

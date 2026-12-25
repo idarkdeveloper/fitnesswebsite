@@ -1248,6 +1248,30 @@ button.plain { background: none; border: 0; padding: 0; color: inherit; font: in
 .link-btn:hover { text-decoration: underline; }
 
 body[data-route="workout"] .tabbar { display: none; }
+
+/* First-time setup (setup.js): one narrow column, no menu around it. */
+body[data-route="setup"] :is(.tabbar, .sidebar) { display: none; }
+body[data-route="setup"] .shell { display: block; }
+body[data-route="setup"] .main { padding-bottom: calc(var(--space-8) + env(safe-area-inset-bottom)); }
+.setup { max-width: 520px; margin: 0 auto; }
+.setup h1 { margin: var(--space-6) 0 var(--space-3); outline: none; }
+.su-welcome { padding-top: 12vh; text-align: center; }
+.su-mark { display: block; margin: 0 auto; border-radius: var(--r-md); }
+.su-top { display: flex; align-items: center; justify-content: space-between; min-height: 48px; margin-bottom: var(--space-2); }
+.su-top .link-btn, .su-gap { min-width: 44px; min-height: 44px; }
+.su-set { border: 0; margin: var(--space-6) 0 0; padding: 0; min-width: 0; }
+.su-set legend { padding: 0; margin-bottom: var(--space-3); font-weight: 700; }
+.su-opt { cursor: pointer; }
+.su-opt input { width: 22px; height: 22px; flex-shrink: 0; accent-color: var(--primary); }
+.su-opt:has(input:checked) { border-color: var(--primary); box-shadow: 0 0 0 1px var(--primary); }
+.su-chips { display: flex; flex-wrap: wrap; gap: var(--space-2); }
+.su-chip { display: inline-flex; align-items: center; gap: var(--space-2); min-height: 44px; cursor: pointer; }
+.su-chip input { width: 18px; height: 18px; accent-color: var(--primary); }
+.su-chip:has(input:checked) { border-color: var(--primary); font-weight: 700; }
+.su-sum { display: grid; grid-template-columns: 1fr 1fr; gap: var(--space-3); margin: var(--space-4) 0; }
+.su-sum > div { padding: var(--space-4); border-radius: var(--r-md); background: var(--surface-2); border: 1px solid var(--border-soft); }
+.su-sum b { display: block; font-size: var(--fs-2xl); }
+.su-sum span { color: var(--muted); font-size: var(--fs-sm); }
 body[data-route="workout"] .main { padding-bottom: calc(var(--space-8) + env(safe-area-inset-bottom)); }
 .m-tile .d.c-success { color: var(--success); }
 

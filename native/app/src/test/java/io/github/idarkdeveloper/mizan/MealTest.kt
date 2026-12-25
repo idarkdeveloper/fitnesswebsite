@@ -67,7 +67,7 @@ class MealTest {
 
     @Test fun shiftsRotateLikeTheWebApp() {
         val store = Store(rule.activity)
-        assertEquals("evening", store.shiftForWeek("2026-11-23"))       // the seeded week
+        store.setShift("2026-11-23", "evening")
         assertEquals("morning", store.shiftForWeek("2026-11-30"))
         assertNull(store.shiftForWeek("2026-11-16"))                    // nothing before the first set week
         assertNull(store.shiftOn("2026-11-28"))                         // a Saturday
@@ -80,7 +80,7 @@ class MealTest {
     }
 
     @Test fun plansMatchTheWebApp() {
-        val store = Store(rule.activity); val content = Content(rule.activity)
+        val store = Store(rule.activity).asSample(); val content = Content(rule.activity)
         val days = web.getJSONArray("days")
         for (i in 0 until days.length()) {
             val d = days.getJSONObject(i); val day = d.getString("day")
@@ -103,7 +103,7 @@ class MealTest {
     }
 
     @Test fun mealScreen() {
-        val store = Store(rule.activity); val content = Content(rule.activity); val day = todayKey()
+        val store = Store(rule.activity).asSample(); val content = Content(rule.activity); val day = todayKey()
         rule.setContent { MizanTheme { MealsScreen(store, content) } }
         shot("meal-week")
         rule.onNodeWithText("Meal plan").performScrollTo()
@@ -126,7 +126,7 @@ class MealTest {
         val cases = web.getJSONArray("targets")
         for (i in 0 until cases.length()) {
             val c = cases.getJSONObject(i); val where = "case $i"
-            store.reset()
+            store.reset(); store.asSample()
             val hp = c.getJSONObject("hp")
             for (k in hp.keys()) if (k == "goalWeight") store.changeGoalWeight(hp.getDouble(k).toFloat()) else store.hpSet(k to hp.get(k))
             c.optJSONObject("hlog")?.let { log -> for (k in log.keys()) store.set(k.substringBefore('|'), k.substringAfter('|'), log.getDouble(k).toFloat()) }
@@ -205,7 +205,7 @@ class MealTest {
 
     @Test fun foodScreens() {
         val store = Store(rule.activity); val content = Content(rule.activity); val day = todayKey()
-        store.set(day, "weight", 112.7f); store.changeGoalWeight(85f); store.hpSet("sex" to "male", "age" to 33, "height" to 178, "rate" to 1)
+        store.set(day, "weight", 92.7f); store.changeGoalWeight(80f); store.hpSet("sex" to "male", "age" to 40, "height" to 180, "rate" to 1)
         store.addFood(LocalDate.parse(day).minusDays(1).toString(), "Döner kebab", 650.0, 35.0)
         rule.setContent { MizanTheme { MizanApp(store, content) } }
         rule.mainClock.advanceTimeBy(3000)

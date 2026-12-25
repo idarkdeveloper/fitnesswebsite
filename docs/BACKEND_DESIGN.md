@@ -201,7 +201,8 @@ It is loaded after `app.js`. The Supabase client is **vendored**: a pinned copy 
 The Account card contains:
 - signed out: "Back up & sync" (Google / email link);
 - signed in: the email, "Synced 2 min ago", "Sync now" and "Sign out";
-- "Delete cloud data", which removes the row; the auth user is deleted from the dashboard.
+- "Delete cloud data", which removes the row.
+- "Delete my account" (`public.delete_my_account()`, 0004): a signed-in person deletes their own auth user, allowlist entry, document and history.
 
 **Sync runs:**
 - on load;

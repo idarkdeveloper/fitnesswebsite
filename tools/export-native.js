@@ -57,12 +57,6 @@ const prayer = { methods: Object.entries(P.METHODS).map(([id, m]) => ({ id, ...m
 require('../sync-config.js');
 const sync = { url: window.PF_SYNC_CONFIG.url, key: window.PF_SYNC_CONFIG.anonKey };
 
-// The 14-week plan (weekly weight targets, phases with their step goals).
-require('../goalplan.js');
-const G = window.PF_GOALPLAN;
-const goalPlan = { start: G.START, weeks: G.WEEKS, startKg: G.START_KG, goalKg: G.GOAL_KG, recovery: G.RECOVERY, phases: G.PHASES,
-  targets: Array.from({ length: G.WEEKS }, (_, i) => G.targetKg(i + 1)), routineId: 'dumbbell-full', trainingDays: [2, 4, 6] };
-
 const cook = window.PF_COOK || {};   // "until cooked through, 8-10 minutes" per ingredient, for {cook:x} in recipe steps
 
 const shifts = fromApp(/const SHIFTS = (\{[\s\S]*?\n\});/);
@@ -94,7 +88,7 @@ const faq = literal('FAQ').map(([q, a]) => [q, q === 'Where is my data stored?' 
 let privacy = [...appJs.match(/function privacySheet\(\) \{[\s\S]*?\n\}/)[0].matchAll(/<p><strong>(.*?)<\/strong> (.*?)<\/p>/g)].map((m) => [m[1].replace(/\.$/, ''), m[2]]);
 const rules = { Privacy: [["in your browser's local storage", 'on this phone'], ['Clearing your browser data', "Clearing the app's storage"]],
   'Cloud sync (optional)': [['Your email field, reminders and anything else on this device are never uploaded.', 'This app uploads your changes only while syncing is switched on. The email field on your profile is never uploaded.'],
-    ['Delete cloud data removes them all.', 'Delete cloud data, on the Mizan website, removes it.']] };
+    ['Delete cloud data removes them all; Delete my account also removes your sign-in.', 'Delete my account, under Account, removes it and your sign-in.']] };
 privacy = privacy.map(([t, a]) => [t, (rules[t] || []).reduce((x, [from, to]) => reword(x, from, to), a)]);
 privacy.splice(2, 0, ['Health Connect', 'Only if you connect it, this app reads your steps, sleep and weight from Health Connect and puts them in your daily log. It never writes to Health Connect.']);
 const help = { faq, privacy };
@@ -112,7 +106,7 @@ const art = Object.fromEntries(categories.map((c) => {
   return [c.id, a];
 }));
 
-const out = { art, body, help, prayer, shifts, cut, recipeNames, recipeStyles, keep, gen, quickFoods, activity, rates, halal, warmups, warmupFor, challenges, streakBadges, videos, clips, focusParts, focusPool, sync, goalPlan, cook, care, products: window.PF_PRODUCTS, sections: M.SECTIONS, ing, dishes, pantryNote: M.PANTRY_NOTE, categories, routines };
+const out = { art, body, help, prayer, shifts, cut, recipeNames, recipeStyles, keep, gen, quickFoods, activity, rates, halal, warmups, warmupFor, challenges, streakBadges, videos, clips, focusParts, focusPool, sync, cook, care, products: window.PF_PRODUCTS, sections: M.SECTIONS, ing, dishes, pantryNote: M.PANTRY_NOTE, categories, routines };
 const file = path.join(__dirname, '..', 'native', 'app', 'src', 'main', 'assets', 'content.json');
 fs.mkdirSync(path.dirname(file), { recursive: true });
 fs.writeFileSync(file, JSON.stringify(out));

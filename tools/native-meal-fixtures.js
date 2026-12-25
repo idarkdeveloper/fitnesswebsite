@@ -57,7 +57,7 @@ const plans = settings.map((s) => {
 /* 2. Four weeks of grocery lists with nothing noted, then with ticks, amounts, stand-ins and "not bought". */
 const owner = { dislikes: 'cabbage,tea', bread: 'durum', 'shift|2026-11-23': 'evening', shiftDays: '1,2,3,4,5' };
 M.setDislikes(['cabbage', 'tea']); M.setBread('durum');
-const me = { sex: 'male', age: 33, height: 178, goalWeight: 85, rate: 1 };
+const me = { sex: 'male', age: 40, height: 180, goalWeight: 80, rate: 1 };
 const groWeeks = ['2026-12-07', '2026-12-14', '2026-12-21', '2026-12-28'];
 const first = (items, ids) => ids.find((i) => items.some((x) => x.id === i));
 function snapshot(label, hprofile, hlog, records) {
@@ -84,8 +84,8 @@ const records = {
 };
 const grocery = [
   snapshot('no targets', owner, {}, {}),
-  snapshot('with top-ups', { ...owner, ...me }, { '2026-12-20|weight': 112.7 }, {}),
-  snapshot('noted', { ...owner, ...me }, { '2026-12-20|weight': 112.7 }, records),
+  snapshot('with top-ups', { ...owner, ...me }, { '2026-12-20|weight': 92.7 }, {}),
+  snapshot('noted', { ...owner, ...me }, { '2026-12-20|weight': 92.7 }, records),
   snapshot('noted, no shift, roti', { dislikes: '', bread: 'roti' }, {}, records),
 ];
 

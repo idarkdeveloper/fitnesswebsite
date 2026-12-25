@@ -19,9 +19,10 @@ const fakeAdapter = `
     getDoc: () => window.__cloudGet(),
     putDoc: (doc, version) => window.__cloudPut(doc, version),
     deleteDoc: () => window.__cloudDelete(),
+    async deleteAccount() { if (window.__offline) throw Object.assign(new Error('x'), { code: 'offline' }); await window.__cloudDelete(); },
   };`;
 
-async function device(browser, name, errors) {
+async function device(browser, name, errors, signedIn = true) {
   const ctx = await browser.newContext({ viewport: { width: 420, height: 900 }, serviceWorkers: 'block' });
   const page = await ctx.newPage();
   await page.route('**/*.supabase.co/**', (r) => r.abort());   // tests never touch the real project
@@ -37,6 +38,7 @@ async function device(browser, name, errors) {
   });
   await page.exposeFunction('__cloudDelete', () => { cloud.doc = null; cloud.version = 0; });
   await page.addInitScript(fakeAdapter);
+  if (!signedIn) await page.addInitScript(() => { window.__PF_SYNC_ADAPTER__._user = null; });
   await page.goto(BASE + '#/profile');
   await page.waitForFunction(() => window.PFSync && window.PFSync.status().ready);
   return page;
@@ -109,12 +111,12 @@ const ids = (page) => page.evaluate(() => window.PF_APP.getState().workouts.map(
   // Track tab data: a weigh-in and a meal on the phone appear on the laptop.
   await phone.evaluate(() => {
     const st = window.PF_APP.getState();
-    st.hlog['2026-11-07|weight'] = 114.6;
+    st.hlog['2026-11-07|weight'] = 94.6;
     st.meals.push({ id: 'meal-1', day: '2026-11-07', at: new Date().toISOString(), name: 'Oats', kcal: 380, protein: 13 });
     window.save();
   });
   await sync(phone); await sync(laptop);
-  assert.strictEqual(await laptop.evaluate(() => window.PF_APP.getState().hlog['2026-11-07|weight']), 114.6);
+  assert.strictEqual(await laptop.evaluate(() => window.PF_APP.getState().hlog['2026-11-07|weight']), 94.6);
   assert.deepStrictEqual(await laptop.evaluate(() => window.PF_APP.getState().meals.map((m) => m.name)), ['Oats']);
   step('Track tab weigh-ins and meals sync between devices');
 
@@ -139,6 +141,7 @@ const ids = (page) => page.evaluate(() => window.PF_APP.getState().workouts.map(
   const ctx = await browser.newContext({ serviceWorkers: 'block' }); const plain = await ctx.newPage(); const errs = [];
   await plain.route('**/sync-config.js', (r) => r.fulfill({ contentType: 'text/javascript', body: "window.PF_SYNC_CONFIG = { url: '', anonKey: '' };" }));
   plain.on('pageerror', (e) => errs.push(e.message)); plain.on('console', (m) => m.type() === 'error' && errs.push(m.text()));
+  await plain.addInitScript(() => { if (!localStorage.getItem('pf2_state')) localStorage.setItem('pf2_state', '{"setupDone":true}'); });
   await plain.goto(BASE + '#/profile');
   await plain.waitForSelector('text=Stored on this device');
   assert.deepStrictEqual(errs, []);
@@ -182,6 +185,40 @@ const ids = (page) => page.evaluate(() => window.PF_APP.getState().workouts.map(
   await kept; await shared.waitForFunction(() => window.PFSync.status().state === 'ok');
   assert.ok(cloud.doc && !JSON.stringify(cloud.doc).includes('account one'));
   step('a different account never gets the journal of the first one');
+
+  for (const d of [phone, laptop, own, other, shared]) await d.context().close();      // they would sync into the same fake cloud
+  // A new device: setup answered first, then signed in to an account that has its own settings.
+  cloud.doc = { schema: 1, gen: 0, stamps: {}, deleted: {}, data: { ...cloud.doc.data, routineId: 'full-body', trainingDays: [6], hprofile: { stepGoal: 9000, wake: '05:00' }, life: { goalplan: { start: '2026-01-05' } }, workouts: [], meals: [] } }; cloud.version = 7;
+  const fresh = await device(browser, 'fresh', errors, false);
+  await fresh.evaluate(() => { location.hash = '#/today'; }); await fresh.waitForSelector('text=Welcome to Mizan');
+  await fresh.click('[data-action="setup-next"]');
+  for (let i = 0; i < 4; i++) await fresh.click('[data-action="setup-skip"]');
+  await fresh.fill('#suWake', '08:00'); await fresh.click('[data-action="setup-next"]'); await fresh.fill('#suSteps', '5000'); await fresh.click('[data-action="setup-done"]');
+  // agreeing comes before the email is sent
+  await fresh.evaluate(() => { window.__sent = 0; window.__PF_SYNC_ADAPTER__.signInEmail = async () => { window.__sent++; }; ACTIONS['sync-signin'](); });
+  await fresh.fill('#syncEmail', 'me@example.com'); await fresh.click('[data-action="sync-email"]');
+  assert.strictEqual(await fresh.evaluate(() => window.__sent), 0);
+  await fresh.check('#syncConsent'); await fresh.click('[data-action="sync-email"]'); await fresh.waitForFunction(() => window.__sent === 1);
+  assert.ok(await fresh.evaluate(() => state.consentAt)); await fresh.evaluate(() => closeSheet());
+  step('no sign-in email before you agree to the storage');
+  await fresh.evaluate(() => { const a = window.__PF_SYNC_ADAPTER__; a._user = { id: 'owner-1', email: 'me@example.com' }; a._onAuth(a._user); });
+  await fresh.waitForFunction(() => window.PFSync.status().state === 'ok');
+  const mine = await fresh.evaluate(() => { const s = window.PF_APP.getState(); return [s.routineId, s.trainingDays, s.hprofile.stepGoal, s.hprofile.wake, !!s.life.goalplan]; });
+  assert.deepStrictEqual(mine, ['full-body', [6], 9000, '05:00', true]);
+  assert.deepStrictEqual([cloud.doc.data.routineId, cloud.doc.data.hprofile.stepGoal, cloud.doc.data.hprofile.wake], ['full-body', 9000, '05:00']);
+  step("setup answers never replace an account's own settings");
+
+  // Delete my account: refused while offline, then the copy is gone and the device keeps its data.
+  await addWorkout(fresh, 'z1', 'squats', 1); await sync(fresh);
+  await fresh.evaluate(() => { location.hash = '#/profile'; window.__offline = true; });
+  await fresh.click('[data-action="account"]'); await fresh.click('[data-action="account-delete"]'); await fresh.click('[data-action="confirm-ok"]');
+  await fresh.waitForFunction(() => /was not deleted: you are offline/.test(document.getElementById('toast').textContent));
+  assert.ok(cloud.doc && await fresh.evaluate(() => window.PFSync.signedIn()));
+  await fresh.evaluate(() => { window.__offline = false; }); await fresh.waitForTimeout(400);
+  await fresh.click('[data-action="account"]'); await fresh.click('[data-action="account-delete"]'); await fresh.click('[data-action="confirm-ok"]');
+  await fresh.waitForFunction(() => !window.PFSync.signedIn());
+  assert.strictEqual(cloud.doc, null); assert.deepStrictEqual(await ids(fresh), ['z1']);
+  step('Delete my account removes the cloud side and keeps this device\'s data');
   assert.deepStrictEqual(errors, []);
 
   await browser.close();

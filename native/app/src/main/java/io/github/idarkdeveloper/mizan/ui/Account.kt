@@ -212,8 +212,8 @@ internal fun AccountScreen(store: Store, cloud: Cloud, back: () -> Unit) {
                 }
                 if (leaving) Panel {
                     Text("Sign out?", color = Garden.Text, style = MaterialTheme.typography.titleMedium)
-                    Text("Cloud sync stops on this phone. Your data stays here.", color = Garden.Muted, modifier = Modifier.padding(vertical = 8.dp))
-                    BigButton("Yes, sign out") { leaving = false; store.signedOut(); note = "Signed out. Your data stays on this phone." }
+                    Text("Cloud sync stops on this phone. Your data stays here, and your other devices stay signed in.", color = Garden.Muted, modifier = Modifier.padding(vertical = 8.dp))
+                    BigButton("Yes, sign out") { leaving = false; store.signedOut(); Sync.endSignInsSoon(store, cloud); note = "Signed out. Your data stays on this phone." }
                     TextButton(onClick = { leaving = false }, modifier = Modifier.heightIn(min = 48.dp)) { Text("Stay signed in") }
                 } else OutlinedButton(onClick = { leaving = true }, modifier = Modifier.heightIn(min = 48.dp)) { Text("Sign out") }
             }

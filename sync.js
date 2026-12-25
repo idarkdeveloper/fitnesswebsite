@@ -92,7 +92,12 @@
         const { error } = await client.auth.verifyOtp({ email, token, type: 'email' });
         if (error) throw error;
       },
-      async signOut() { await client.auth.signOut(); user = null; },
+      /** Ends the sign-in of this device only; the others stay signed in. */
+      async signOut() {
+        const { error } = await client.auth.signOut({ scope: 'local' });
+        if (error) localStorage.removeItem('pf2_auth');   // offline: never come back signed in after a reload
+        user = null;
+      },
       async getDoc() {
         const res = await client.from('sync_doc').select('doc,version').maybeSingle();
         if (res.error) throw syncError(res);

@@ -174,6 +174,15 @@ class Sync(private val store: Store, private val connect: suspend () -> SyncTran
             return s.access
         }
 
+        /** End on the server what you signed out of here. What can't be reached now is tried again when the app is opened. */
+        suspend fun endSignIns(store: Store, cloud: Cloud) = lock.withLock {
+            for (token in store.endingTokens) {
+                val left = cloud.endSession(token)
+                store.endingTokens = store.endingTokens - token + setOfNotNull(left)
+            }
+        }
+        fun endSignInsSoon(store: Store, cloud: Cloud) { if (cloud.available && store.endingTokens.isNotEmpty()) scope.launch { endSignIns(store, cloud) } }
+
         /** Sync a moment from now; asking again before it starts only puts it off. */
         fun schedule(sync: Sync, delayMillis: Long, done: () -> Unit = {}) {
             waiting?.cancel()

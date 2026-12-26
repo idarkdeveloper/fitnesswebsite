@@ -2999,25 +2999,39 @@ function qtyName(n, name) {
 }
 /** For an ingredient you didn't buy: the first of its kind (same group) that the week's list has and you didn't skip.
     Frozen mixed veg, chicken and eggs are tried first, as the most flexible. */
-function autoStandIn(ing, tot, skipped) {
+function autoStandIn(ing, tot, skipped, pickUp) {
   const M = window.PF_MEALS;
   const rank = (a) => { const i = ['mixedveg', 'chicken', 'eggs'].indexOf(a); return i < 0 ? 9 : i; };
   const alts = M.altsFor(ing).filter((a) => tot[a] && !skipped.includes(a)).sort((a, b) => rank(a) - rank(b));
   if (alts.length) return alts[0];
-  // Nothing of its kind on the list: frozen mixed veg or eggs are the easiest to pick up.
-  for (const f of ['mixedveg', 'eggs']) if (M.altsFor(ing).includes(f) && !skipped.includes(f)) return f;
+  // Nothing of its kind on the list: frozen mixed veg or eggs are the easiest to pick up (only for what you marked yourself).
+  if (pickUp) for (const f of ['mixedveg', 'eggs']) if (M.altsFor(ing).includes(f) && !skipped.includes(f)) return f;
   return null;
 }
 /** A dish, with any stand-ins you bought applied (subs = { ingredient: stand-in }). */
 const dishOf = (id, subs) => window.PF_MEALS.dishWith(id, subs);
+/** Marked "Not bought" on a week's list by you, with no stand-in named. */
+const markedOut = (wk) => Object.entries(state.grocery).filter(([k, v]) => k.startsWith(wk + '|') && v && typeof v === 'object' && v.b === 0 && !v.sub).map(([k]) => k.slice(wk.length + 1));
+const unticked = { sig: '', weeks: {} };   // working it out needs several weeks of plans, so it is kept until something changes
+/** Left unticked: once anything on the week's list is ticked, the rest counts as not bought.
+    Not what is left from earlier weeks, nor what you bought in place of something else. */
+function untickedFor(wk) {
+  const recs = Object.entries(state.grocery).filter(([k]) => k.startsWith(wk + '|')).map(([, v]) => v);
+  if (!recs.some((v) => v && (typeof v !== 'object' || v.b > 0 || v.sub))) return [];
+  const sig = JSON.stringify([state.grocery, state.hprofile, targets(todayKey())]);
+  if (unticked.sig !== sig) Object.assign(unticked, { sig, weeks: {} });
+  const inPlace = recs.map((v) => v && v.sub);
+  return unticked.weeks[wk] ||= groceryList(wk).sections.flatMap((s) => s.items)
+    .filter((it) => !it.covered && !state.grocery[`${wk}|${it.id}`] && !inPlace.includes(it.id)).map((it) => it.id);
+}
 /** Stand-ins recorded on a week's grocery list: { ingredient: what you bought instead }. */
 function subsFor(wk) {
   const out = {};
-  const notBought = [];
+  const marked = markedOut(wk), notBought = [...marked, ...untickedFor(wk)], replaced = [];
   for (const [k, v] of Object.entries(state.grocery)) {
-    if (k.startsWith(wk + '|') && v && typeof v === 'object' && v.b === 0 && !v.sub) notBought.push(k.slice(wk.length + 1));
     if (!k.startsWith(wk + '|') || !v || typeof v !== 'object' || !v.sub) continue;
     const ing = k.slice(wk.length + 1);
+    if (!v.b) replaced.push(ing);                                     // not in the house either
     if (v.sub === 'other') {                                          // something not on any list, named by you
       if (!v.cn) continue;
       const id = `x:${wk}:${ing}`;
@@ -3025,13 +3039,13 @@ function subsFor(wk) {
       out[ing] = id;
     } else out[ing] = v.sub;
   }
-  // Marked "Not bought" without naming a stand-in: use something of the same kind you're buying that week
+  // Not bought (marked, or left unticked) without naming a stand-in: use something of the same kind you're buying that week
   // (okra -> another vegetable on the list, fish -> another protein), so the plan doesn't show a dish you can't cook.
   if (notBought.length) {
     const M = window.PF_MEALS, { tot } = weekNeeds(wk);
     for (const ing of notBought) {
       if (out[ing]) continue;
-      const alt = autoStandIn(ing, tot, notBought);
+      const alt = autoStandIn(ing, tot, [...notBought, ...replaced], marked.includes(ing));
       if (alt) out[ing] = alt;
     }
   }
@@ -3876,30 +3890,32 @@ const mealWhen = (m, time) => (time ? `${time}${m.note ? ` · ${m.note}` : ''}${
 /** Plan day i (0 = Monday) of the week starting on Monday `wk`. A new plan is generated for every week.
     On a shift day the meals carry a time and a lunchbox mark, in the order you eat them. */
 /** What is eaten at dinner on a day: on an evening shift that is the lunch dish (cooked once, packed for the break). */
-/** Ingredients marked "Not bought" on a week's list that have no stand-in (semolina, oats: nothing of their kind to swap in). */
+/** Not bought (marked, or left unticked) and without a stand-in (semolina, oats: nothing of their kind to swap in). */
 function blockedFor(wk) {
-  const subs = subsFor(wk) || {}, out = [];
-  for (const [k, v] of Object.entries(state.grocery)) {
-    if (!k.startsWith(wk + '|') || !v || typeof v !== 'object' || v.b !== 0 || v.sub) continue;
-    const ing = k.slice(wk.length + 1);
-    if (!subs[ing]) out.push(ing);
-  }
-  return out;
+  const subs = subsFor(wk) || {};
+  return [...markedOut(wk), ...untickedFor(wk)].filter((ing) => !subs[ing]);
 }
 /** A meal that needs an ingredient you didn't buy is replaced by another option for the same slot that you can cook:
-    none of its ingredients are blocked, and as few as possible are missing from that week's list. The same meal
-    always gets the same replacement, so a dish cooked once for two meals stays one dish. */
-function swapBlocked(items, wk, blocked) {
+    none of its ingredients are blocked, and as few as possible are missing from that week's list (none, once you have
+    shopped). With no such option the meal stays, and its day says what it still needs. The same meal always gets the
+    same replacement, so a dish cooked once for two meals stays one dish. */
+function swapBlocked(items, wk, blocked, subs) {
   const M = window.PF_MEALS, needs = (id) => Object.keys((M.DISH[id] || [0, 0, 0, 0, {}])[4]);
-  const bad = (list) => list.some(([id]) => needs(id).some((ing) => blocked.includes(ing)));
-  if (!blocked.length || !bad(items)) return items;
-  const hit = items.find(([id]) => needs(id).some((ing) => blocked.includes(ing)))[0];
-  const slot = Object.keys(M.POOLS).find((l) => M.POOLS[l].some((o) => o.items.some(([id]) => id === hit)));
-  if (!slot) return items;
+  const alone = (id) => !!(subs && subs.eggs) && needs(id).includes('eggs') && /omelette|boiled egg/i.test(M.DISH[id][0]);   // an omelette with chicken for eggs is not a dish
+  const out = ([id]) => alone(id) || needs(id).some((ing) => blocked.includes(ing));
+  if (!items.some(out)) return items;
+  // Tea or chai you can't make doesn't cost the rest of the meal.
   const { tot } = weekNeeds(wk);
+  const dry = (l) => { const x = l.filter(([id]) => !((id === 'tea' || id === 'chai') && (out([id]) || needs(id).some((ing) => !tot[ing])))); return x.length ? x : l; };
+  items = dry(items);
+  const hit = items.find(out);
+  if (!hit) return items;
+  const slot = Object.keys(M.POOLS).find((l) => M.POOLS[l].some((o) => o.items.some(([id]) => id === hit[0])));
+  if (!slot) return items;
+  const shopped = untickedFor(wk).length > 0;
   const missing = (o) => o.items.reduce((n, [id]) => n + needs(id).filter((ing) => !tot[ing]).length, 0);
-  const opts = M.POOLS[slot].filter((o) => o.items.every(([id]) => M.DISH[id]) && !bad(o.items))
-    .map((o, i) => ({ o, i, miss: missing(o) })).sort((a, b) => a.miss - b.miss || a.i - b.i);
+  const opts = M.POOLS[slot].map((o) => ({ items: dry(o.items) })).filter((o) => o.items.every(([id]) => M.DISH[id]) && !o.items.some(out))
+    .map((o, i) => ({ o, i, miss: missing(o) })).filter((x) => !shopped || !x.miss).sort((a, b) => a.miss - b.miss || a.i - b.i);
   return opts.length ? opts[0].o.items : items;
 }
 function dinnerItems(dayKey) {
@@ -3917,13 +3933,13 @@ function dayInfo(i, wk = weekStart(todayKey()), raw = false) {
       : sh === 'morning' && label === 'Lunch' ? dinnerItems(keyAdd(dayK, -1))
       : sh === 'evening' && label === 'Snack' && items.some(([id]) => id !== 'tea' && id !== 'chai') ? items.filter(([id]) => id !== 'tea' && id !== 'chai') : items]);
   const blocked = raw ? [] : blockedFor(wk);
-  let meals = base.map(([label, items0]) => { const items = swapBlocked(items0, wk, blocked); return { label, items, ...mealInfo(items, subs) }; });
+  let meals = base.map(([label, items0]) => { const items = swapBlocked(items0, wk, blocked, subs); return { label, items, ...mealInfo(items, subs) }; });
   if (sh) {
     const S = SHIFTS[sh];
     meals = S.order.map((l) => meals.find((m) => m.label === l)).filter(Boolean)
       .map((m) => ({ ...m, at: S.at[m.label][0], pack: S.at[m.label][1] === 'pack', note: S.at[m.label][2] || '' }));
   }
-  return { subs, meals, shift: sh, kcal: meals.reduce((a, m) => a + m.kcal, 0), protein: meals.reduce((a, m) => a + m.protein, 0) };
+  return { subs, blocked, meals, shift: sh, kcal: meals.reduce((a, m) => a + m.kcal, 0), protein: meals.reduce((a, m) => a + m.protein, 0) };
 }
 
 /** "Mon–Fri", "Mon, Wed, Fri" or "Every day". */
@@ -4004,13 +4020,19 @@ function topUps(day, T) {
   if (!T) return [];
   let gap = T.kcal - day.kcal, pgap = T.protein - day.protein;
   const out = [];
-  const add = (id, n) => { const [, , k, p] = dishOf(id, day.subs); out.push([id, n]); gap -= k * n; pgap -= p * n; };
+  const can = (id) => !Object.keys(dishOf(id)[4]).some((ing) => (day.blocked || []).includes(ing));   // not with something you didn't buy
+  const add = (id, n) => { if (!can(id)) return; const [, , k, p] = dishOf(id, day.subs); out.push([id, n]); gap -= k * n; pgap -= p * n; };
   if (pgap >= 25 && gap >= 250) add('tikka', 1);
   if (pgap >= 8 && gap >= 150) add('boiled2', 1);
   if (pgap >= 4 && gap >= 90) add('curd', 1);
   const roti = Math.min(3, Math.floor(gap / 110));
   if (roti > 0) add('roti', roti);
   return out;
+}
+/** What a planned day still needs although you didn't buy it, for a line under its meals. */
+function stillNeeds(day) {
+  const need = new Set(day.meals.flatMap((m) => m.items.flatMap(([id]) => Object.keys(dishOf(id)[4]))));
+  return day.blocked.filter((ing) => need.has(ing));
 }
 const topUpText = (list, subs) => list.map(([id, n]) => { const [name, serving] = dishOf(id, subs); return n === 1 ? `${name} (${serving})` : qtyName(n, name); }).join(', ');
 
@@ -4344,19 +4366,21 @@ VIEWS.plan = () => {
         ${fastT ? `<div class="note-box mt-3"><b>Fasting day.</b> Suhoor until ${rtClock(fastT.fajr)}, iftar at ${rtClock(fastT.maghrib)}. <a class="link-btn" href="#/routine">Routine</a> moves the meals to those times.</div>` : ''}
         <ul class="plan-list mt-3">${meals}</ul>
         ${d.shift && !fastT ? `<div class="note-box mt-3">${esc(SHIFTS[d.shift].tip)}</div>` : ''}
-        ${d.subs && d.meals.some((m, j) => m.text !== dayInfo(sel, start, true).meals[j].text) ? `<p class="small muted m-0 mt-2">Using what you bought: ${esc(Object.entries(d.subs).map(([a, b]) => `${ingShort(b).toLowerCase()} instead of ${ingShort(a).toLowerCase()}`).join(', '))}.</p>` : ''}
+        ${d.subs && Object.keys(d.subs).some((a) => d.meals.some((m) => m.items.some(([id]) => dishOf(id)[4][a]))) ? `<p class="small muted m-0 mt-2">Using what you bought: ${esc(Object.entries(d.subs).filter(([a]) => d.meals.some((m) => m.items.some(([id]) => dishOf(id)[4][a]))).map(([a, b]) => `${ingShort(b).toLowerCase()} instead of ${ingShort(a).toLowerCase()}`).join(', '))}.</p>` : ''}
+        ${stillNeeds(d).length ? `<p class="small muted m-0 mt-2">Not ticked in Grocery, but needed for this day: ${esc(stillNeeds(d).map(recipeName).join(', '))}. Tick what you have at home.</p>` : ''}
         ${upInfo ? `<div class="note-box mt-3"><b>To reach your target, add:</b> ${esc(topUpText(ups, d.subs))}. About +${nf(upInfo.kcal)} kcal, +${nf(upInfo.protein)} g protein.</div>` : ''}
       </section>
       ${nextDays}`;
   } else {
-    const shopNote = window.PF_SHOPS.advice(tk);
+    const shopNote = window.PF_SHOPS.advice(tk), left = untickedFor(start).length;
     body = `
       <section class="card groc-head mt-4">
         <div class="ring-wrap sm">${ringSvg(all.length ? ticked / all.length : 0, 52, 6)}<div class="ring-c"><b class="small">${ticked}/${all.length}</b></div></div>
-        <div class="grow"><div class="fw-bold">${wkOff ? 'Next week' : 'This week'}, one person</div><div class="small muted">Amounts are suggestions${withTopUps ? ', with your daily top-ups' : ''}. Tap an item to note what you bought or a swap.</div></div>
+        <div class="grow"><div class="fw-bold">${wkOff ? 'Next week' : 'This week'}, one person</div><div class="small muted">Amounts are suggestions${withTopUps ? ', with your daily top-ups' : ''}. Tick what you buy or already have. Tap a name to note a swap.</div></div>
         ${ticked ? `<button class="link-btn" data-action="grocery-clear" data-wk="${start}">Clear</button>` : ''}
       </section>
       ${shopNote ? `<div class="note-box mt-3">${shopNote}</div>` : ''}
+      ${left ? `<div class="note-box mt-3"><b>${left} not ticked.</b> ${left === 1 ? 'It counts' : 'They count'} as not bought, so your meals use other food where they can.</div>` : ''}
       ${sections.map((s) => {
         const n = s.items.filter((it) => it.covered || state.grocery[`${start}|${it.id}`]).length;
         return `<div class="sec-head sm"><h2 class="group-label m-0">${esc(s.name)}</h2><span class="small muted">${n} / ${s.items.length}</span></div>

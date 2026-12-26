@@ -152,6 +152,7 @@ internal fun AccountScreen(store: Store, cloud: Cloud, back: () -> Unit) {
 
     var page by rememberSaveable { mutableStateOf("") }      // "" or "backups"
     var agreed by rememberSaveable { mutableStateOf(false) }
+    var clearing by rememberSaveable { mutableStateOf(false) }  // "Delete your cloud copy?" is being asked
     var deleting by rememberSaveable { mutableStateOf(false) }  // "Delete your account?" is being asked
     var leaving by rememberSaveable { mutableStateOf(false) }   // "Sign out?" is being asked
     if (page == "backups") {
@@ -218,7 +219,18 @@ internal fun AccountScreen(store: Store, cloud: Cloud, back: () -> Unit) {
                     Text("Cloud sync stops on this phone. Your data stays here, and your other devices stay signed in.", color = Garden.Muted, modifier = Modifier.padding(vertical = 8.dp))
                     BigButton("Yes, sign out") { leaving = false; store.signedOut(); Sync.endSignInsSoon(store, cloud); note = "Signed out. Your data stays on this phone." }
                     TextButton(onClick = { leaving = false }, modifier = Modifier.heightIn(min = 48.dp)) { Text("Stay signed in") }
-                } else OutlinedButton(onClick = { leaving = true; deleting = false }, modifier = Modifier.heightIn(min = 48.dp)) { Text("Sign out") }
+                } else OutlinedButton(onClick = { leaving = true; deleting = false; clearing = false }, modifier = Modifier.heightIn(min = 48.dp)) { Text("Sign out") }
+                if (clearing) Panel {
+                    Text("Delete your cloud copy?", color = Garden.Text, style = MaterialTheme.typography.titleMedium)
+                    Text("The copy in the cloud and its older copies are deleted for good, and you are signed out here. Data on this phone stays. Your sign-in stays too, so you can sync again later. Another device that still syncs would upload its data again: sign out there first.",
+                        color = Garden.Muted, modifier = Modifier.padding(vertical = 8.dp))
+                    BigButton("Keep the cloud copy") { clearing = false }
+                    TextButton(onClick = { run {
+                        Sync.lock.withLock { cloud.deleteDoc(Sync.freshAccess(store, cloud)) }
+                        clearing = false; store.signedOut(); Sync.endSignInsSoon(store, cloud)
+                        note = "Your cloud copy is deleted. Your data on this phone is unchanged."
+                    } }, modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)) { Text(if (busy) "Working…" else "Delete cloud copy", color = Garden.Danger) }
+                } else TextButton(onClick = { clearing = true; leaving = false; deleting = false }, modifier = Modifier.heightIn(min = 48.dp)) { Text("Delete cloud copy", color = Garden.Danger) }
                 if (deleting) Panel {
                     Text("Delete your account?", color = Garden.Text, style = MaterialTheme.typography.titleMedium)
                     Text("Your sign-in, the copy in the cloud and all its older copies are deleted for good. Your other devices are signed out. Data on this phone stays. New accounts are closed for now, so you cannot make a new one yourself. For a copy to keep, use Export data in Profile first.",
@@ -229,7 +241,7 @@ internal fun AccountScreen(store: Store, cloud: Cloud, back: () -> Unit) {
                         deleting = false; store.signedOut(); Sync.endSignInsSoon(store, cloud)
                         note = "Your account is deleted. Your data on this phone is unchanged."
                     } }, modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)) { Text(if (busy) "Working…" else "Delete my account", color = Garden.Danger) }
-                } else TextButton(onClick = { deleting = true; leaving = false }, modifier = Modifier.heightIn(min = 48.dp)) { Text("Delete my account", color = Garden.Danger) }
+                } else TextButton(onClick = { deleting = true; leaving = false; clearing = false }, modifier = Modifier.heightIn(min = 48.dp)) { Text("Delete my account", color = Garden.Danger) }
             }
             else -> Panel {
                 OutlinedTextField(value = email, onValueChange = { email = it.trim() }, label = { Text("Email of your Mizan account") }, singleLine = true,

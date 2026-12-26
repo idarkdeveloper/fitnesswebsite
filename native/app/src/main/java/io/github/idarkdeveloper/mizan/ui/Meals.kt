@@ -6,6 +6,8 @@ import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.ui.text.input.ImeAction
+import io.github.idarkdeveloper.mizan.data.stillNeeds
+import io.github.idarkdeveloper.mizan.data.canCook
 import io.github.idarkdeveloper.mizan.data.LeaveOut
 import io.github.idarkdeveloper.mizan.data.shownMeals
 import androidx.compose.ui.text.style.TextDecoration
@@ -194,7 +196,6 @@ private fun WeekPlan(store: Store, content: Content, today: String, start: Strin
 
     val meals = plans[sel]; val day = days[sel].toString(); val shift = shifts[sel]; val isToday = day == today
     val subs = content.subsFor(store, start)
-    val dishes = content.dishesFor(start, store)
     Panel(label = null) {
         val name = days[sel].dayOfWeek.getDisplayName(TextStyle.FULL, Locale.UK)
         Text(if (isToday) "Today · $name" else shortDate(day), color = Garden.Lilac, fontWeight = FontWeight.Bold, fontSize = 13.sp)
@@ -219,9 +220,14 @@ private fun WeekPlan(store: Store, content: Content, today: String, start: Strin
         }
     }
     if (shift != null) Panel { Text(shift.tip, color = Garden.Text, fontSize = 15.sp) }
-    if (subs != null && meals.map { it.title } != content.meals(day, store, raw = true).map { it.title })
-        Text("Using what you bought: ${subs.entries.joinToString(", ") { (a, b) -> "${content.ingShort(b).lowercase()} instead of ${content.ingShort(a).lowercase()}" }}.", color = Garden.Muted, fontSize = 14.sp)
-    val ups = topUps(meals, store.targets(today), dishes)
+    val cooked = meals.flatMap { m -> m.dishes.flatMap { (d, _) -> content.dishes[d.id]?.ing?.keys.orEmpty() } }.toSet()
+    val swaps = subs.orEmpty().filterKeys { it in cooked }
+    if (swaps.isNotEmpty())
+        Text("Using what you bought: ${swaps.entries.joinToString(", ") { (a, b) -> "${content.ingShort(b).lowercase()} instead of ${content.ingShort(a).lowercase()}" }}.", color = Garden.Muted, fontSize = 14.sp)
+    content.stillNeeds(store, start, meals).takeIf { it.isNotEmpty() }?.let { need ->
+        Text("Not ticked in Grocery, but needed for this day: ${need.joinToString(", ") { content.recipeName(it) }}. Tick what you have at home.", color = Garden.Muted, fontSize = 14.sp)
+    }
+    val ups = topUps(meals, store.targets(today), content.canCook(store, start))
     if (ups.isNotEmpty()) Panel {
         val text = ups.joinToString(", ") { (d, n) -> if (n == 1.0) "${d.name} (${d.serving})" else qtyName(n, d.name) }
         Text("To reach your target, add: $text. About +${thousands(ups.sumOf { it.first.kcal * it.second })} kcal, +${thousands(ups.sumOf { it.first.protein * it.second })} g protein.", color = Garden.Text, fontSize = 15.sp)

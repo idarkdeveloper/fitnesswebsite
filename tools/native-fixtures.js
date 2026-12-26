@@ -22,7 +22,7 @@ const ctx = { window: {}, console };
 vm.createContext(ctx);
 for (const f of ['mealplan.js']) vm.runInContext(fs.readFileSync(path.join(root, f), 'utf8'), ctx, { filename: f });
 const names = ['clamp', 'pad', 'DAY_MS', 'dayKey', 'fromKey', 'addDays', 'keyAdd', 'hp', 'dislikes', 'series', 'latestOn', 'avg7', 'KCAL_PER_KG', 'adaptiveTdee', 'targets',
-  'planIdx', 'weekStart', 'qtyName', 'dishOf', 'r1', 'r2', 'NUT_KEYS', 'nutOf', 'mealInfo', 'SHIFTS', 'shiftWorkDays', 'shiftForWeek', 'shiftOn', 'autoStandIn', 'subsFor',
+  'planIdx', 'weekStart', 'qtyName', 'dishOf', 'r1', 'r2', 'NUT_KEYS', 'nutOf', 'mealInfo', 'SHIFTS', 'shiftWorkDays', 'shiftForWeek', 'shiftOn', 'autoStandIn', 'unticked', 'markedOut', 'untickedFor', 'subsFor',
   'blockedFor', 'swapBlocked', 'dinnerItems', 'dayInfo', 'topUps', 'weekNeeds', 'nutReference', 'dayNutrients', 'HARAM', 'HALAL_DOUBT', 'halalCheck'];
 const src = `const state = { hprofile: {}, hlog: {}, meals: [], grocery: {} };\nconst todayKey = () => '2026-12-22';\nconst hk = (d, f) => d + '|' + f;\n`
   + names.map(grab).join('\n') + `\nthis.web = { state, dayInfo, shiftOn, shiftForWeek, targets, dayNutrients, nutReference, topUps, weekNeeds, mealInfo, keyAdd, halalCheck };`;

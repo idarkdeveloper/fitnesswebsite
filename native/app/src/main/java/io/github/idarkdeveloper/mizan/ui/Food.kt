@@ -1,5 +1,6 @@
 package io.github.idarkdeveloper.mizan.ui
 
+import io.github.idarkdeveloper.mizan.data.canCook
 import io.github.idarkdeveloper.mizan.data.shownFood
 import io.github.idarkdeveloper.mizan.data.shownMeals
 import androidx.compose.material3.MaterialTheme
@@ -121,7 +122,7 @@ internal fun PlanDayCard(store: Store, content: Content, day: String, onWeek: ()
         }
         Text("Plan: ${thousands(kcal)} kcal · ${thousands(protein)} g protein" + (t?.let { " (your target ${thousands(it.kcal)} kcal · ${it.protein} g)" }.orEmpty()) + ".",
             color = Garden.Text, fontSize = 14.sp, modifier = Modifier.padding(top = 12.dp))
-        val ups = topUps(meals, t, content.dishesFor(mondayOfDay(day), store))
+        val ups = topUps(meals, t, content.canCook(store, mondayOfDay(day)))
         if (ups.isNotEmpty()) {
             val text = ups.joinToString(", ") { (d, n) -> if (n == 1.0) "${d.name} (${d.serving})" else qtyName(n, d.name) }
             Text("To reach your target, add: $text. That's about +${thousands(ups.sumOf { it.first.kcal * it.second })} kcal, +${thousands(ups.sumOf { it.first.protein * it.second })} g protein.",

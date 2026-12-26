@@ -52,6 +52,7 @@ import io.github.idarkdeveloper.mizan.data.subsFor
 import io.github.idarkdeveloper.mizan.data.swapAmount
 import io.github.idarkdeveloper.mizan.data.swapPreview
 import io.github.idarkdeveloper.mizan.data.tickGrocery
+import io.github.idarkdeveloper.mizan.data.untickedFor
 import org.json.JSONObject
 import java.time.LocalDate
 
@@ -67,12 +68,14 @@ internal fun GroceryList(store: Store, content: Content, monday: String, next: B
             Ring(if (all.isEmpty()) 0f else ticked / all.size.toFloat(), "$ticked/${all.size}")
             Column(Modifier.weight(1f)) {
                 Text("${if (next) "Next week" else "This week"}, one person", color = Garden.Text, fontSize = 17.sp, fontWeight = FontWeight.Bold)
-                Text("Amounts are suggestions${if (week.withTopUps) ", with your daily top-ups" else ""}. Tap an item to note what you bought or a swap.", color = Garden.Muted, fontSize = 14.sp)
+                Text("Amounts are suggestions${if (week.withTopUps) ", with your daily top-ups" else ""}. Tick what you buy or already have. Tap a name to note a swap.", color = Garden.Muted, fontSize = 14.sp)
             }
         }
         if (ticked > 0) TextButton(onClick = { store.clearGrocery(monday) }) { Text("Clear") }
     }
     Shops.advice(LocalDate.now()).takeIf { it.isNotEmpty() }?.let { Panel { Text(it, color = Garden.Text) } }
+    val left = remember(store.grocery.toString(), monday) { content.untickedFor(store, monday).size }
+    if (left > 0) Panel { Text("$left not ticked. ${if (left == 1) "It counts" else "They count"} as not bought, so your meals use other food where they can.", color = Garden.Text) }
     week.sections.forEach { (section, items) ->
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.Bottom) {
             Box(Modifier.weight(1f)) { GroupLabel(section) }

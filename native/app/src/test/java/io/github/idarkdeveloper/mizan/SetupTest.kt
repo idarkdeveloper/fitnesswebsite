@@ -173,6 +173,24 @@ class SetupTest {
         assertTrue(store.consentAt > 0)
     }
 
+    @Test fun deletingTheCloudCopyAsksFirstAndKeepsTheRest() {
+        val store = Store(rule.activity); store.signedIn("me@example.com", "r1"); store.set(todayKey(), "water", 500f)
+        val sent = mutableListOf<HttpRequest>(); var works = false
+        val cloud = Cloud("https://example.invalid", "anon", { r -> synchronized(sent) { sent += r }
+            when { "/token" in r.url -> HttpReply(200, """{"access_token":"a1","refresh_token":"r2"}"""); r.method == "DELETE" && !works -> HttpReply(500, "{}"); else -> HttpReply(204, "") } })
+        fun gone() = synchronized(sent) { sent.filter { it.method == "DELETE" } }
+        rule.setContent { MizanTheme { AccountScreen(store, cloud) {} } }
+        tap("Delete cloud copy"); shot("cloud-delete"); assertEquals(0, gone().size)
+        tap("Keep the cloud copy"); missing("Delete your cloud copy?")
+        tap("Delete cloud copy"); tap("Delete cloud copy"); rule.waitUntil(5000) { gone().size == 1 }
+        rule.waitUntil(5000) { rule.onAllNodesWithText("The server answered 500").fetchSemanticsNodes().isNotEmpty() }
+        assertEquals("a failure changes nothing", "me@example.com", store.email)
+        works = true; tap("Delete cloud copy"); rule.waitUntil(5000) { store.email.isEmpty() }
+        assertEquals("https://example.invalid/rest/v1/sync_doc?user_id=not.is.null", gone().last().url); assertEquals("Bearer a1", gone().last().headers["Authorization"])
+        assertTrue("the account itself stays", synchronized(sent) { sent.none { "delete_my_account" in it.url } })
+        assertEquals(500f, Store(rule.activity).get(todayKey(), "water"))
+    }
+
     @Test fun deletingTheAccountAsksFirstAndKeepsThePhonesData() {
         val store = Store(rule.activity); store.signedIn("me@example.com", "r1"); store.set(todayKey(), "water", 500f)
         val sent = mutableListOf<HttpRequest>(); var works = false

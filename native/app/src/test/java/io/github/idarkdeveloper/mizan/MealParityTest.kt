@@ -22,6 +22,7 @@ import io.github.idarkdeveloper.mizan.data.groceryStatus
 import io.github.idarkdeveloper.mizan.data.hp
 import io.github.idarkdeveloper.mizan.data.obj
 import io.github.idarkdeveloper.mizan.data.saveGrocery
+import io.github.idarkdeveloper.mizan.data.stillNeeds
 import io.github.idarkdeveloper.mizan.data.subsFor
 import io.github.idarkdeveloper.mizan.data.tickGrocery
 import io.github.idarkdeveloper.mizan.data.todayKey
@@ -100,6 +101,7 @@ class MealParityTest {
                 val subs = w.optJSONObject("subs")?.let { s -> s.keys().asSequence().associateWith { s.getString(it) } }
                 assertEquals("$where stand-ins", subs, content.subsFor(store, wk))
                 assertEquals("$where blocked", w.getJSONArray("blocked").strings(), content.blockedFor(store, wk))
+                w.getJSONArray("needs").let { n -> (0..6).forEach { i -> assertEquals("$where day $i still needs", n.getJSONArray(i).strings(), content.stillNeeds(store, wk, content.meals(java.time.LocalDate.parse(wk).plusDays(i.toLong()).toString(), store))) } }
                 val mine = content.groceryList(store, wk)
                 assertEquals("$where top-ups", w.getBoolean("withTopUps"), mine.withTopUps)
                 val sections = w.getJSONArray("sections").objs()

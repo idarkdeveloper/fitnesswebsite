@@ -11,6 +11,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onAllNodesWithContentDescription
+import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onFirst
 import androidx.compose.ui.test.onLast
 import androidx.compose.ui.test.onNodeWithContentDescription
@@ -299,6 +300,7 @@ class PlusTest {
         rule.onNodeWithText("Exercise").performClick()
         rule.mainClock.advanceTimeBy(600)
         rule.onNodeWithText("Progress").performClick()
+        rule.waitUntil(5000) { rule.onAllNodesWithText("Your strength records").fetchSemanticsNodes().isNotEmpty() }
         rule.onNodeWithText("Your strength records").performScrollTo()
         shot("progress-link")
         rule.onNodeWithText("Your strength records").performClick()

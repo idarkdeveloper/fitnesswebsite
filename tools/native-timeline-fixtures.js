@@ -25,7 +25,7 @@ const ctx = { window: { addEventListener() {} }, console, document: { addEventLi
 vm.createContext(ctx);
 for (const f of ['mealplan.js', 'recipes.js', 'care.js', 'prayer.js', 'life.js', 'data.js', 'dumbbells.js', 'moves.js', 'plus.js']) vm.runInContext(fs.readFileSync(path.join(root, f), 'utf8'), ctx, { filename: f });
 const names = ['pad', 'DAY_MS', 'dayKey', 'fromKey', 'addDays', 'keyAdd', 'mondayIndex', 'WEEKDAY_LONG', 'hk', 'hget', 'hp', 'dislikes', 'HDEF', 'nf', 'fmtSleep',
-  'planIdx', 'weekStart', 'qtyName', 'dishOf', 'r1', 'r2', 'NUT_KEYS', 'nutOf', 'mealInfo', 'SHIFTS', 'shiftWorkDays', 'shiftForWeek', 'shiftOn', 'autoStandIn', 'subsFor',
+  'planIdx', 'weekStart', 'qtyName', 'dishOf', 'r1', 'r2', 'NUT_KEYS', 'nutOf', 'mealInfo', 'SHIFTS', 'shiftWorkDays', 'shiftForWeek', 'shiftOn', 'autoStandIn', 'unticked', 'markedOut', 'untickedFor', 'subsFor',
   'blockedFor', 'swapBlocked', 'dinnerItems', 'dayInfo', 'ROUTINES', 'ROUTINE', 'focusOf', 'routine', 'isTrainingDay', 'sessionFor', 'routineShort', 'CARE_KIND',
   'rtMin', 'rtClock', 'rtPreview', 'rtShift', 'dayTimes', 'prayerCfg', 'prayerFor', 'dayTimeline', 'L1', 'waterGoal'];
 const src = `const state = { hprofile: {}, hlog: {}, meals: [], grocery: {}, life: {}, routineId: 'dumbbell-full', trainingDays: [2, 4, 6] };

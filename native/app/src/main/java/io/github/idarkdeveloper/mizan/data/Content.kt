@@ -164,6 +164,9 @@ class Content(private val context: Context) {
     private val customIng = java.util.concurrent.ConcurrentHashMap<String, Ingredient>()
     private val customSwap = java.util.concurrent.ConcurrentHashMap<String, SwapInfo>()
 
+    /** The last answers of [untickedFor], and what they were worked out from. */
+    internal val unticked = java.util.concurrent.atomic.AtomicReference("" to java.util.concurrent.ConcurrentHashMap<String, List<String>>())
+
     fun ingredient(id: String): Ingredient? = ingredients[id] ?: customIng[id]
     fun swapInfo(id: String): SwapInfo? = planner.swap[id] ?: customSwap[id]
 
@@ -241,7 +244,7 @@ class Content(private val context: Context) {
             }
         }
         val blocked = if (raw) emptyList() else blockedFor(store, monday)
-        var meals = base.map { (slot, items) -> PlannedMeal(slot, swapBlocked(items, store, monday, blocked).mapNotNull { (id, n) -> dishWith(id, subs)?.let { it to n } }) }
+        var meals = base.map { (slot, items) -> PlannedMeal(slot, swapBlocked(items, store, monday, blocked, subs).mapNotNull { (id, n) -> dishWith(id, subs)?.let { it to n } }) }
         shifts[shift]?.let { s ->
             meals = s.order.mapNotNull { slot -> meals.firstOrNull { it.slot == slot } }
                 .map { m -> s.at[m.slot]?.let { m.copy(at = it.at, pack = it.pack, note = it.note) } ?: m }

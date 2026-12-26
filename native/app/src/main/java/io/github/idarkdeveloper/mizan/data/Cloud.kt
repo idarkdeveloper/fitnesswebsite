@@ -72,6 +72,9 @@ class Cloud(private val url: String, private val key: String, private val http: 
     /** Delete the account itself with everything stored under it (supabase/0004_delete_account.sql). It cannot be undone. */
     suspend fun deleteAccount(access: String) { io { call("POST", "/rest/v1/rpc/delete_my_account", JSONObject(), access) } }
 
+    /** Delete the account's cloud copy and its older copies (deleteDoc in sync.js). The filter is only there because the server wants one: its row rules let you reach nobody else's row. */
+    suspend fun deleteDoc(access: String) { io { call("DELETE", "/rest/v1/sync_doc?user_id=not.is.null", token = access) } }
+
     /**
      * End one sign-in on the server; the account's other devices stay signed in. Returns null when it is over (also when
      * the server no longer knew it), or the token to try again with when the server could not be reached.

@@ -86,3 +86,8 @@ val webClips = tasks.register<Copy>("webClips") {
 }
 android.sourceSets["main"].assets.srcDir(layout.buildDirectory.dir("webAssets"))
 tasks.named("preBuild") { dependsOn(webImages, webClips) }
+
+// A failing test prints its whole message, so a failure seen only on GitHub can be understood from its log.
+tasks.withType<Test>().configureEach {
+    testLogging { exceptionFormat = org.gradle.api.tasks.testing.logging.TestExceptionFormat.FULL }
+}

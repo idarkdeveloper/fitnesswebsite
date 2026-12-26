@@ -24,17 +24,42 @@ data class GroceryWeek(val sections: List<Pair<String, List<GroceryItem>>>, val 
     val items get() = sections.flatMap { it.second }
 }
 
+/** Marked "Not bought" on a week's list by you, with no stand-in named. */
+private fun markedOut(store: Store, monday: String): List<String> = store.grocery.let { all ->
+    all.keys().asSequence().filter { it.startsWith("$monday|") }.filter { k -> (all.opt(k) as? JSONObject)?.let { zero(it) && it.str("sub").isEmpty() } == true }
+        .map { it.substring(monday.length + 1) }.toList()
+}
+
+/**
+ * Left unticked: once anything on the week's list is ticked, the rest counts as not bought. Not what is left from
+ * earlier weeks, nor what you bought in place of something else.
+ */
+fun Content.untickedFor(store: Store, monday: String): List<String> {
+    val all = store.grocery
+    val recs = all.keys().asSequence().filter { it.startsWith("$monday|") }.map { all.opt(it) }.toList()
+    if (recs.none { it is JSONObject && ((number(it, "b") ?: 0.0) > 0 || it.str("sub").isNotEmpty()) || it != null && it !is JSONObject }) return emptyList()
+    // Working it out needs several weeks of plans, so it is kept until something changes.
+    val sig = listOf(all.toString(), store.life("hp").toString(), store.dislikes().toString(), store.breadKind(), store.targets(todayKey()).toString()).joinToString("\n")
+    val known = unticked.get().takeIf { it.first == sig } ?: (sig to java.util.concurrent.ConcurrentHashMap<String, List<String>>()).also { unticked.set(it) }
+    return known.second.getOrPut(monday) {
+        val inPlace = recs.mapNotNull { (it as? JSONObject)?.str("sub") }
+        groceryList(store, monday).items.filter { !it.covered && !all.has("$monday|${it.id}") && it.id !in inPlace }.map { it.id }
+    }
+}
+
 /** What is eaten when: stand-ins in force on a week's list, as { ingredient: what you bought instead }. */
 fun Content.subsFor(store: Store, monday: String): Map<String, String>? {
     val out = LinkedHashMap<String, String>()
-    val notBought = ArrayList<String>()
+    val marked = markedOut(store, monday); val notBought = marked + untickedFor(store, monday)
+    val replaced = ArrayList<String>()                                 // not in the house either
     val all = store.grocery
     for (k in all.keys()) {
         if (!k.startsWith("$monday|")) continue
         val v = all.opt(k) as? JSONObject ?: continue
         val ing = k.substring(monday.length + 1)
         val sub = v.str("sub")
-        if (sub.isEmpty()) { if (zero(v)) notBought.add(ing); continue }
+        if (sub.isEmpty()) continue
+        if ((number(v, "b") ?: 0.0) == 0.0) replaced.add(ing)
         if (sub == "other") {                                          // something not on any list, named by you
             val cn = v.str("cn")
             if (cn.isEmpty()) continue
@@ -43,12 +68,12 @@ fun Content.subsFor(store: Store, monday: String): Map<String, String>? {
             out[ing] = id
         } else out[ing] = sub
     }
-    // Marked "Not bought" without naming a stand-in: use something of the same kind you're buying that week.
+    // Not bought (marked, or left unticked) without naming a stand-in: use something of the same kind you're buying that week.
     if (notBought.isNotEmpty()) {
         val tot = weekNeeds(store, monday).first
         for (ing in notBought) {
             if (out[ing] != null) continue
-            autoStandIn(ing, tot, notBought)?.let { out[ing] = it }
+            autoStandIn(ing, tot, notBought + replaced, ing in marked)?.let { out[ing] = it }
         }
     }
     return out.takeIf { it.isNotEmpty() }
@@ -58,34 +83,53 @@ private fun number(o: JSONObject, key: String): Double? = (o.opt(key) as? Number
 private fun zero(o: JSONObject): Boolean = number(o, "b") == 0.0
 
 /** For an ingredient you didn't buy: the first of its kind that the week's list has and you didn't skip. */
-private fun Content.autoStandIn(ing: String, tot: Map<String, Double>, skipped: List<String>): String? {
+private fun Content.autoStandIn(ing: String, tot: Map<String, Double>, skipped: List<String>, pickUp: Boolean): String? {
     fun rank(a: String) = listOf("mixedveg", "chicken", "eggs").indexOf(a).let { if (it < 0) 9 else it }
     val alts = planner.altsFor(ing).filter { tot[it].let { t -> t != null && t != 0.0 } && it !in skipped }.sortedBy { rank(it) }
     if (alts.isNotEmpty()) return alts[0]
-    return listOf("mixedveg", "eggs").firstOrNull { it in planner.altsFor(ing) && it !in skipped }
+    return if (!pickUp) null else listOf("mixedveg", "eggs").firstOrNull { it in planner.altsFor(ing) && it !in skipped }
 }
 
-/** Ingredients marked "Not bought" that have no stand-in (semolina, oats: nothing of their kind to swap in). */
+/** Not bought (marked, or left unticked) and without a stand-in (semolina, oats: nothing of their kind to swap in). */
 fun Content.blockedFor(store: Store, monday: String): List<String> {
     val subs = subsFor(store, monday).orEmpty()
-    val all = store.grocery
-    return all.keys().asSequence().filter { it.startsWith("$monday|") }.mapNotNull { k ->
-        val v = all.opt(k) as? JSONObject ?: return@mapNotNull null
-        val ing = k.substring(monday.length + 1)
-        ing.takeIf { zero(v) && v.str("sub").isEmpty() && subs[ing] == null }
-    }.toList()
+    return (markedOut(store, monday) + untickedFor(store, monday)).filter { subs[it] == null }
 }
 
-/** A meal that needs an ingredient you didn't buy is replaced by another option for the same slot that you can cook. */
-internal fun Content.swapBlocked(items: List<Item>, store: Store, monday: String, blocked: List<String>): List<Item> {
+private val EGG_DISH = Regex("omelette|boiled egg", RegexOption.IGNORE_CASE)
+
+/**
+ * A meal that needs an ingredient you didn't buy is replaced by another option for the same slot that you can cook. With
+ * no such option it stays, and its day says what it still needs ([stillNeeds]).
+ */
+internal fun Content.swapBlocked(items: List<Item>, store: Store, monday: String, blocked: List<String>, subs: Map<String, String>?): List<Item> {
     fun needs(id: String) = dishes[id]?.ing?.keys.orEmpty()
-    fun bad(list: List<Item>) = list.any { (id, _) -> needs(id).any { it in blocked } }
-    if (blocked.isEmpty() || !bad(items)) return items
-    val hit = items.first { (id, _) -> needs(id).any { it in blocked } }.first
-    val slot = planner.pools.firstOrNull { (_, l) -> l.any { o -> o.items.any { it.first == hit } } } ?: return items
+    fun alone(id: String) = subs?.get("eggs") != null && "eggs" in needs(id) && EGG_DISH.containsMatchIn(dishes.getValue(id).name)   // an omelette with chicken for eggs is not a dish
+    fun out(id: String) = alone(id) || needs(id).any { it in blocked }
+    if (items.none { out(it.first) }) return items
+    // Tea or chai you can't make doesn't cost the rest of the meal.
     val tot = weekNeeds(store, monday).first
-    fun missing(o: MealOption) = o.items.sumOf { (id, _) -> needs(id).count { (tot[it] ?: 0.0) == 0.0 } }
-    return slot.second.filter { o -> o.items.all { dishes[it.first] != null } && !bad(o.items) }.sortedBy { missing(it) }.firstOrNull()?.items ?: items
+    fun lacks(ing: String) = (tot[ing] ?: 0.0) == 0.0
+    fun dry(l: List<Item>) = l.filterNot { (id, _) -> (id == "tea" || id == "chai") && (out(id) || needs(id).any(::lacks)) }.ifEmpty { l }
+    val mine = dry(items)
+    val hit = mine.firstOrNull { out(it.first) }?.first ?: return mine
+    val slot = planner.pools.firstOrNull { (_, l) -> l.any { o -> o.items.any { it.first == hit } } } ?: return mine
+    val shopped = untickedFor(store, monday).isNotEmpty()
+    fun missing(l: List<Item>) = l.sumOf { (id, _) -> needs(id).count(::lacks) }
+    return slot.second.map { dry(it.items) }.filter { l -> l.all { dishes[it.first] != null } && l.none { out(it.first) } && (!shopped || missing(l) == 0) }
+        .sortedBy { missing(it) }.firstOrNull() ?: mine
+}
+
+/** What a day's meals still need although you didn't buy it, for a line under them. */
+fun Content.stillNeeds(store: Store, monday: String, meals: List<PlannedMeal>): List<String> {
+    val need = meals.flatMap { m -> m.dishes.flatMap { (d, _) -> dishes[d.id]?.ing?.keys.orEmpty() } }.toSet()
+    return blockedFor(store, monday).filter { it in need }
+}
+
+/** The dishes as they are cooked that week, without those that need something you didn't buy: for "to reach your target, add". */
+fun Content.canCook(store: Store, monday: String): Map<String, Dish> {
+    val blocked = blockedFor(store, monday)
+    return dishesFor(monday, store).filterKeys { id -> dishes.getValue(id).ing.keys.none { it in blocked } }
 }
 
 /** What a week's plan uses (plus daily top-ups when targets are set): ingredient -> amount, and whether top-ups are in. */

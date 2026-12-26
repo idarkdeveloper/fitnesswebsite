@@ -407,7 +407,7 @@ Old: `life.js` (whole file). New: `ui/More.kt`. This is the area closest to pari
 | A2 | app.js:5236-5268 | Email **magic link** (`pulsefit://login` deep link opens the app and signs in), 6–10 digit code as fallback; creates an account for a new email | code only, `create_user=false` (no sign-up); field takes ≤ 8 digits (old allows 10) | S–M | – | **Partly**: email link and code work (up to 8 digits); no sign-up for a new email |
 | A3 | app.js:5673, sync.js:241 | `sync-google` action exists (I found no button that triggers it) | nothing | – | – | n/a |
 | A4 | app.js:5186-5197 | Status lines (syncing, offline, paused cloud, "Sign in again to sync", "This account can't sync") | error message text after an action only | S | – | **Done**: web wording from the last run; there is no live "offline" watch |
-| A5 | accountCard | "Sync now", "Sign out" (with confirm), **"Delete cloud data"** | Sign out without confirm; no delete | S | – | **Partly**: sign-out asks first; "Delete my account" done, with the same confirm and database function; "Delete cloud data" alone stays on the website |
+| A5 | accountCard | "Sync now", "Sign out" (with confirm), **"Delete cloud data"** | Sign out without confirm; no delete | S | – | **Partly**: sign-out asks first; "Delete my account" done, with the same confirm and database function; "Delete cloud copy" done too |
 | A6 | Store.importCloud (new) vs app.js:322-355 | Synced state includes workouts, joined, foods, meals, grocery, stock, careshop, videos, restSeconds, voice, warmup, reminders, hprofile (sex/age/height/activity/rate/dislikes/bread/shifts/wake/sleepAt/prayer), focus routine | importCloud (Store.kt:80-110) takes only name/theme, 4 goals, hlog, life, current, levels, routineId (not `focus:`), trainingDays. Also the old app's "goalPlanSeeded"/shift data are ignored | M | – | **Partly**: see data/SyncState.kt for what is uploaded: now also grocery, stock, careshop, videos, joined, the body fields and focus routines. Still not uploaded: `hprofile.planStepsSet`, `voice` (not part of the web document), and the web app's own flags |
 
 ## 12. Notifications and reminders (app.js:5031-5097, 5548-5595, 6106-6189 vs `data/Reminders.kt`)
@@ -507,4 +507,6 @@ Nothing was run on a device, so visual spacing and runtime behaviour (notificati
 | Times of meals and care | both take them from the day timeline (`shownMeals`, `careTimes`), never from the plan or the routine's own `at` |
 | Words | an exercise has **stages**, a stage has three **levels**; shifts are **Early** and **Late**. Older rows above still say "progression" and "morning shift" |
 | Bring back a sync backup | only in the app (`bringBack` in `data/Backup.kt`): adds what is missing, never removes or overwrites |
-| "Delete cloud data" (A5), signing up a new email (A2) | left to the website on purpose |
+| Signing up a new email (A2) | left to the website on purpose |
+| "Delete cloud data" (A5) | done: "Delete cloud copy" under Account (`deleteDoc` in `data/Cloud.kt`) |
+| Unticked groceries | on both: once a week's list has a tick, what is left unticked counts as not bought (`untickedFor`). A meal changes only if another one can be cooked in full; otherwise its day says what is missing (`stillNeeds`) |

@@ -23,12 +23,12 @@ const ctx = { window: {}, console };
 vm.createContext(ctx);
 for (const f of ['mealplan.js', 'recipes.js']) vm.runInContext(fs.readFileSync(path.join(root, f), 'utf8'), ctx, { filename: f });
 const names = ['clamp', 'pad', 'DAY_MS', 'dayKey', 'fromKey', 'addDays', 'keyAdd', 'hp', 'dislikes', 'series', 'latestOn', 'avg7', 'KCAL_PER_KG', 'adaptiveTdee', 'targets',
-  'planIdx', 'weekStart', 'qtyName', 'dishOf', 'r1', 'r2', 'NUT_KEYS', 'nutOf', 'mealInfo', 'SHIFTS', 'shiftWorkDays', 'shiftForWeek', 'shiftOn', 'autoStandIn', 'subsFor',
-  'blockedFor', 'swapBlocked', 'dinnerItems', 'dayInfo', 'topUps', 'weekNeeds', 'KEEP_SECTIONS', 'KEEP_ITEMS', 'keeps', 'CARRY_WEEKS', 'leftoverAfter', 'groceryList', 'roundQty',
+  'planIdx', 'weekStart', 'qtyName', 'dishOf', 'r1', 'r2', 'NUT_KEYS', 'nutOf', 'mealInfo', 'SHIFTS', 'shiftWorkDays', 'shiftForWeek', 'shiftOn', 'autoStandIn', 'unticked', 'markedOut', 'untickedFor', 'subsFor',
+  'blockedFor', 'swapBlocked', 'dinnerItems', 'dayInfo', 'topUps', 'stillNeeds', 'weekNeeds', 'KEEP_SECTIONS', 'KEEP_ITEMS', 'keeps', 'CARRY_WEEKS', 'leftoverAfter', 'groceryList', 'roundQty',
   'fmtAmt', 'fmtQty', 'ingShort', 'groceryStatus', 'swapPreview', 'RECIPE_STYLES', 'RECIPE_NAMES', 'recipeName', 'FRACTIONS', 'recipeAmt', 'recipeSheet'];
 const src = `const state = { hprofile: {}, hlog: {}, meals: [], grocery: {} };\nconst todayKey = () => '${TODAY}';\nconst hk = (d, f) => d + '|' + f;\n`
   + `let sheet = null; const openSheet = (title, body) => { sheet = { title, body }; }; const esc = (s) => String(s); const nf = (n) => Math.round(n).toLocaleString('en-US');\n`
-  + names.map(grab).join('\n') + `\nthis.web = { state, dayInfo, groceryList, groceryStatus, subsFor, blockedFor, swapPreview, keyAdd, recipe: (id, n, wk) => { sheet = null; recipeSheet(id, n, wk); return sheet; } };`;
+  + names.map(grab).join('\n') + `\nthis.web = { state, dayInfo, groceryList, groceryStatus, stillNeeds, subsFor, blockedFor, swapPreview, keyAdd, recipe: (id, n, wk) => { sheet = null; recipeSheet(id, n, wk); return sheet; } };`;
 vm.runInContext(src, ctx, { filename: 'app.js (extracted)' });
 const W = ctx.web, M = ctx.window.PF_MEALS;
 
@@ -60,6 +60,14 @@ M.setDislikes(['cabbage', 'tea']); M.setBread('durum');
 const me = { sex: 'male', age: 40, height: 180, goalWeight: 80, rate: 1 };
 const groWeeks = ['2026-12-07', '2026-12-14', '2026-12-21', '2026-12-28'];
 const first = (items, ids) => ids.find((i) => items.some((x) => x.id === i));
+/** The records plus a tick for everything else on these weeks' lists (unticked would count as not bought). */
+function ticked(hprofile, hlog, records, weeks) {
+  Object.assign(W.state, { hprofile: { ...hprofile }, hlog: { ...hlog }, meals: [], grocery: { ...records } });
+  M.setDislikes((hprofile.dislikes || '').split(',')); M.setBread(hprofile.bread);
+  const out = { ...records };
+  for (const wk of weeks) for (const s of W.groceryList(wk).sections) for (const it of s.items) out[`${wk}|${it.id}`] ??= 1;
+  return out;
+}
 function snapshot(label, hprofile, hlog, records) {
   Object.assign(W.state, { hprofile: { ...hprofile }, hlog: { ...hlog }, meals: [], grocery: JSON.parse(JSON.stringify(records)) });
   M.setDislikes((hprofile.dislikes || '').split(',')); M.setBread(hprofile.bread);              // app.js applyDislikes
@@ -67,7 +75,7 @@ function snapshot(label, hprofile, hlog, records) {
     const g = W.groceryList(wk);
     const rows = g.sections.map((s) => ({ name: s.name, items: s.items.map((it) => ({ id: it.id, name: it.name, qty: it.qty, packs: it.packs, need: it.need, have: Math.round(it.have * 1000) / 1000, covered: it.covered, status: W.groceryStatus(it.id, W.state.grocery[`${wk}|${it.id}`], wk) })) }));
     const days = [0, 1, 2, 3, 4, 5, 6].map((i) => W.dayInfo(i, wk).meals.map((m) => ({ slot: m.label, text: m.text, kcal: Math.round(m.kcal), protein: Math.round(m.protein), nut: m.nut })));
-    return { week: wk, withTopUps: g.withTopUps, sections: rows, subs: W.subsFor(wk), blocked: W.blockedFor(wk), days };
+    return { week: wk, withTopUps: g.withTopUps, sections: rows, subs: W.subsFor(wk), blocked: W.blockedFor(wk), needs: [0, 1, 2, 3, 4, 5, 6].map((i) => W.stillNeeds(W.dayInfo(i, wk))), days };
   }) };
 }
 const records = {
@@ -87,10 +95,14 @@ const grocery = [
   snapshot('with top-ups', { ...owner, ...me }, { '2026-12-20|weight': 92.7 }, {}),
   snapshot('noted', { ...owner, ...me }, { '2026-12-20|weight': 92.7 }, records),
   snapshot('noted, no shift, roti', { dislikes: '', bread: 'roti' }, {}, records),
+  snapshot('noted, the rest ticked', { ...owner, ...me }, { '2026-12-20|weight': 92.7 }, ticked({ ...owner, ...me }, { '2026-12-20|weight': 92.7 }, records, groWeeks)),
+  snapshot('one tick', owner, {}, { '2026-12-21|chicken': 1 }),
+  snapshot('some ticked', { ...owner, ...me }, { '2026-12-20|weight': 92.7 }, Object.fromEntries(['rice', 'atta', 'oil', 'onion', 'dal', 'eggs', 'tomato', 'mixedveg', 'curd', 'chicken', 'wraps'].map((x) => [`2026-12-21|${x}`, 1]))),
 ];
 
 /* 3. Recipes: every dish plain, and every dish with stand-ins for its ingredients. */
-function recipes(label, records) {
+function recipes(label, noted) {
+  const records = Object.keys(noted).length ? ticked(owner, {}, noted, ['2026-12-21']) : noted;
   Object.assign(W.state, { hprofile: { ...owner }, hlog: {}, meals: [], grocery: records });
   M.setDislikes(['cabbage', 'tea']); M.setBread('durum');
   const out = [];

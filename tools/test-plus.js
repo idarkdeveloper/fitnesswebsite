@@ -26,6 +26,14 @@ const BASE = process.env.BASE || 'http://localhost:8765/index.html';
     await q.click('[data-action="open-groceries"]'); await q.waitForTimeout(300);
     ok('said on the list too', await q.textContent('.note-box'), 'Shops are closed until Monday, so shop then.');
     await at('2026-12-28T09:00:00', 'today'); ok('open again on Monday', await banner(), ["This week's meal plan is ready. Shops are open again today."]);
+    // What is left unticked counts as not bought: nothing until the first tick, then meals use what there is
+    const day = () => q.evaluate(() => { const wk = weekStart(todayKey()); return { left: untickedFor(wk).length, text: [0, 1, 2, 3, 4, 5, 6].map((i) => dayInfo(i, wk).meals.map((m) => m.text).join('|')).join('\n'), needs: [0, 1, 2, 3, 4, 5, 6].flatMap((i) => stillNeeds(dayInfo(i, wk))) }; });
+    const before = await day(); ok('nothing ticked, nothing changes', [before.left, before.needs], [0, []]);
+    await q.evaluate(() => { const wk = weekStart(todayKey()); for (const s of groceryList(wk).sections) for (const i of s.items) if (!['eggs', 'chicken'].includes(i.id)) state.grocery[`${wk}|${i.id}`] = 1; save(); });
+    const after = await day(); ok('two left unticked', after.left, 2); assert.notStrictEqual(after.text, before.text); assert.ok(!/Boiled eggs|omelette/.test(after.text), after.text);
+    await q.evaluate(() => { location.hash = '#/meals/grocery'; }); await q.waitForTimeout(300);
+    ok('the list says so', (await q.locator('.note-box').allTextContents()).some((x) => x === '2 not ticked. They count as not bought, so your meals use other food where they can.'), true);
+    const t = await q.evaluate(() => { unticked.sig = ''; const a = performance.now(); dayInfo(0); const b = performance.now(); for (let i = 0; i < 7; i++) dayInfo(i); return [b - a, performance.now() - b]; }); console.log('  first / next seven days (ms)', t.map(Math.round).join(' / '));
     await q.context().close(); }
 
   // Dates: Umm al-Qura, with your own shift

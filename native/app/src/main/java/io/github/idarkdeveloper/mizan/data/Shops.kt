@@ -5,11 +5,12 @@ import java.time.format.TextStyle
 import java.util.Locale
 
 /**
- * When German shops are open: closed on Sundays and on the public holidays all states share. The same rules as the web
+ * When German shops are open: closed on Sundays, on the public holidays all states share, and on those of the
+ * state [land] (hprofile.land, chosen under Profile; "" for none). The same rules as the web
  * app's shops.js (ShopsTest compares them). Next week's plan is out the day before the week's last shopping day:
  * usually Friday, earlier when Friday or Saturday is a holiday. Days of the week count from Monday = 0.
  */
-object Shops {
+class Shops(private val land: String = "") {
     private val LocalDate.idx get() = dayOfWeek.value - 1
     private val LocalDate.monday get() = minusDays(idx.toLong())
     private val LocalDate.weekday get() = dayOfWeek.getDisplayName(TextStyle.FULL, Locale.UK)
@@ -22,9 +23,10 @@ object Shops {
         return LocalDate.of(y, n / 31, n % 31 + 1)
     }
 
-    private val FIXED = setOf(1 to 1, 5 to 1, 10 to 3, 12 to 25, 12 to 26)
-    private val MOVING = longArrayOf(-2, 1, 39, 50)             // Good Friday, Easter Monday, Ascension Day, Whit Monday
-    private fun holiday(d: LocalDate) = d.monthValue to d.dayOfMonth in FIXED || easter(d.year).let { e -> MOVING.any { e.plusDays(it) == d } }
+    private fun holiday(d: LocalDate) = d.monthValue to d.dayOfMonth in FIXED || easter(d.year).let { e -> MOVING.any { e.plusDays(it) == d } } || local(d)
+    private fun local(d: LocalDate): Boolean = land in LANDS && (
+        land in LOCAL[d.monthValue to d.dayOfMonth].orEmpty() || (land in CORPUS_CHRISTI && easter(d.year).plusDays(60) == d) ||
+            (land == "SN" && d.idx == 2 && d.monthValue == 11 && d.dayOfMonth in 16..22))      // Repentance Day: the Wednesday before 23 November
     fun closed(d: LocalDate): Boolean = d.idx == 6 || holiday(d)
 
     /** The last shopping day of the week of [d]: 5 (Saturday) unless that is a holiday. */
@@ -57,4 +59,39 @@ object Shops {
         if (closed(u)) return "Shop tomorrow: shops are closed ${run(u)?.let { "after that until ${it.weekday}" } ?: "on ${u.weekday}"}.${early(t)}"
         return if (closed(d.minusDays(1)) && closed(d.minusDays(2))) "Shops are open again today.${early(d)}" else ""
     }
+
+    companion object {
+        private val FIXED = setOf(1 to 1, 5 to 1, 10 to 3, 12 to 25, 12 to 26)
+        private val MOVING = longArrayOf(-2, 1, 39, 50)             // Good Friday, Easter Monday, Ascension Day, Whit Monday
+
+        /* Holidays only some states have, as the law stands in 2026. Those of single towns are not here (Augsburg on 8 August, Corpus
+           Christi in parts of Saxony and Thuringia); 15 August is one in most Bavarian towns but not all, so Bavaria is listed twice. */
+        val LANDS = linkedMapOf(
+            "BW" to "Baden-Württemberg",
+            "BY" to "Bavaria",
+            "BYA" to "Bavaria, where 15 August is a holiday",
+            "BE" to "Berlin",
+            "BB" to "Brandenburg",
+            "HB" to "Bremen",
+            "HH" to "Hamburg",
+            "HE" to "Hesse",
+            "MV" to "Mecklenburg-Vorpommern",
+            "NI" to "Lower Saxony",
+            "NW" to "North Rhine-Westphalia",
+            "RP" to "Rhineland-Palatinate",
+            "SL" to "Saarland",
+            "SN" to "Saxony",
+            "ST" to "Saxony-Anhalt",
+            "SH" to "Schleswig-Holstein",
+            "TH" to "Thuringia",
+        )
+        private val LOCAL = mapOf(
+            (1 to 6) to setOf("BW", "BY", "BYA", "ST"), (3 to 8) to setOf("BE", "MV"), (8 to 15) to setOf("BYA", "SL"), (9 to 20) to setOf("TH"),
+            (10 to 31) to setOf("BB", "HB", "HH", "MV", "NI", "SN", "ST", "SH", "TH"), (11 to 1) to setOf("BW", "BY", "BYA", "NW", "RP", "SL"),
+        )
+        private val CORPUS_CHRISTI = setOf("BW", "BY", "BYA", "HE", "NW", "RP", "SL")
+    }
 }
+
+/** The shops where you live: with the holidays of the state chosen under Profile. */
+val Store.shops: Shops get() = Shops(hp().str("land"))

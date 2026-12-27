@@ -24,6 +24,7 @@ import io.github.idarkdeveloper.mizan.data.Draft
 import io.github.idarkdeveloper.mizan.data.DraftEntry
 import io.github.idarkdeveloper.mizan.data.Photos
 import io.github.idarkdeveloper.mizan.data.Store
+import io.github.idarkdeveloper.mizan.data.hp
 import io.github.idarkdeveloper.mizan.data.Workout
 import io.github.idarkdeveloper.mizan.data.WorkoutEntry
 import io.github.idarkdeveloper.mizan.data.addDays
@@ -291,6 +292,18 @@ class PlusTest {
         rule.mainClock.advanceTimeBy(600)
         rule.onNodeWithText("No front photos yet.", substring = true).assertExists()
         shot("photos-empty")
+    }
+
+    @Test fun theStateForPublicHolidaysIsChosenUnderProfile() {
+        show { io.github.idarkdeveloper.mizan.ui.ProfileScreen(store, content, {}, {}) }
+        rule.onNodeWithText("Choose your state").performScrollTo().performClick()
+        rule.mainClock.advanceTimeBy(600)
+        shot("holidays")
+        rule.onNodeWithText("Saxony").performScrollTo().performClick()
+        assertEquals("SN", store.hp().getString("land"))
+        rule.onNodeWithContentDescription("Back").performScrollTo().performClick()
+        rule.mainClock.advanceTimeBy(600)
+        rule.onNodeWithText("Saxony").assertExists()
     }
 
     @Test fun recordsAreLinkedFromProgressAndOpenTheExercise() {

@@ -510,3 +510,4 @@ Nothing was run on a device, so visual spacing and runtime behaviour (notificati
 | Signing up a new email (A2) | left to the website on purpose |
 | "Delete cloud data" (A5) | done: "Delete cloud copy" under Account (`deleteDoc` in `data/Cloud.kt`) |
 | Unticked groceries | on both: once a week's list has a tick, what is left unticked counts as not bought (`untickedFor`). A meal changes only if another one can be cooked in full; otherwise its day says what is missing (`stillNeeds`) |
+| Holidays of your state | on both: Profile, Public holidays (`hprofile.land`, allow-list version 4; `shops.js`, `data/Shops.kt`). Without a state only the nine shared ones count. Bavaria is listed twice because 15 August depends on the town; holidays of single towns are left out |

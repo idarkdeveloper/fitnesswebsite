@@ -13,7 +13,7 @@ import java.io.File
  *
  *   hlog        "<day>|weight|steps|sleep|water|fast", the body fields (bodyfat ... calf, see BODY_LOG), "<day>|rt:<key>"
  *               (with rt:hab:<id> and rt:mobility; not rt:meal:, rt:workout, rt:care:), "<day>|care:<id>", "<day>|cs:<id>"
- *   hprofile    "shift|<Monday>", shiftDays, dislikes, bread, sex, age, height, activity, rate, adaptive, wake, sleepAt, prayer, ramadan,
+ *   hprofile    "shift|<Monday>", shiftDays, dislikes, bread, sex, age, height, activity, rate, adaptive, wake, sleepAt, prayer, ramadan, land,
  *               waterGoal, stepGoal, sleepGoal, goalWeight
  *   life        j: ev: hab: g: b: m: v: n: r: entries, "areas", "cfg" (the budget)
  *   grocery, stock, careshop    one register per key ("<monday>|<ingredient>", product id)
@@ -36,7 +36,7 @@ import java.io.File
 private val BODY_LOG = setOf("bodyfat", "muscle", "visceral", "bmi", "ffm", "subfat", "bodywater", "skeletal", "bone", "protein", "bmr", "metage",
     "waist", "chest", "hips", "neck", "shoulder", "abdomen", "armL", "arm", "forearmL", "forearm", "thighL", "thigh", "calfL", "calf")
 private val HLOG_FIELDS = setOf("weight", "steps", "sleep", "water", "fast")
-private val PROFILE_KEYS = listOf("shiftDays", "dislikes", "bread", "sex", "age", "height", "activity", "rate", "adaptive", "wake", "sleepAt", "prayer", "ramadan")
+private val PROFILE_KEYS = listOf("shiftDays", "dislikes", "bread", "sex", "age", "height", "activity", "rate", "adaptive", "wake", "sleepAt", "prayer", "ramadan", "land")
 private val GOAL_KEYS = listOf("waterGoal", "stepGoal", "sleepGoal", "goalWeight")
 private val SHIFT = Regex("shift\\|\\d{4}-\\d{2}-\\d{2}")
 private val LIFE_ENTRY = Regex("(j|ev|hab|g|b|m|v|n|r):.+")
@@ -45,7 +45,7 @@ private val SINGLE = listOf("restSeconds", "warmup", "reminders", "routineId", "
 private val ADDED_MAPS = setOf("grocery", "stock", "careshop", "videos", "joined")
 private val VIDEO_ID = Regex("[A-Za-z0-9_-]{11}")
 private val FOCUS_ORDER = listOf("core", "legs", "chest", "back", "shoulders", "arms")
-private const val ALLOW_LIST = 3
+private const val ALLOW_LIST = 4
 
 /** A routine id exactly as the web app writes one: focusRoutine() sorts the parts, and six of them become "full". */
 internal fun webRoutineId(id: String): Boolean {
@@ -54,10 +54,11 @@ internal fun webRoutineId(id: String): Boolean {
     return parts == listOf("full") || (parts.size < FOCUS_ORDER.size && parts == FOCUS_ORDER.filter { it in parts })
 }
 
-/** Was [path] put on the list after version [list] of it? 2 added the maps and body fields, 3 fasting. */
+/** Was [path] put on the list after version [list] of it? 2 added the maps and body fields, 3 fasting, 4 the state for public holidays. */
 private fun addedSince(path: String, list: Int) =
     (list < 2 && (path.substringBefore('.') in ADDED_MAPS || (path.startsWith("hlog.") && path.substringAfter('|') in BODY_LOG))) ||
-        (list < 3 && (path == "hprofile.ramadan" || (path.startsWith("hlog.") && path.substringAfter('|') == "fast")))
+        (list < 3 && (path == "hprofile.ramadan" || (path.startsWith("hlog.") && path.substringAfter('|') == "fast"))) ||
+        (list < 4 && path == "hprofile.land")
 
 fun syncedLogField(f: String): Boolean = f in HLOG_FIELDS || f in BODY_LOG || f.startsWith("care:") || f.startsWith("cs:") ||
     (f.startsWith("rt:") && f != "rt:workout" && !f.startsWith("rt:meal:") && !f.startsWith("rt:care:"))

@@ -114,7 +114,7 @@ internal fun savePrayer(store: Store, content: Content, city: String, method: St
 }
 
 @Composable
-private fun Choices(options: List<Pair<String, String>>, picked: String, onPick: (String) -> Unit) {
+internal fun Choices(options: List<Pair<String, String>>, picked: String, onPick: (String) -> Unit) {
     RowGroup(options.map { (id, name) ->
         {
             Row(Modifier.fillMaxWidth().clickable(role = androidx.compose.ui.semantics.Role.RadioButton) { onPick(id) }.semantics(mergeDescendants = true) { selected = id == picked }

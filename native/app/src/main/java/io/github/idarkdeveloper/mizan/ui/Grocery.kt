@@ -34,7 +34,7 @@ import androidx.compose.ui.unit.sp
 import io.github.idarkdeveloper.mizan.data.Content
 import io.github.idarkdeveloper.mizan.data.GroceryItem
 import io.github.idarkdeveloper.mizan.data.GroceryWeek
-import io.github.idarkdeveloper.mizan.data.Shops
+import io.github.idarkdeveloper.mizan.data.shops
 import io.github.idarkdeveloper.mizan.data.Store
 import io.github.idarkdeveloper.mizan.data.clearGrocery
 import io.github.idarkdeveloper.mizan.data.fmtAmt
@@ -73,7 +73,7 @@ internal fun GroceryList(store: Store, content: Content, monday: String, next: B
         }
         if (ticked > 0) TextButton(onClick = { store.clearGrocery(monday) }) { Text("Clear") }
     }
-    Shops.advice(LocalDate.now()).takeIf { it.isNotEmpty() }?.let { Panel { Text(it, color = Garden.Text) } }
+    store.shops.advice(LocalDate.now()).takeIf { it.isNotEmpty() }?.let { Panel { Text(it, color = Garden.Text) } }
     val left = remember(store.grocery.toString(), monday) { content.untickedFor(store, monday).size }
     if (left > 0) Panel { Text("$left not ticked. ${if (left == 1) "It counts" else "They count"} as not bought, so your meals use other food where they can.", color = Garden.Text) }
     week.sections.forEach { (section, items) ->

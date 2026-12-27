@@ -26,6 +26,12 @@ const BASE = process.env.BASE || 'http://localhost:8765/index.html';
     await q.click('[data-action="open-groceries"]'); await q.waitForTimeout(300);
     ok('said on the list too', await q.textContent('.note-box'), 'Shops are closed until Monday, so shop then.');
     await at('2026-12-28T09:00:00', 'today'); ok('open again on Monday', await banner(), ["This week's meal plan is ready. Shops are open again today."]);
+    // The holidays of one state, chosen under Profile: All Saints' Day on Monday 1 November 2027
+    await at('2027-10-30T09:00:00', 'today'); const all = await q.evaluate(() => window.PF_SHOPS.advice(todayKey()));
+    await q.goto(`${BASE}#/profile`); await q.waitForTimeout(400); await q.click('[data-action="holidays"]'); await q.selectOption('#hoLand', 'NW'); await q.waitForTimeout(200);
+    ok('state holidays', [all, await q.evaluate(() => [window.PF_SHOPS.advice(todayKey()), state.hprofile.land, document.querySelector('[data-action="holidays"]').innerText.replace(/\s+/g, ' ')])],
+      ['Shops are closed tomorrow, so shop today.', ['Shops are closed from tomorrow until Tuesday, so shop today.', 'NW', 'Public holidays North Rhine-Westphalia']]);
+    await q.evaluate(() => { state.hprofile.land = ''; save(); }); await at('2026-12-28T09:00:00', 'today');
     // What is left unticked counts as not bought: nothing until the first tick, then meals use what there is
     const day = () => q.evaluate(() => { const wk = weekStart(todayKey()); return { left: untickedFor(wk).length, text: [0, 1, 2, 3, 4, 5, 6].map((i) => dayInfo(i, wk).meals.map((m) => m.text).join('|')).join('\n'), needs: [0, 1, 2, 3, 4, 5, 6].flatMap((i) => stillNeeds(dayInfo(i, wk))) }; });
     const before = await day(); ok('nothing ticked, nothing changes', [before.left, before.needs], [0, []]);

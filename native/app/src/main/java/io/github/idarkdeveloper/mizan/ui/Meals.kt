@@ -63,7 +63,7 @@ import io.github.idarkdeveloper.mizan.data.FastTimes
 import io.github.idarkdeveloper.mizan.data.fastTimes
 import io.github.idarkdeveloper.mizan.data.rtClock
 import io.github.idarkdeveloper.mizan.data.PlannedMeal
-import io.github.idarkdeveloper.mizan.data.Shops
+import io.github.idarkdeveloper.mizan.data.shops
 import io.github.idarkdeveloper.mizan.data.ShiftInfo
 import io.github.idarkdeveloper.mizan.data.Store
 import io.github.idarkdeveloper.mizan.data.breadKind
@@ -115,7 +115,7 @@ fun MealsScreen(store: Store, content: Content, nextWeek: Boolean = false, onRou
         return
     }
 
-    val week = if (weekPick >= 0) weekPick else if (tab == 1) Shops.week(LocalDate.parse(today)) else 0
+    val week = if (weekPick >= 0) weekPick else if (tab == 1) store.shops.week(LocalDate.parse(today)) else 0
     val start = LocalDate.parse(mondayOfDay(today)).plusWeeks(week.toLong()).toString()
 
     val v = inner
@@ -144,7 +144,7 @@ fun MealsScreen(store: Store, content: Content, nextWeek: Boolean = false, onRou
             if (tab != i) picked = -1
             tab = i
         }
-        SlidingSegmented(listOf("This week", if (Shops.week(LocalDate.parse(today)) == 1) "Next week · ready" else "Next week"), week, Role.RadioButton) { weekPick = it; picked = -1 }
+        SlidingSegmented(listOf("This week", if (store.shops.week(LocalDate.parse(today)) == 1) "Next week · ready" else "Next week"), week, Role.RadioButton) { weekPick = it; picked = -1 }
         if (tab == 1) GroceryList(store, content, start, week == 1, grocery) { ing, need -> inner = "item|$ing|$need" }
         else {
             if (week == 0) {

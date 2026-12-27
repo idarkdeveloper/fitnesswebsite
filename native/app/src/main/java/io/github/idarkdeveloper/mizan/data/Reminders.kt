@@ -82,8 +82,8 @@ fun inWaterHours(w: ReminderSettings.Water, now: LocalTime): Boolean {
 fun nextWorkout(now: LocalDateTime, s: ReminderSettings.Daily, trainingDays: List<Int>, trained: (LocalDate) -> Boolean): LocalDateTime? =
     if (!s.enabled) null else nextFire(now, listOf(timeOf(s.time))) { it.dayOfWeek.value in trainingDays && !trained(it) }
 
-fun nextPlan(now: LocalDateTime, s: ReminderSettings.Plan): LocalDateTime? =
-    if (!s.enabled) null else nextFire(now, listOf(timeOf(s.time))) { it.dayOfWeek.value - 1 == Shops.remindIdx(it, s.day) }
+fun nextPlan(now: LocalDateTime, s: ReminderSettings.Plan, shops: Shops = Shops()): LocalDateTime? =
+    if (!s.enabled) null else nextFire(now, listOf(timeOf(s.time))) { it.dayOfWeek.value - 1 == shops.remindIdx(it, s.day) }
 
 /**
  * [reachedToday]: the water goal is already met, so nothing more today. [dry]: inside a fast, so not then. It looks
@@ -126,9 +126,9 @@ fun trainText(names: List<String>): String = if (names.isEmpty()) "Today's sessi
 else "${if (names.size > 1) "${names.dropLast(1).joinToString(", ")} and ${names.last()}" else names[0]} today. A few sets is all it takes!"
 
 /** Once next week's plan is out (Friday, or earlier before a holiday) it is about next week's shopping. */
-fun planTitle(day: LocalDate): String = if (Shops.week(day) == 1) "Groceries for next week" else "This week's groceries"
+fun planTitle(day: LocalDate, shops: Shops = Shops()): String = if (shops.week(day) == 1) "Groceries for next week" else "This week's groceries"
 
-fun planText(day: LocalDate): String = "${if (Shops.week(day) == 1) "Next week's" else "This week's"} meal plan is ready. ${Shops.advice(day).ifEmpty { "Time to get the groceries." }}"
+fun planText(day: LocalDate, shops: Shops = Shops()): String = "${if (shops.week(day) == 1) "Next week's" else "This week's"} meal plan is ready. ${shops.advice(day).ifEmpty { "Time to get the groceries." }}"
 
 fun litresText(ml: Float): String = "%.2f".format(java.util.Locale.UK, ml / 1000f).trimEnd('0').trimEnd('.')
 
@@ -193,7 +193,7 @@ object Reminders {
             }
             val training = if (s.daily.enabled) content.training(store) else null
             set(WORKOUT, 10, training?.let { t -> nextWorkout(now, s.daily, t.days) { t.didWorkout(it.toString()) } })
-            set(PLAN, 11, nextPlan(now, s.plan))
+            set(PLAN, 11, nextPlan(now, s.plan, store.shops))
             set(WATER, 1, nextWater(now, s.water, (store.get(todayKey(), "water") ?: 0f) >= store.waterGoal) { store.dryAt(content, it) })
             store.nextPrayerCall(content, now).let { set(PRAYER, 12, it?.at, it) }
         }
@@ -233,7 +233,7 @@ object Reminders {
     internal fun plan(context: Context, store: Store) {
         if (!store.reminders.plan.enabled) return
         val day = LocalDate.now()
-        post(context, Channel.PLAN_C, planTitle(day), planText(day))
+        post(context, Channel.PLAN_C, planTitle(day, store.shops), planText(day, store.shops))
     }
 
     internal fun water(context: Context, store: Store, content: Content = Content(context), now: LocalDateTime = LocalDateTime.now()) {

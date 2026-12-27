@@ -56,7 +56,7 @@ import androidx.compose.ui.unit.sp
 import io.github.idarkdeveloper.mizan.data.Content
 import io.github.idarkdeveloper.mizan.data.GoalPlan
 import io.github.idarkdeveloper.mizan.data.goalPlan
-import io.github.idarkdeveloper.mizan.data.Shops
+import io.github.idarkdeveloper.mizan.data.shops
 import io.github.idarkdeveloper.mizan.data.Store
 import io.github.idarkdeveloper.mizan.data.Training
 import io.github.idarkdeveloper.mizan.data.average7
@@ -90,12 +90,12 @@ internal fun planBanner(store: Store, today: String, now: LocalTime = LocalTime.
     if (!pr.enabled) return null
     val d = LocalDate.parse(today)
     val at = runCatching { LocalTime.parse(pr.time) }.getOrDefault(LocalTime.of(18, 0))
-    val dueNow = d.dayOfWeek.value - 1 == Shops.remindIdx(d, pr.day) && !now.isBefore(at)
-    if (!dueNow && !Shops.stays(d, pr.day)) return null
-    val week = Shops.week(d)
+    val dueNow = d.dayOfWeek.value - 1 == store.shops.remindIdx(d, pr.day) && !now.isBefore(at)
+    if (!dueNow && !store.shops.stays(d, pr.day)) return null
+    val week = store.shops.week(d)
     val start = LocalDate.parse(mondayOfDay(today)).plusWeeks(week.toLong()).toString()
     if (store.grocery.keys().asSequence().any { it.startsWith("$start|") }) return null     // already shopping from the list
-    return "${if (week == 1) "Next week's" else "This week's"} meal plan is ready. ${Shops.advice(d)}".trim() to week
+    return "${if (week == 1) "Next week's" else "This week's"} meal plan is ready. ${store.shops.advice(d)}".trim() to week
 }
 
 /** The grocery list of this week (0) or next week (1), opened from the banner; a row's name opens its sheet. */

@@ -1,4 +1,5 @@
-/* When German shops are open: closed on Sundays and on the public holidays all states share. Pure functions on "2026-12-25" day keys.
+/* When German shops are open: closed on Sundays, on the public holidays all states share, and on
+   those of the state chosen under Profile (hprofile.land). Pure functions on "2026-12-25" day keys.
    Next week's plan is out the day before the week's last shopping day: usually Friday, earlier when Friday or Saturday is a holiday.
    native/…/data/Shops.kt is the same in Kotlin; tools/native-shops-fixtures.js compares them. */
 window.PF_SHOPS = (function () {
@@ -16,7 +17,22 @@ window.PF_SHOPS = (function () {
   }
   const FIXED = ['01-01', '05-01', '10-03', '12-25', '12-26'];
   const MOVING = [-2, 1, 39, 50];                            // Good Friday, Easter Monday, Ascension Day, Whit Monday
-  const holiday = (k) => FIXED.includes(k.slice(5)) || MOVING.some((n) => add(easter(Number(k.slice(0, 4))), n) === k);
+  /* Holidays only some states have, as the law stands in 2026. Those of single towns are not here (Augsburg on 8 August, Corpus Christi
+     in parts of Saxony and Thuringia); 15 August is one in most Bavarian towns but not all, so Bavaria is listed twice. */
+  const LANDS = { BW: 'Baden-Württemberg', BY: 'Bavaria', BYA: 'Bavaria, where 15 August is a holiday', BE: 'Berlin', BB: 'Brandenburg', HB: 'Bremen', HH: 'Hamburg', HE: 'Hesse', MV: 'Mecklenburg-Vorpommern', NI: 'Lower Saxony', NW: 'North Rhine-Westphalia', RP: 'Rhineland-Palatinate', SL: 'Saarland', SN: 'Saxony', ST: 'Saxony-Anhalt', SH: 'Schleswig-Holstein', TH: 'Thuringia' };
+  const LOCAL = { '01-06': 'BW BY BYA ST', '03-08': 'BE MV', '08-15': 'BYA SL', '09-20': 'TH', '10-31': 'BB HB HH MV NI SN ST SH TH', '11-01': 'BW BY BYA NW RP SL' };
+  const CORPUS_CHRISTI = 'BW BY BYA HE NW RP SL';            // 60 days after Easter Sunday
+  let landOf = () => '';
+  /** Where the chosen state is read from, each time it is needed. */
+  const landFrom = (f) => { landOf = f; };
+  const has = (list, land) => !!list && list.split(' ').includes(land);
+  function local(k) {
+    const land = landOf() || '';
+    if (!LANDS[land]) return false;
+    if (has(LOCAL[k.slice(5)], land) || (has(CORPUS_CHRISTI, land) && add(easter(Number(k.slice(0, 4))), 60) === k)) return true;
+    return land === 'SN' && idx(k) === 2 && k.slice(5) >= '11-16' && k.slice(5) <= '11-22';      // Repentance Day: the Wednesday before 23 November
+  }
+  const holiday = (k) => FIXED.includes(k.slice(5)) || MOVING.some((n) => add(easter(Number(k.slice(0, 4))), n) === k) || local(k);
   const closed = (k) => idx(k) === 6 || holiday(k);
   /** The last shopping day of the week of `k`, Monday = 0: 5 (Saturday) unless that is a holiday. */
   function lastIdx(k) { const m = monday(k); let i = 5; while (i > 0 && closed(add(m, i))) i--; return i; }
@@ -42,5 +58,5 @@ window.PF_SHOPS = (function () {
     if (closed(u)) return `Shop tomorrow: shops are closed ${run(u) ? `after that until ${name(run(u))}` : `on ${name(u)}`}.${early(t)}`;
     return closed(add(k, -1)) && closed(add(k, -2)) ? `Shops are open again today.${early(k)}` : '';
   }
-  return { holiday, closed, lastIdx, week, remindIdx, stays, advice };
+  return { LANDS, landFrom, holiday, closed, lastIdx, week, remindIdx, stays, advice };
 })();

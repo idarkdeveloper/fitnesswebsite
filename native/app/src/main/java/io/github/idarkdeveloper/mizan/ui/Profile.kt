@@ -52,6 +52,10 @@ import io.github.idarkdeveloper.mizan.data.Content
 import io.github.idarkdeveloper.mizan.data.Health
 import io.github.idarkdeveloper.mizan.data.ReminderSettings
 import io.github.idarkdeveloper.mizan.data.Reminders
+import io.github.idarkdeveloper.mizan.data.hpSet
+import io.github.idarkdeveloper.mizan.data.Shops
+import io.github.idarkdeveloper.mizan.data.hp
+import io.github.idarkdeveloper.mizan.data.str
 import io.github.idarkdeveloper.mizan.data.Store
 import io.github.idarkdeveloper.mizan.data.latestOn
 import io.github.idarkdeveloper.mizan.data.targets
@@ -84,6 +88,7 @@ internal fun ProfileScreen(store: Store, content: Content, back: () -> Unit, onA
                 "data" -> DataPage(store, up)
                 "lock" -> LockPage(up)
                 "prayers" -> PrayersScreen(store, content, up)
+                "holidays" -> HolidaysPage(store, up)
                 "help" -> HelpPage(up) { page = it }
                 "faq" -> FaqPage(content, up)
                 "privacy" -> PrivacyPage(content, up)
@@ -149,6 +154,7 @@ internal fun ProfileScreen(store: Store, content: Content, back: () -> Unit, onA
             { ListRow("Goals", listOfNotNull(goal?.let { "%.1f kg".format(Locale.UK, it) }, "${thousands(store.stepGoal)} steps",
                 "${(store.sleepGoal / 60).toInt()}h ${"%02d".format((store.sleepGoal % 60).toInt())}m", "${trim(store.waterGoal / 1000f)} L").joinToString(" · "), { page = "targets" }) { Chevron() } },
             { ReminderRow("Meal plan reminder", if (r.plan.enabled) "${WEEKDAYS[r.plan.day.mod(7)]}s at ${r.plan.time} · plan & groceries" else "Off", r.plan.enabled, "Weekly meal plan reminder", { editing = "remPlan" }) { set(r.copy(plan = r.plan.copy(enabled = it))) } },
+            { ListRow("Public holidays", Shops.LANDS[store.hp().str("land")] ?: "Choose your state", { page = "holidays" }) { Chevron() } },
             { ReminderRow("Water reminder", if (r.water.enabled) "Every ${hours(r.water.every)} h, ${r.water.from}–${r.water.to}" else "Off", r.water.enabled, "Water reminder", { editing = "remWater" }) { set(r.copy(water = r.water.copy(enabled = it))) } },
             { ListRow("Prayer time notifications", if (store.prayerAlerts) "On" else "Off", { page = "prayers" }) { Chevron() } },
             { ListRow("Send a test notification", notificationLine(remember(asked) { context.getSystemService(NotificationManager::class.java).areNotificationsEnabled() }, remember(asked) { Reminders.exactAllowed(context) }, r, store.prayerAlerts), {
@@ -223,4 +229,17 @@ private fun dayNames(days: List<Int>) = days.sorted().joinToString(", ") { DayOf
 @Composable
 private fun ReminderRow(title: String, sub: String, on: Boolean, label: String, edit: () -> Unit, toggle: (Boolean) -> Unit) {
     ListRow(title, sub, edit) { Switch(checked = on, onCheckedChange = toggle, modifier = Modifier.semantics { contentDescription = label }) }
+}
+
+/** Which state's public holidays the shopping advice knows (data/Shops.kt). */
+@Composable
+private fun HolidaysPage(store: Store, back: () -> Unit) {
+    val context = LocalContext.current
+    Column(verticalArrangement = Arrangement.spacedBy(14.dp)) {
+        ScreenHeader("Public holidays", "", back)
+        Text("Shops are closed on these days, so the meal plan, its reminder and the grocery list tell you to shop before them. Holidays of single towns are not included.", color = Garden.Muted)
+        Choices(listOf("" to "Only the holidays all states share") + Shops.LANDS.toList(), store.hp().str("land").takeIf { it in Shops.LANDS }.orEmpty()) {
+            store.hpSet("land" to it); Reminders.schedule(context, store)
+        }
+    }
 }

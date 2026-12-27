@@ -1509,6 +1509,7 @@ VIEWS.profile = () => {
       ${row('track-setup', 'Goals', goals)}
       <div class="list-item static"><button class="grow text-left plain" data-action="plan-reminder"><span>Meal plan reminder<span class="li-sub">${state.planReminder.enabled ? `${WEEKDAYS[state.planReminder.day]}s at ${esc(state.planReminder.time)} · plan &amp; groceries` : 'Off'}</span></span></button>
         <button class="toggle" role="switch" aria-checked="${state.planReminder.enabled}" data-action="toggle-plan-reminder" aria-label="Weekly meal plan reminder"></button></div>
+      ${row('holidays', 'Public holidays', window.PF_SHOPS.LANDS[hp().land] || 'Choose your state')}
       <div class="list-item static"><button class="grow text-left plain" data-action="water-reminder"><span>Water reminder<span class="li-sub">${state.waterReminder.enabled ? `Every ${state.waterReminder.every} h, ${esc(state.waterReminder.from)}–${esc(state.waterReminder.to)}` : 'Off'}</span></span></button>
         <button class="toggle" role="switch" aria-checked="${state.waterReminder.enabled}" data-action="toggle-water-reminder" aria-label="Water reminder"></button></div>
     </div>
@@ -1611,6 +1612,7 @@ function hset(day, f, v) {
   else state.hlog[hk(day, f)] = v;
 }
 const hp = () => state.hprofile;
+window.PF_SHOPS.landFrom(() => hp().land);
 /** What you don't eat, from hprofile.dislikes: ingredients ("okra") and whole dishes ("dish:lemonrice"). The meal plan leaves them out. */
 const dislikes = () => String(hp().dislikes || '').split(',').filter(Boolean);
 const applyDislikes = () => {
@@ -5187,6 +5189,13 @@ function waterReminderSheet() {
     <p class="small muted mt-4 m-0">${isNativeApp() ? nativeNotifLine() : perm === 'granted' ? 'In a browser they only come while Mizan is open.' : 'In a browser they only come while Mizan is open, and need notifications allowed.'}</p>
     ${nativeNotifButtons()}`);
 }
+/** Which state's public holidays the shopping advice knows (shops.js). */
+function holidaySheet() {
+  openSheet('Public holidays', `
+    <div class="field"><label for="hoLand">Your state</label><select class="input" id="hoLand" data-bind="land"><option value="">Only the holidays all states share</option>${Object.entries(window.PF_SHOPS.LANDS).map(([k, n]) => `<option value="${k}" ${hp().land === k ? 'selected' : ''}>${n}</option>`).join('')}</select></div>
+    <p class="small muted mt-4 mb-0">Shops are closed on these days, so the meal plan, its reminder and the grocery list tell you to shop before them. Holidays of single towns are not included.</p>`);
+}
+
 function planReminderSheet() {
   reminderSheetKind = 'plan';
   const pr = state.planReminder;
@@ -5198,7 +5207,7 @@ function planReminderSheet() {
       <div class="field"><label for="prDay">Day</label><select class="input" id="prDay" data-bind="planRemDay">${[1, 2, 3, 4, 5, 6, 0].map((d) => `<option value="${d}" ${pr.day === d ? 'selected' : ''}>${WEEKDAYS[d]}</option>`).join('')}</select></div>
       <div class="field"><label for="prTime">Time</label><input class="input" id="prTime" type="time" value="${esc(pr.time)}" data-bind="planRemTime" /></div>
     </div>
-    <p class="small muted mt-4 m-0">Next week's plan comes out on Friday, so you can shop on Saturday. When Friday or Saturday is a public holiday, the plan and a Friday or Saturday reminder come earlier, before the shops close. Holidays that only some German states have are not included.</p>
+    <p class="small muted mt-4 m-0">Next week's plan comes out on Friday, so you can shop on Saturday. When Friday or Saturday is a public holiday, the plan and a Friday or Saturday reminder come earlier, before the shops close. ${window.PF_SHOPS.LANDS[hp().land] ? `Holidays: ${window.PF_SHOPS.LANDS[hp().land]}.` : 'For the holidays of your state, choose it under Profile, Public holidays.'}</p>
     ${isNativeApp() ? '' : `<button class="btn ghost block mt-4" data-action="plan-ics">${icon('calendar')} Add to my calendar</button>
     <p class="small muted mt-2 m-0">Adds a repeating event with an alert to your phone's calendar, so it reminds you even when Mizan is closed.</p>`}
     <p class="small muted mt-4 m-0">${isNativeApp() ? `${nativeNotifLine()} You also see a banner on Today.</p>${nativeNotifButtons()}<p class="m-0">` : perm === 'granted' ? 'In-app: you get a notification while Mizan is open, and a banner on Today.' : 'In-app: you see a banner on Today on that day.'}</p>`);
@@ -6018,6 +6027,7 @@ const ACTIONS = {
     notifSig = ''; await syncNativeReminders();
     if (sheetOpen()) refreshReminderSheet();
   },
+  'holidays': () => holidaySheet(),
   'plan-reminder': planReminderSheet,
   'water-reminder': waterReminderSheet,
   'toggle-water-reminder': async () => {
@@ -6165,6 +6175,10 @@ document.addEventListener('input', (ev) => {
     save(); rerender();
     const el = $('#wrTimes'), sl = waterSlots(), f = (m) => `${String(Math.floor(m / 60)).padStart(2, '0')}:${String(m % 60).padStart(2, '0')}`;
     if (el) el.textContent = `${sl.length} a day: ${sl.map(f).join(', ')}. Change your water goal under Goals.`;
+  } else if (t.dataset.bind === 'land') {
+    hp().land = t.value;
+    state.planReminder.lastNotified = '';
+    save(); rerender();
   } else if (t.dataset.bind === 'planRemDay') {
     state.planReminder.day = Number(t.value);
     state.planReminder.lastNotified = '';

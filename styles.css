@@ -976,6 +976,7 @@ dialog.sheet::backdrop {
 .sheet-head { display: flex; align-items: center; justify-content: space-between; margin-bottom: var(--space-4); }
 .sheet-head h2 { margin: 0; font-size: var(--fs-2xl); }
 .sheet p { margin: 0 0 var(--space-3); }
+.sheet p.mt-4 { margin-top: var(--space-4); }
 
 .opt-list { display: flex; flex-direction: column; gap: var(--space-3); }
 .opt {

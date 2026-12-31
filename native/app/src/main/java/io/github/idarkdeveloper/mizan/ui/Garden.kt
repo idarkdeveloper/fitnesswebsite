@@ -98,7 +98,7 @@ internal fun GardenHero(name: String, plants: List<Pair<String, Float>>, streak:
                 modifier = Modifier.clickable(onClickLabel = "Change your name", role = Role.Button, onClick = onName).heightIn(min = 48.dp),
             )
             Text(LocalDate.now().format(DateTimeFormatter.ofPattern("EEEE d MMMM", Locale.UK)), color = Color.White)
-            if (climate.isNotEmpty()) Text(climate, color = Color.White, fontSize = 13.sp)
+            if (climate.isNotEmpty()) Text(climate, color = Color.White, fontSize = TextSize.Small)
         }
         Box(
             Modifier.align(Alignment.TopEnd).padding(14.dp).heightIn(min = 48.dp).widthIn(min = 56.dp).clip(RoundedCornerShape(50)).background(Color(0xCC1B1424))
@@ -112,7 +112,7 @@ internal fun GardenHero(name: String, plants: List<Pair<String, Float>>, streak:
                 // the Care plant opens "Self-care & home" (underlined, so it reads as a link)
                 val care = label == "Care"
                 Box(Modifier.weight(1f).heightIn(min = 48.dp).then(if (care) Modifier.clickable(onClickLabel = "Open Self-care & home", role = Role.Button, onClick = onCare) else Modifier), contentAlignment = Alignment.BottomCenter) {
-                    Text(label, color = Color.White, fontSize = 13.sp, lineHeight = 16.sp, fontWeight = FontWeight.SemiBold, textAlign = TextAlign.Center, maxLines = 1, softWrap = false,
+                    Text(label, color = Color.White, fontSize = TextSize.Small, lineHeight = 16.sp, fontWeight = FontWeight.SemiBold, textAlign = TextAlign.Center, maxLines = 1, softWrap = false,
                         modifier = if (two) Modifier.padding(bottom = if (i % 2 == 0) 17.dp else 0.dp).wrapContentWidth(unbounded = true) else Modifier, textDecoration = if (care) TextDecoration.Underline else null)
                 }
             }

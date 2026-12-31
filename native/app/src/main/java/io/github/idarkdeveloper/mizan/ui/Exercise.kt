@@ -1,5 +1,6 @@
 package io.github.idarkdeveloper.mizan.ui
 
+import androidx.compose.ui.semantics.heading
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Image
@@ -51,7 +52,6 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import io.github.idarkdeveloper.mizan.data.Content
 import io.github.idarkdeveloper.mizan.data.Draft
 import io.github.idarkdeveloper.mizan.data.Ladder
@@ -107,7 +107,7 @@ fun ExerciseScreen(t: Training, content: Content, autoStart: Boolean = false, on
             ExPage {
                 ScreenHeader(l.name, "") { inner = "" }
                 Photo(content, listOf(l.id, l.steps[0].id), Modifier.fillMaxWidth().height(230.dp))
-                Text("${l.name} stages", style = MaterialTheme.typography.headlineMedium, color = Garden.Text)
+                Text("${l.name} stages", style = MaterialTheme.typography.headlineMedium, color = Garden.Text, modifier = Modifier.semantics { heading() })
                 Text("${l.blurb} Browse the ${l.steps.size} stages below and pick one you can do comfortably and safely. When in doubt, start with stage 1 and work your way up.", color = Garden.Muted)
                 l.steps.forEachIndexed { i, s ->
                     val mastered = t.levelsDone(s) >= 3
@@ -120,7 +120,7 @@ fun ExerciseScreen(t: Training, content: Content, autoStart: Boolean = false, on
                     ) {
                         Photo(content, listOf(s.id, l.id, l.steps[0].id), Modifier.weight(0.46f).aspectRatio(16f / 9f))
                         Column(Modifier.weight(0.54f)) {
-                            Text("Stage ${i + 1} of ${l.steps.size}${if (here) " · Current" else ""}", color = if (here) Garden.Apricot else Garden.Muted, fontSize = 14.sp)
+                            Text("Stage ${i + 1} of ${l.steps.size}${if (here) " · Current" else ""}", color = if (here) Garden.Apricot else Garden.Muted, fontSize = TextSize.Label)
                             Text(s.name, style = MaterialTheme.typography.titleMedium, color = Garden.Text)
                             if (begun) Row(Modifier.padding(top = 4.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                                 LevelRing(t.levelsDone(s))
@@ -144,9 +144,9 @@ fun ExerciseScreen(t: Training, content: Content, autoStart: Boolean = false, on
             if (section == "progress") ProgressPanel(t, content, { inner = it }) { section = "list" }
             else {
             Panel {
-                Text("Today's workout", color = Garden.Lilac, fontWeight = FontWeight.Bold, fontSize = 13.sp)
+                Text("Today's workout", color = Garden.Lilac, fontWeight = FontWeight.Bold, fontSize = TextSize.Small)
                 if (session.isEmpty()) {
-                    Text("Rest day", style = MaterialTheme.typography.headlineSmall, color = Garden.Text)
+                    Text("Rest day", style = MaterialTheme.typography.headlineSmall, color = Garden.Text, modifier = Modifier.semantics { heading() })
                     Text("A walk or some mobility work helps you recover.", color = Garden.Muted)
                     Row(Modifier.padding(top = 8.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         OutlinedButton(onClick = { walk = true }, modifier = Modifier.heightIn(min = 48.dp)) { Text("Log a walk") }
@@ -160,10 +160,10 @@ fun ExerciseScreen(t: Training, content: Content, autoStart: Boolean = false, on
             }
             Panel {
                 Row(verticalAlignment = Alignment.CenterVertically) {
-                    Column(Modifier.weight(1f)) { Text(t.plan.name, style = MaterialTheme.typography.titleMedium, color = Garden.Text); Text(t.plan.desc, color = Garden.Muted, fontSize = 14.sp) }
+                    Column(Modifier.weight(1f)) { Text(t.plan.name, style = MaterialTheme.typography.titleMedium, color = Garden.Text, modifier = Modifier.semantics { heading() }); Text(t.plan.desc, color = Garden.Muted, fontSize = TextSize.Label) }
                     TextButton(onClick = { inner = "plans" }, modifier = Modifier.heightIn(min = 48.dp)) { Text("Change") }
                 }
-                Text("Training days", color = Garden.Muted, fontSize = 13.sp, modifier = Modifier.padding(top = 10.dp, bottom = 6.dp))
+                Text("Training days", color = Garden.Muted, fontSize = TextSize.Small, modifier = Modifier.padding(top = 10.dp, bottom = 6.dp))
                 Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                     (1..7).forEach { d ->
                         val on = d in t.days; val name = DayOfWeek.of(d).getDisplayName(TextStyle.FULL, Locale.UK)
@@ -174,17 +174,17 @@ fun ExerciseScreen(t: Training, content: Content, autoStart: Boolean = false, on
                         )
                     }
                 }
-                Text("${t.days.size} ${if (t.days.size == 1) "day" else "days"} per week. Most people do well with 3–4.", color = Garden.Muted, fontSize = 13.sp, modifier = Modifier.padding(top = 8.dp))
+                Text("${t.days.size} ${if (t.days.size == 1) "day" else "days"} per week. Most people do well with 3–4.", color = Garden.Muted, fontSize = TextSize.Small, modifier = Modifier.padding(top = 8.dp))
             }
-            Text("${t.totalSteps} stages in all, easiest first", color = Garden.Muted, fontSize = 14.sp)
+            Text("${t.totalSteps} stages in all, easiest first", color = Garden.Muted, fontSize = TextSize.Label)
             Chips(listOf("all" to "All", "progress" to "In progress", "new" to "Not started"), filter) { filter = it }
             val shown = t.ladders.filter { filter == "all" || t.isStarted(it) == (filter == "progress") }
             if (shown.isEmpty()) Text(if (filter == "progress") "Nothing in progress yet. Pick an exercise and start with stage 1." else "You have started every exercise.", color = Garden.Muted)
             listOf("With dumbbells" to shown.filter { it.id.startsWith("db-") }, "Bodyweight" to shown.filter { !it.id.startsWith("db-") }).forEach { (title, list) ->
                 if (list.isNotEmpty()) {
                     Row(verticalAlignment = Alignment.Bottom, modifier = Modifier.padding(top = 8.dp)) {
-                        Text(title, style = MaterialTheme.typography.headlineMedium, color = Garden.Text)
-                        Text("  ${list.size}", color = Garden.Muted, fontSize = 14.sp, modifier = Modifier.padding(bottom = 4.dp))
+                        Text(title, style = MaterialTheme.typography.headlineMedium, color = Garden.Text, modifier = Modifier.semantics { heading() })
+                        Text("  ${list.size}", color = Garden.Muted, fontSize = TextSize.Label, modifier = Modifier.padding(bottom = 4.dp))
                     }
                     list.chunked(2).forEach { pair ->
                         Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
@@ -209,8 +209,8 @@ internal fun RoutinePicker(t: Training, back: () -> Unit) {
     val chosenParts = current?.let { focusOf(it.id)?.parts }.orEmpty()
     fun names(ses: List<String>) = ses.mapNotNull { t.ladder(it)?.name?.removePrefix("Dumbbell ") }.joinToString(", ")
     ScreenHeader("Choose a routine", "", back)
-    Text("Which body parts do you want to focus on?", style = MaterialTheme.typography.titleMedium, color = Garden.Text)
-    Text("Pick one or several, or the whole body. Mizan builds the sessions around them and, with one or two areas, adds a little for the rest of the body so you stay balanced.", color = Garden.Muted, fontSize = 14.sp)
+    Text("Which body parts do you want to focus on?", style = MaterialTheme.typography.titleMedium, color = Garden.Text, modifier = Modifier.semantics { heading() })
+    Text("Pick one or several, or the whole body. Mizan builds the sessions around them and, with one or two areas, adds a little for the rest of the body so you stay balanced.", color = Garden.Muted, fontSize = TextSize.Label)
     Chips(listOf("db" to "Dumbbells + bench", "bw" to "Bodyweight only"), gear) { picked = it; t.focusGear(it) }
     RowGroup(t.focusParts.map { p ->
         {
@@ -220,18 +220,18 @@ internal fun RoutinePicker(t: Training, back: () -> Unit) {
                 verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp),
             ) {
                 Tick(on)
-                Column(Modifier.weight(1f)) { Text(p.label, color = Garden.Text, fontSize = 17.sp); Text(p.desc, color = Garden.Muted, fontSize = 14.sp) }
+                Column(Modifier.weight(1f)) { Text(p.label, color = Garden.Text, fontSize = TextSize.Row); Text(p.desc, color = Garden.Muted, fontSize = TextSize.Label) }
             }
         }
     })
     current?.let { c ->
         Panel {
-            Text(c.name, style = MaterialTheme.typography.titleMedium, color = Garden.Text)
-            c.sessions.forEachIndexed { i, ses -> Text("Session ${i + 1}: ${names(ses)}.", color = Garden.Muted, fontSize = 14.sp, modifier = Modifier.padding(top = 4.dp)) }
+            Text(c.name, style = MaterialTheme.typography.titleMedium, color = Garden.Text, modifier = Modifier.semantics { heading() })
+            c.sessions.forEachIndexed { i, ses -> Text("Session ${i + 1}: ${names(ses)}.", color = Garden.Muted, fontSize = TextSize.Label, modifier = Modifier.padding(top = 4.dp)) }
         }
         BigButton("Use this routine", back)
     }
-    Text("Or pick a ready-made routine", style = MaterialTheme.typography.titleMedium, color = Garden.Text, modifier = Modifier.padding(top = 8.dp))
+    Text("Or pick a ready-made routine", style = MaterialTheme.typography.titleMedium, color = Garden.Text, modifier = Modifier.semantics { heading() }.padding(top = 8.dp))
     RowGroup(t.plans.map { p ->
         {
             ListRow(p.name, p.desc + if (p.sessions.size > 1) " ${p.sessions.size} rotating sessions." else "", { t.choosePlan(p.id); Toasts.show("Routine: ${p.name}"); back() }, leading = { Tick(p.id == t.plan.id) })
@@ -260,7 +260,7 @@ private fun LadderCard(t: Training, content: Content, l: Ladder, modifier: Modif
             Photo(content, if (started) listOf(step.id, l.id, l.steps[0].id) else listOf(l.id, l.steps[0].id), Modifier.fillMaxWidth().aspectRatio(4f / 3f))
             Column(Modifier.padding(14.dp)) {
                 Text(l.name, style = MaterialTheme.typography.titleMedium, color = Garden.Text)
-                Text(sub, color = Garden.Muted, fontSize = 14.sp, modifier = Modifier.padding(top = 2.dp))
+                Text(sub, color = Garden.Muted, fontSize = TextSize.Label, modifier = Modifier.padding(top = 2.dp))
                 Row(Modifier.padding(top = 10.dp), horizontalArrangement = Arrangement.spacedBy(3.dp)) {
                     l.steps.forEachIndexed { i, s ->
                         Box(Modifier.weight(1f).height(4.dp).clip(CircleShape).background(when { t.levelsDone(s) >= 3 -> Garden.Leaf; started && i == cur -> Garden.Apricot; else -> Garden.Surface2 }))

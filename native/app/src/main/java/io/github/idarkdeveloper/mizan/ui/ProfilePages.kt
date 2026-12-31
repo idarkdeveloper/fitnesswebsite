@@ -1,5 +1,6 @@
 package io.github.idarkdeveloper.mizan.ui
 
+import androidx.compose.ui.semantics.heading
 import android.appwidget.AppWidgetManager
 import android.content.ComponentName
 import androidx.activity.compose.rememberLauncherForActivityResult
@@ -111,7 +112,7 @@ internal fun DataPage(store: Store, back: () -> Unit) {
     OutlinedButton(onClick = { open.launch(arrayOf("application/json", "text/plain", "application/octet-stream")) }, modifier = Modifier.fillMaxWidth().heightIn(min = 52.dp)) { Text("Import data") }
     pending?.let { text ->
         Panel {
-            Text(if (signedIn) "Merge this backup?" else "Replace what is on this phone?", style = MaterialTheme.typography.titleMedium, color = Garden.Text)
+            Text(if (signedIn) "Merge this backup?" else "Replace what is on this phone?", style = MaterialTheme.typography.titleMedium, color = Garden.Text, modifier = Modifier.semantics { heading() })
             Text(if (signedIn) "Workouts are combined and the highest levels are kept. Your settings stay as they are."
                 else "Everything saved in this app is replaced by what is in the file.", color = Garden.Muted, modifier = Modifier.padding(vertical = 8.dp))
             BigButton(if (signedIn) "Merge backup" else "Import this backup") {
@@ -147,7 +148,7 @@ internal fun FaqPage(content: Content, back: () -> Unit) {
     content.faq.forEachIndexed { i, (q, a) ->
         val on = shown == i
         Panel(Modifier.semantics { stateDescription = if (on) "Answer shown" else "Answer hidden" }, onClick = { shown = if (on) -1 else i }) {
-            Text(q, color = Garden.Text, style = MaterialTheme.typography.titleMedium)
+            Text(q, color = Garden.Text, style = MaterialTheme.typography.titleMedium, modifier = Modifier.semantics { heading() })
             if (on) Text(a, color = Garden.Muted, modifier = Modifier.padding(top = 8.dp))
         }
     }
@@ -156,7 +157,7 @@ internal fun FaqPage(content: Content, back: () -> Unit) {
 @Composable
 internal fun PrivacyPage(content: Content, back: () -> Unit) {
     ScreenHeader("Privacy & Terms", "", back)
-    content.privacy.forEach { (title, text) -> Panel { Text(title, color = Garden.Text, style = MaterialTheme.typography.titleMedium); Text(text, color = Garden.Muted, modifier = Modifier.padding(top = 4.dp)) } }
+    content.privacy.forEach { (title, text) -> Panel { Text(title, color = Garden.Text, style = MaterialTheme.typography.titleMedium, modifier = Modifier.semantics { heading() }); Text(text, color = Garden.Muted, modifier = Modifier.padding(top = 4.dp)) } }
 }
 
 @Composable

@@ -21,7 +21,6 @@ import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import io.github.idarkdeveloper.mizan.data.RoomMeter
@@ -68,19 +67,19 @@ internal fun RoomMeterScreen(store: Store, back: () -> Unit) {
     val o = outFresh()
 
     ScreenHeader("Thermometers", "", back)
-    Text("Shows the temperature and humidity from your SwitchBot meters: one in your room and, if you have one, one outside. The app listens to what the meters broadcast over Bluetooth while your phone is near them. No hub, account or internet needed.", color = Garden.Muted, fontSize = 14.sp)
+    Text("Shows the temperature and humidity from your SwitchBot meters: one in your room and, if you have one, one outside. The app listens to what the meters broadcast over Bluetooth while your phone is near them. No hub, account or internet needed.", color = Garden.Muted, fontSize = TextSize.Label)
 
     if (meter != null) Panel(Modifier.semantics(mergeDescendants = true) { liveRegion = LiveRegionMode.Polite }) {
-        Text("Room", color = Garden.Lilac, fontWeight = FontWeight.Bold, fontSize = 13.sp)
-        Text(if (r != null) "${degrees(r.t)}° · ${r.h}% humidity" else "No recent reading", color = Garden.Text, fontWeight = FontWeight.Bold, fontSize = 20.sp)
-        Text(if (r != null) r.model + (r.batt?.let { " · battery $it%" } ?: "") + " · read at ${readAt(r.at)}" else "Bring the phone near the meter and tap Read now.", color = Garden.Muted, fontSize = 14.sp)
-        r?.let { roomAdvice(it).forEach { line -> Text(line, color = Garden.Text, fontSize = 14.sp, modifier = Modifier.padding(top = 8.dp)) } }
+        Text("Room", color = Garden.Lilac, fontWeight = FontWeight.Bold, fontSize = TextSize.Small)
+        Text(if (r != null) "${degrees(r.t)}° · ${r.h}% humidity" else "No recent reading", color = Garden.Text, fontWeight = FontWeight.Bold, fontSize = TextSize.Title)
+        Text(if (r != null) r.model + (r.batt?.let { " · battery $it%" } ?: "") + " · read at ${readAt(r.at)}" else "Bring the phone near the meter and tap Read now.", color = Garden.Muted, fontSize = TextSize.Label)
+        r?.let { roomAdvice(it).forEach { line -> Text(line, color = Garden.Text, fontSize = TextSize.Label, modifier = Modifier.padding(top = 8.dp)) } }
         TextButton(onClick = { RoomMeter.remove(store); Toasts.show("Room meter removed") }, modifier = Modifier.heightIn(min = 48.dp)) { Text("Stop using this meter", color = Garden.Apricot) }
     }
     if (out != null) Panel(Modifier.semantics(mergeDescendants = true) { liveRegion = LiveRegionMode.Polite }) {
-        Text("Outside", color = Garden.Lilac, fontWeight = FontWeight.Bold, fontSize = 13.sp)
-        Text(if (o != null) "${degrees(o.t)}° · ${o.h}% humidity" else "No recent reading", color = Garden.Text, fontWeight = FontWeight.Bold, fontSize = 20.sp)
-        Text(if (o != null) o.model + (o.batt?.let { " · battery $it%" } ?: "") + " · read at ${readAt(o.at)}" else "Bring the phone within reach of the meter and tap Read now.", color = Garden.Muted, fontSize = 14.sp)
+        Text("Outside", color = Garden.Lilac, fontWeight = FontWeight.Bold, fontSize = TextSize.Small)
+        Text(if (o != null) "${degrees(o.t)}° · ${o.h}% humidity" else "No recent reading", color = Garden.Text, fontWeight = FontWeight.Bold, fontSize = TextSize.Title)
+        Text(if (o != null) o.model + (o.batt?.let { " · battery $it%" } ?: "") + " · read at ${readAt(o.at)}" else "Bring the phone within reach of the meter and tap Read now.", color = Garden.Muted, fontSize = TextSize.Label)
         TextButton(onClick = { RoomMeter.removeOut(); Toasts.show("Outdoor meter removed") }, modifier = Modifier.heightIn(min = 48.dp)) { Text("Stop using this meter", color = Garden.Apricot) }
     }
 
@@ -90,7 +89,7 @@ internal fun RoomMeterScreen(store: Store, back: () -> Unit) {
         if (found.isEmpty()) Text("No SwitchBot meter heard. Hold the phone near the meter and try again.", color = Garden.Muted)
         else {
             GroupLabel("Meters nearby")
-            Text("Match each one to its display, then say where it is.", color = Garden.Muted, fontSize = 14.sp)
+            Text("Match each one to its display, then say where it is.", color = Garden.Muted, fontSize = TextSize.Label)
             RowGroup(found.map { d ->
                 {
                     androidx.compose.foundation.layout.Column {
@@ -108,7 +107,7 @@ internal fun RoomMeterScreen(store: Store, back: () -> Unit) {
     val any = meter != null || out != null
     fun listen(list: Boolean) { if (context.checkSelfPermission(scanPermission) == PackageManager.PERMISSION_GRANTED) RoomMeter.scan(context, store, list) else ask.launch(scanPermission) }
     Button(enabled = !RoomMeter.busy, modifier = Modifier.fillMaxWidth().heightIn(min = 52.dp), onClick = { listen(!any) }) {
-        Text(if (RoomMeter.busy) "Listening…" else if (any) "Read now" else "Find my meters", fontWeight = FontWeight.Bold, fontSize = 17.sp)
+        Text(if (RoomMeter.busy) "Listening…" else if (any) "Read now" else "Find my meters", fontWeight = FontWeight.Bold, fontSize = TextSize.Row)
     }
     if (any) TextButton(enabled = !RoomMeter.busy, onClick = { listen(true) }, modifier = Modifier.heightIn(min = 48.dp)) { Text(if (meter != null && out != null) "Choose different meters" else "Add another meter", color = Garden.Apricot) }
 }

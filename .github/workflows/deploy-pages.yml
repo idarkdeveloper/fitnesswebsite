@@ -26,7 +26,7 @@ jobs:
 
       # Claude's skills are tools for working on the project, not part of the site.
       - name: Leave out the Claude skills
-        run: rm -rf .claude
+        run: rm -rf .claude .impeccable
 
       - name: Upload site artifact
         uses: actions/upload-pages-artifact@v3

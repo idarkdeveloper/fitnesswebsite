@@ -13,7 +13,7 @@
 4. **Forgiving.** Destructive actions either ask for confirmation or offer Undo, workouts can be cancelled, and rest days never break a streak.
 5. **Calm, sporty surface.** Deep gradient backdrop, rounded cards, one bright accent. Colour signals state and is never the only signal.
 
-## 2. Colour
+## 2. Colors (Colour)
 
 ### 2.1 Source colours
 
@@ -107,8 +107,9 @@ Elevation: one shadow token, `--shadow`, used on cards and the rest bar; the wor
 ## 5. Layout
 
 - **Mobile first.** Single column, 16px gutter, content width capped at **760px**.
-- **< 960px:** a floating rounded bottom menu, 12px from the sides and bottom, 24px corners (six items: Today, Exercise, Meal, Care, Routine, Profile; 22px icons, label always visible; the current one is lime with a Material-style pill behind the icon). `--nav-clear` (104px) keeps content clear of it.
+- **< 700px:** a floating rounded bottom menu, 12px from the sides and bottom, 24px corners (six items: Today, Exercise, Meal, Care, Routine, Profile; 22px icons, label always visible; the current one is lime with a Material-style pill behind the icon). `--nav-clear` (104px) keeps content clear of it.
 - **Never wider than the screen.** `html, body` clip horizontal overflow; scroll rows (`.h-scroll`) and anything holding positioned children (`.badge`, `.ch-mini`) are `position: relative`; labels that could grow at large Android text sizes wrap instead of `nowrap`.
+- **700–959px (tablets, phones on their side):** a 96px side rail with the icon over the name replaces the bottom menu. The Android app does the same from 600dp, and keeps its page to 840dp in the middle.
 - **≥ 960px:** a 240px sticky sidebar replaces the tab bar. Content stays centred and capped at 760px.
 - Grids: the Movement Library is 2 columns, or 3 from 700px. Stats are 2 columns. Streak badges are 4 columns. Ladder badges are 5 columns.
 - Hero art has a max height (320–380px) so it never dominates desktop.
@@ -126,9 +127,10 @@ Elevation: one shadow token, `--shadow`, used on cards and the rest bar; the wor
 
 ## 6. Interaction rules
 
-- **Touch targets ≥ 44 × 44px** (WCAG 2.5.8 floor is 24px; we target 44). Small visuals such as carousel dots and the info icon get an invisible padded hit area.
+- **Touch targets ≥ 44 × 44px** (WCAG 2.5.8 floor is 24px; we target 44). Small visuals such as carousel dots and the info icon get an invisible padded hit area. A small button (`.btn.sm`), a chip and a filter are 44px tall, not less.
 - **One primary button per view.** Use `.btn` for the primary action, `.btn.ghost` or `.btn.subtle` for secondary actions, and `.link-btn` only inside text.
-- **Destructive actions** that lose a lot (reset, delete workout, discard workout with ticked sets) always confirm. Small, quick removals (a logged food) skip the confirm and show an **Undo** toast for 5 s instead.
+- **Destructive actions** that lose a lot (reset, delete workout, discard workout with ticked sets) always confirm. Small, quick removals (a logged food, a goal, book, money entry, vision card, note, event, habit or care product) skip the confirm and show an **Undo** toast for 5 s instead.
+- **Android text and headings:** small text takes a name from `TextSize` (ui/Theme.kt), titles and big numbers a `MaterialTheme.typography` style; no typed sizes. Every page and card title is marked `heading()`, so TalkBack can jump between them.
 - **Feedback:** every save shows a toast (a one-line pill above the menu; Undo is a small lime button) or a summary sheet. Ticking a set starts the rest timer.
 - **Motion:** tokens `--dur-press` (80ms, pressed scale), `--dur-fast` (150ms, colour and border), `--dur-base` (220ms, tab indicator, sheet settle, page fade) and `--dur-slow` (400ms, progress fill), all on `--ease` (`cubic-bezier(0.2, 0.8, 0.2, 1)`). Everything is disabled under `prefers-reduced-motion`.
 - **Motion patterns** (the 12 principles, applied sparingly):
@@ -141,7 +143,7 @@ Elevation: one shadow token, `--shadow`, used on cards and the rest bar; the wor
 - **States:** every clickable surface (options, theme options, day chips, stats, callouts, routine picker, list items, progression and mastery rows, library tiles, buttons, icon buttons, steppers, weekday buttons) has a hover style (tint toward `--accent`, only on hover-capable devices), a pressed style (`scale(0.98)`) and the global focus ring. Text inputs use an accent border plus a 3px ring instead of the outline.
 - Focus is always visible: 3px `--accent` outline.
 
-## 7. Component inventory
+## 7. Components (inventory)
 
 | Component | Class | Notes |
 |---|---|---|

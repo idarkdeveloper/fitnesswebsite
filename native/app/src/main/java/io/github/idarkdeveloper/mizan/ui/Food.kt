@@ -1,5 +1,6 @@
 package io.github.idarkdeveloper.mizan.ui
 
+import androidx.compose.ui.semantics.heading
 import io.github.idarkdeveloper.mizan.data.canCook
 import io.github.idarkdeveloper.mizan.data.shownFood
 import io.github.idarkdeveloper.mizan.data.shownMeals
@@ -39,7 +40,6 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import io.github.idarkdeveloper.mizan.data.Content
 import io.github.idarkdeveloper.mizan.data.DayTotals
 import io.github.idarkdeveloper.mizan.data.Store
@@ -102,17 +102,17 @@ internal fun PlanDayCard(store: Store, content: Content, day: String, onWeek: ()
     val kcal = meals.sumOf { it.kcal }; val protein = meals.sumOf { it.protein }
     Panel {
         Row(verticalAlignment = Alignment.CenterVertically) {
-            Text("Meal plan · ${date.dayOfWeek.getDisplayName(java.time.format.TextStyle.FULL, Locale.UK)}", style = MaterialTheme.typography.titleMedium, color = Garden.Text, modifier = Modifier.weight(1f))
+            Text("Meal plan · ${date.dayOfWeek.getDisplayName(java.time.format.TextStyle.FULL, Locale.UK)}", style = MaterialTheme.typography.titleMedium, color = Garden.Text, modifier = Modifier.semantics { heading() }.weight(1f))
             TextButton(onClick = onWeek, modifier = Modifier.heightIn(min = 48.dp)) { Text("Week & groceries") }
         }
-        if (shift != null) Text("${shift.name}, ${shift.hours}", color = Garden.Muted, fontSize = 14.sp)
+        if (shift != null) Text("${shift.name}, ${shift.hours}", color = Garden.Muted, fontSize = TextSize.Label)
         shownMeals(store, content, day, meals).forEach { (m, name, whenText) ->
             val on = isDone(store, day, "meal:${m.slot}")
             Row(Modifier.padding(top = 12.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 Column(Modifier.weight(1f)) {
-                    Text(name + (if (whenText.isEmpty()) "" else " · $whenText"), color = Garden.Apricot, fontWeight = FontWeight.Bold, fontSize = 13.sp)
+                    Text(name + (if (whenText.isEmpty()) "" else " · $whenText"), color = Garden.Apricot, fontWeight = FontWeight.Bold, fontSize = TextSize.Small)
                     Text(m.title, color = Garden.Text)
-                    Text("${thousands(m.kcal)} kcal · ${thousands(m.protein)} g protein", color = Garden.Muted, fontSize = 14.sp)
+                    Text("${thousands(m.kcal)} kcal · ${thousands(m.protein)} g protein", color = Garden.Muted, fontSize = TextSize.Label)
                 }
                 val label = if (on) "$name logged. Remove it" else "Log ${name.lowercase()} ${if (day == todayKey()) "today" else "on ${shortDate(day)}"}"
                 OutlinedButton(onClick = { toggleMeal(store, content, day, m.slot) }, modifier = Modifier.heightIn(min = 48.dp).semantics { contentDescription = label }) {
@@ -121,14 +121,14 @@ internal fun PlanDayCard(store: Store, content: Content, day: String, onWeek: ()
             }
         }
         Text("Plan: ${thousands(kcal)} kcal · ${thousands(protein)} g protein" + (t?.let { " (your target ${thousands(it.kcal)} kcal · ${it.protein} g)" }.orEmpty()) + ".",
-            color = Garden.Text, fontSize = 14.sp, modifier = Modifier.padding(top = 12.dp))
+            color = Garden.Text, fontSize = TextSize.Label, modifier = Modifier.padding(top = 12.dp))
         val ups = topUps(meals, t, content.canCook(store, mondayOfDay(day)))
         if (ups.isNotEmpty()) {
             val text = ups.joinToString(", ") { (d, n) -> if (n == 1.0) "${d.name} (${d.serving})" else qtyName(n, d.name) }
             Text("To reach your target, add: $text. That's about +${thousands(ups.sumOf { it.first.kcal * it.second })} kcal, +${thousands(ups.sumOf { it.first.protein * it.second })} g protein.",
-                color = Garden.Muted, fontSize = 14.sp, modifier = Modifier.padding(top = 4.dp))
+                color = Garden.Muted, fontSize = TextSize.Label, modifier = Modifier.padding(top = 4.dp))
         }
-        if (t != null && t.kcal < kcal - 100) Text("Your target is below this plan. Skip a roti at lunch or dinner.", color = Garden.Muted, fontSize = 14.sp, modifier = Modifier.padding(top = 4.dp))
+        if (t != null && t.kcal < kcal - 100) Text("Your target is below this plan. Skip a roti at lunch or dinner.", color = Garden.Muted, fontSize = TextSize.Label, modifier = Modifier.padding(top = 4.dp))
     }
 }
 
@@ -155,9 +155,9 @@ private fun MacroTiles(t: Targets?, totals: DayTotals) {
             val v = totals.of(k); val max = ref.getValue(k); val over = k != "protein" && v > max
             Column(Modifier.weight(1f).clip(RoundedCornerShape(12.dp)).background(Garden.Surface2).padding(8.dp)
                 .semantics(mergeDescendants = true) { contentDescription = "$label: ${grams(k, v)} of $max grams${if (over) ", over" else ""}" }) {
-                Text(if (over) "$label over" else label, color = if (over) Garden.Warn else Garden.Muted, fontSize = 12.sp, maxLines = 1)
-                Text(grams(k, v), color = Garden.Text, fontWeight = FontWeight.Bold, fontSize = 17.sp, maxLines = 1)
-                Text("/$max g", color = Garden.Muted, fontSize = 12.sp, maxLines = 1)
+                Text(if (over) "$label over" else label, color = if (over) Garden.Warn else Garden.Muted, fontSize = TextSize.Tiny, maxLines = 1)
+                Text(grams(k, v), color = Garden.Text, fontWeight = FontWeight.Bold, fontSize = TextSize.Row, maxLines = 1)
+                Text("/$max g", color = Garden.Muted, fontSize = TextSize.Tiny, maxLines = 1)
                 Bar(if (max == 0) 0f else (v / max).toFloat(), if (over) Garden.Warn else Garden.Leaf)
             }
         }
@@ -199,7 +199,7 @@ internal fun FoodCard(store: Store, content: Content, day: String, planTicks: Bo
             shownMeals(store, content, day).forEach { (m, name) ->
                 val on = isDone(store, day, "meal:${m.slot}")
                 val text = m.title.let { if (it.length > 38) it.take(37) + "…" else it }
-                ListRow(name, text, done = on, onClick = { toggleMeal(store, content, day, m.slot) }, leading = { Tick(on) }) { Text("${thousands(m.kcal)} kcal", color = Garden.Muted, fontSize = 14.sp) }
+                ListRow(name, text, done = on, onClick = { toggleMeal(store, content, day, m.slot) }, leading = { Tick(on) }) { Text("${thousands(m.kcal)} kcal", color = Garden.Muted, fontSize = TextSize.Label) }
             }
             TextButton(onClick = { onOpen("list") }) { Text("${if (day == todayKey()) "Today's food" else "Food"} (${items.size})") }
         } else {
@@ -258,12 +258,12 @@ internal fun NutrientsView(store: Store, day: String, back: () -> Unit) {
         }
     }
     val miss = totals.missing
-    if (miss > 0) Text("${if (miss == totals.count) (if (totals.count == 1) "This item has" else "These items have") else "$miss of ${totals.count} items ${if (miss == 1) "has" else "have"}"} no fat, carbs or salt details, so those totals are low. Add the label values under Add food → Other food.", color = Garden.Muted, fontSize = 14.sp)
+    if (miss > 0) Text("${if (miss == totals.count) (if (totals.count == 1) "This item has" else "These items have") else "$miss of ${totals.count} items ${if (miss == 1) "has" else "have"}"} no fat, carbs or salt details, so those totals are low. Add the label values under Add food → Other food.", color = Garden.Muted, fontSize = TextSize.Label)
     Panel {
         Text("What are these daily amounts?", color = Garden.Text, fontWeight = FontWeight.Bold)
         Text("They are the EU reference intakes printed on food labels as % RI or % RM (Referenzmenge): fat 70 g, saturates 20 g, carbs 260 g, sugar 90 g and salt 6 g for 2,000 kcal. " +
             (if (t != null) "Fat, saturates, carbs and sugar are scaled to your ${thousands(t.kcal)} kcal target. Protein is your own target (1.6 g per kg of goal weight)." else "Set your calorie target to scale them to you. Protein uses 50 g until then.") +
-            " Fat, saturates, sugar and salt are upper limits, not goals. Less sugar and salt is better.", color = Garden.Muted, fontSize = 14.sp)
+            " Fat, saturates, sugar and salt are upper limits, not goals. Less sugar and salt is better.", color = Garden.Muted, fontSize = TextSize.Label)
     }
 }
 
@@ -286,7 +286,7 @@ internal fun FoodHistory(store: Store, selected: String, back: () -> Unit, onDay
                 verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                 Text(label, color = Garden.Text, modifier = Modifier.weight(1f))
                 Box(Modifier.weight(1f)) { if (ms.isNotEmpty() && t != null) Bar((kcal / t.kcal).toFloat(), if (kcal > t.kcal * 1.05) Garden.Warn else Garden.Leaf) }
-                Text(if (ms.isEmpty()) "–" else "${thousands(kcal)} kcal\n${thousands(protein)} g protein", color = Garden.Muted, fontSize = 14.sp)
+                Text(if (ms.isEmpty()) "–" else "${thousands(kcal)} kcal\n${thousands(protein)} g protein", color = Garden.Muted, fontSize = TextSize.Label)
             }
         }
     })

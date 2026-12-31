@@ -1,5 +1,6 @@
 package io.github.idarkdeveloper.mizan.ui
 
+import androidx.compose.ui.semantics.heading
 import android.app.Activity
 import android.content.Intent
 import android.provider.Settings
@@ -37,7 +38,6 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import io.github.idarkdeveloper.mizan.LockActivity
 import io.github.idarkdeveloper.mizan.data.AppLock
 
@@ -49,11 +49,11 @@ internal fun LockView(message: String, confirm: Boolean, title: String? = null, 
         horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center,
     ) {
         Icon(Sym.Lock, contentDescription = null, tint = Garden.Apricot, modifier = Modifier.size(44.dp))
-        Text(title ?: if (confirm) "Confirm it is you" else "Mizan is locked", style = MaterialTheme.typography.headlineMedium, color = Garden.Text, modifier = Modifier.padding(top = 16.dp))
+        Text(title ?: if (confirm) "Confirm it is you" else "Mizan is locked", style = MaterialTheme.typography.headlineMedium, color = Garden.Text, modifier = Modifier.semantics { heading() }.padding(top = 16.dp))
         Text("Use your fingerprint, face or phone PIN.", color = Garden.Muted, textAlign = TextAlign.Center, modifier = Modifier.padding(top = 6.dp))
         if (message.isNotEmpty()) Text(message, color = Garden.Text, textAlign = TextAlign.Center, modifier = Modifier.padding(top = 16.dp).semantics { liveRegion = LiveRegionMode.Polite })
         Button(onClick = onUnlock, modifier = Modifier.padding(top = 24.dp).fillMaxWidth().heightIn(min = 52.dp)) {
-            Text(if (confirm) "Confirm" else "Unlock", fontWeight = FontWeight.Bold, fontSize = 17.sp)
+            Text(if (confirm) "Confirm" else "Unlock", fontWeight = FontWeight.Bold, fontSize = TextSize.Row)
         }
     }
 }
@@ -79,7 +79,7 @@ internal fun LockPage(back: () -> Unit) {
         ) {
             Column(Modifier.weight(1f)) {
                 Text("Lock Mizan", color = Garden.Text, fontWeight = FontWeight.Bold)
-                Text("Opens with your fingerprint, face or phone PIN.", color = Garden.Muted, fontSize = 14.sp)
+                Text("Opens with your fingerprint, face or phone PIN.", color = Garden.Muted, fontSize = TextSize.Label)
             }
             Switch(checked = AppLock.on, onCheckedChange = null, enabled = secure)
         }
@@ -90,7 +90,7 @@ internal fun LockPage(back: () -> Unit) {
     }
     if (AppLock.on) Panel {
         Text("Ask again", color = Garden.Text, fontWeight = FontWeight.Bold)
-        Text("How long you can be away from Mizan first.", color = Garden.Muted, fontSize = 14.sp)
+        Text("How long you can be away from Mizan first.", color = Garden.Muted, fontSize = TextSize.Label)
         FlowRow(Modifier.padding(top = 8.dp), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             AppLock.CHOICES.forEach { (n, label) ->
                 FilterChip(selected = AppLock.after == n, onClick = { AppLock.changeAfter(context, n) }, label = { Text(label) }, modifier = Modifier.heightIn(min = 48.dp),
@@ -98,6 +98,6 @@ internal fun LockPage(back: () -> Unit) {
             }
         }
     }
-    Text("Mizan never sees your fingerprint or PIN: Android checks it and only says yes or no. There is no separate password to forget.", color = Garden.Muted, fontSize = 14.sp)
-    Text("The home screen widget and reminders still show their text without unlocking. Anyone who knows your phone's PIN can open Mizan too.${if (android.os.Build.VERSION.SDK_INT < 33) " While the lock is on, screenshots of Mizan are blocked." else ""}", color = Garden.Muted, fontSize = 14.sp)
+    Text("Mizan never sees your fingerprint or PIN: Android checks it and only says yes or no. There is no separate password to forget.", color = Garden.Muted, fontSize = TextSize.Label)
+    Text("The home screen widget and reminders still show their text without unlocking. Anyone who knows your phone's PIN can open Mizan too.${if (android.os.Build.VERSION.SDK_INT < 33) " While the lock is on, screenshots of Mizan are blocked." else ""}", color = Garden.Muted, fontSize = TextSize.Label)
 }

@@ -311,4 +311,13 @@ test('importing a backup brings back journal, groceries, care products and video
   assert.strictEqual(C.stable(C.mergeImport(out, file)), C.stable(out));
 });
 
+test('a planner entry deleted, synced, then undone comes back on both devices', () => {
+  const s = hbase(); s.life = { 'g:1': { title: 'Read' } };
+  const A = device(s), c = cloud(); edit(A, (x) => { x.life['g:2'] = { title: 'Run' }; });
+  const was = A.state.life['g:2']; sync(A, c); const B = device(hbase()); sync(B, c);
+  edit(A, (x) => { delete x.life['g:2']; }); sync(A, c); sync(B, c); assert.strictEqual(B.state.life['g:2'], undefined);
+  edit(A, (x) => { x.life['g:2'] = was; }); sync(A, c); sync(B, c);
+  assert.deepStrictEqual([A.state.life['g:2'], B.state.life['g:2']], [was, was]);
+});
+
 console.log(`\n${passed} passed${process.exitCode ? ', some FAILED' : ''}`);

@@ -1,5 +1,6 @@
 package io.github.idarkdeveloper.mizan.ui
 
+import androidx.compose.ui.semantics.heading
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.FastOutSlowInEasing
@@ -62,7 +63,6 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 
 /** The top of an inner screen: a back arrow, the big title and one line under it. */
 @Composable
@@ -79,14 +79,14 @@ private fun Header(title: String, sub: String, onBack: (() -> Unit)?, section: S
             IconButton(onClick = onBack) { Icon(Sym.Back, contentDescription = "Back", tint = Garden.Text) }
             if (section.isNotEmpty() && section != title) Text(section, color = Garden.Muted, fontWeight = FontWeight.Bold)
         }
-        Text(title, style = MaterialTheme.typography.displaySmall, color = Garden.Text)
+        Text(title, style = MaterialTheme.typography.displaySmall, color = Garden.Text, modifier = Modifier.semantics { heading() })
         if (sub.isNotEmpty()) Text(sub, color = Garden.Muted, modifier = Modifier.padding(top = 4.dp))
     }
 }
 
 @Composable
 internal fun GroupLabel(text: String) {
-    Text(text, color = Garden.Muted, fontWeight = FontWeight.Bold, fontSize = 13.sp, modifier = Modifier.padding(start = 4.dp, top = 8.dp))
+    Text(text, color = Garden.Muted, fontWeight = FontWeight.Bold, fontSize = TextSize.Small, modifier = Modifier.semantics { heading() }.padding(start = 4.dp, top = 8.dp))
 }
 
 /** A rounded group of rows with hairlines between them. */
@@ -109,8 +109,8 @@ internal fun ListRow(
     ) {
         leading?.invoke()
         Column(Modifier.weight(1f)) {
-            Text(title, color = if (done) Garden.Muted else Garden.Text, fontSize = 17.sp, textDecoration = if (done) TextDecoration.LineThrough else null)
-            if (sub.isNotEmpty()) Text(sub, color = Garden.Muted, fontSize = 14.sp)
+            Text(title, color = if (done) Garden.Muted else Garden.Text, fontSize = TextSize.Row, textDecoration = if (done) TextDecoration.LineThrough else null)
+            if (sub.isNotEmpty()) Text(sub, color = Garden.Muted, fontSize = TextSize.Label)
         }
         trailing?.invoke(this)
     }
@@ -137,7 +137,7 @@ internal fun Tick(on: Boolean) {
 
 @Composable
 internal fun BigButton(text: String, onClick: () -> Unit) {
-    Button(onClick = onClick, modifier = Modifier.fillMaxWidth().heightIn(min = 52.dp)) { Text(text, fontWeight = FontWeight.Bold, fontSize = 17.sp) }
+    Button(onClick = onClick, modifier = Modifier.fillMaxWidth().heightIn(min = 52.dp)) { Text(text, fontWeight = FontWeight.Bold, fontSize = TextSize.Row) }
 }
 
 @Composable
@@ -223,7 +223,7 @@ internal fun SkeletonPage() {
         verticalArrangement = Arrangement.spacedBy(14.dp),
     ) {
         block(Modifier.fillMaxWidth(0.4f).height(14.dp)); block(Modifier.fillMaxWidth(0.62f).height(30.dp))
-        Text("Getting your data from your account…", color = Garden.Muted, fontSize = 14.sp)
+        Text("Getting your data from your account…", color = Garden.Muted, fontSize = TextSize.Label)
         block(Modifier.fillMaxWidth().height(120.dp))
         block(Modifier.fillMaxWidth().height(60.dp))
         block(Modifier.fillMaxWidth().height(200.dp))

@@ -117,12 +117,12 @@ internal fun ProgressionScreen(t: Training, content: Content, l: Ladder, index: 
                     val label = "Level ${i + 1}: $sets × $n${if (s.hold) " seconds" else ""}, ${when (state) { 2 -> "done"; 1 -> "$hit of $sets sets"; else -> "not yet" }}"
                     Column(Modifier.weight(1f).semantics(mergeDescendants = true) { contentDescription = label }) {
                         Box(Modifier.fillMaxWidth().height(6.dp).clip(CircleShape).background(Garden.Surface2)) { if (part > 0f) Box(Modifier.fillMaxHeight().fillMaxWidth(part).background(if (state == 2) Garden.Leaf else Garden.Apricot)) }
-                        Text("Level ${i + 1}${if (state == 2) " ✓" else if (state == 1) "  $hit / $sets" else ""}", color = if (state == 0) Garden.Muted else Garden.Text, fontSize = 13.sp, fontWeight = FontWeight.Bold, modifier = Modifier.padding(top = 6.dp))
-                        Text("$sets × $n${if (s.hold) " s" else ""}", color = Garden.Muted, fontSize = 13.sp)
+                        Text("Level ${i + 1}${if (state == 2) " ✓" else if (state == 1) "  $hit / $sets" else ""}", color = if (state == 0) Garden.Muted else Garden.Text, fontSize = TextSize.Small, fontWeight = FontWeight.Bold, modifier = Modifier.padding(top = 6.dp))
+                        Text("$sets × $n${if (s.hold) " s" else ""}", color = Garden.Muted, fontSize = TextSize.Small)
                     }
                 }
             }
-            Text(if (mastered) "You have mastered this stage." else "Hit ${levelText(s, lvl)} in one workout to complete this level.", color = Garden.Muted, fontSize = 14.sp, modifier = Modifier.padding(top = 10.dp))
+            Text(if (mastered) "You have mastered this stage." else "Hit ${levelText(s, lvl)} in one workout to complete this level.", color = Garden.Muted, fontSize = TextSize.Label, modifier = Modifier.padding(top = 10.dp))
             if (!isCurrent) TextButton(onClick = {
                 t.setCurrent(l, index)
                 Toast.makeText(context, "${s.name} is now your current ${l.name.lowercase()} stage", Toast.LENGTH_SHORT).show()
@@ -177,7 +177,7 @@ private fun Hero(
                 Icon(Sym.Back, contentDescription = "Back", tint = Color.White)
             }
             Text(
-                "${l.name} · ${index + 1} of ${l.steps.size}", color = Color.White, fontSize = 13.sp, fontWeight = FontWeight.Bold,
+                "${l.name} · ${index + 1} of ${l.steps.size}", color = Color.White, fontSize = TextSize.Small, fontWeight = FontWeight.Bold,
                 modifier = Modifier.clip(CircleShape).background(GLASS).padding(horizontal = 12.dp, vertical = 8.dp),
             )
         }
@@ -187,10 +187,10 @@ private fun Hero(
             verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp),
         ) {
             Icon(Sym.Play, contentDescription = null, tint = Color.White, modifier = Modifier.size(18.dp))
-            Text(if (clipOpen) "Close the clip" else "Watch how", color = Color.White, fontSize = 13.sp, fontWeight = FontWeight.Bold)
+            Text(if (clipOpen) "Close the clip" else "Watch how", color = Color.White, fontSize = TextSize.Small, fontWeight = FontWeight.Bold)
         }
         Column(Modifier.align(Alignment.BottomStart).padding(start = 16.dp, end = 16.dp, bottom = 12.dp)) {
-            Text(eyebrow.uppercase(), color = Garden.Lilac, fontSize = 12.sp, fontWeight = FontWeight.Bold, letterSpacing = 0.07.em)
+            Text(eyebrow.uppercase(), color = Garden.Lilac, fontSize = TextSize.Tiny, fontWeight = FontWeight.Bold, letterSpacing = 0.07.em)
             Text(s.name, color = Garden.Text, fontSize = 34.sp, lineHeight = 38.sp, fontWeight = FontWeight.ExtraBold, letterSpacing = (-0.02).em)
         }
     }
@@ -211,10 +211,10 @@ private fun VideoSection(t: Training, s: Step, clipOpen: Boolean) {
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
         if (clipOpen && clip != null) {
             DemoClip(clip, "${s.name}: short demonstration, no sound")
-            Text("Mizan demo clip (AI-generated). Copy the slow, controlled tempo; the written cues are the reference for exact form.", color = Garden.Muted, fontSize = 13.sp)
+            Text("Mizan demo clip (AI-generated). Copy the slow, controlled tempo; the written cues are the reference for exact form.", color = Garden.Muted, fontSize = TextSize.Small)
             id?.let { OutlinedButton(onClick = { openVideo(context, it) }, modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)) { Text("Full tutorial (YouTube)") } }
         }
-        t.videoCredit(s.id).takeIf { it.isNotEmpty() }?.let { Text(it, color = Garden.Muted, fontSize = 13.sp) }
+        t.videoCredit(s.id).takeIf { it.isNotEmpty() }?.let { Text(it, color = Garden.Muted, fontSize = TextSize.Small) }
         Row {
             TextButton(onClick = { editing = !editing }, modifier = Modifier.heightIn(min = 48.dp)) { Text(if (editing) "Close" else "Use a different video") }
             if (t.ownVideo(s.id) != null) TextButton(onClick = { t.setVideo(s.id, null); Toasts.show("Using the suggested video") }, modifier = Modifier.heightIn(min = 48.dp)) { Text("Back to the suggested video") }
@@ -226,7 +226,7 @@ private fun VideoSection(t: Training, s: Step, clipOpen: Boolean) {
                 if (found == null) Toasts.show("That doesn't look like a YouTube link")
                 else { t.setVideo(s.id, found); link = ""; editing = false; Toasts.show("Video saved") }
             }
-            Text("Tutorials are by other creators; follow the form cues in Mizan if anything differs.", color = Garden.Muted, fontSize = 13.sp)
+            Text("Tutorials are by other creators; follow the form cues in Mizan if anything differs.", color = Garden.Muted, fontSize = TextSize.Small)
         }
     }
 }
@@ -259,10 +259,10 @@ private fun DemoClip(asset: String, label: String) {
 @Composable
 private fun Muscles(primary: List<String>, secondary: List<String>) {
     FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        primary.forEach { Text(it, color = Garden.Ink, fontWeight = FontWeight.Bold, fontSize = 14.sp, modifier = Modifier.clip(CircleShape).background(Garden.Lilac).padding(horizontal = 12.dp, vertical = 6.dp)) }
+        primary.forEach { Text(it, color = Garden.Ink, fontWeight = FontWeight.Bold, fontSize = TextSize.Label, modifier = Modifier.clip(CircleShape).background(Garden.Lilac).padding(horizontal = 12.dp, vertical = 6.dp)) }
         val line = Garden.Muted
         secondary.forEach { m ->
-            Text(m, color = Garden.Text, fontSize = 14.sp, modifier = Modifier.drawBehind {
+            Text(m, color = Garden.Text, fontSize = TextSize.Label, modifier = Modifier.drawBehind {
                 drawRoundRect(line, cornerRadius = CornerRadius(size.height / 2), style = Stroke(1.dp.toPx(), pathEffect = PathEffect.dashPathEffect(floatArrayOf(10f, 8f))))
             }.padding(horizontal = 12.dp, vertical = 6.dp).semantics { contentDescription = "$m, helping muscle" })
         }
@@ -285,8 +285,8 @@ internal fun SwapScreen(t: Training, l: Ladder, picked: (Int) -> Unit, back: () 
                         if (t.isMastered(s)) Icon(Sym.Check, null, tint = Garden.Ink, modifier = Modifier.size(16.dp))
                     }
                     Column(Modifier.weight(1f)) {
-                        Text("${i + 1}. ${s.name}", color = Garden.Text, fontSize = 17.sp)
-                        Text(if (t.isMastered(s)) "Mastered" else "Level ${t.workingLevel(s)} · ${levelText(s, t.workingLevel(s))}", color = Garden.Muted, fontSize = 14.sp)
+                        Text("${i + 1}. ${s.name}", color = Garden.Text, fontSize = TextSize.Row)
+                        Text(if (t.isMastered(s)) "Mastered" else "Level ${t.workingLevel(s)} · ${levelText(s, t.workingLevel(s))}", color = Garden.Muted, fontSize = TextSize.Label)
                     }
                     if (i == cur) Text("Current", color = Garden.Apricot, fontWeight = FontWeight.Bold)
                 }

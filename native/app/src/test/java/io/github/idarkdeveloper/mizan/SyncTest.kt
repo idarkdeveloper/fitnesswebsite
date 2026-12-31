@@ -194,6 +194,17 @@ class SyncTest {
         assertTrue(fake.puts.isEmpty())
     }
 
+    @Test fun undoingADeleteAlsoWorksWithSync() {
+        val fake = account(); val store = imported(fake); val was = store.life("ev:e1")!!
+        store.lifePut("ev:e1", null); store.lifePut("ev:e1", was)                                   // undone before a sync: nothing to send
+        assertTrue(sync(store, fake).ok); assertTrue(fake.puts.isEmpty()); assertNotNull(store.life("ev:e1"))
+        store.lifePut("ev:e1", null); assertTrue(sync(store, fake).ok)                              // sent, then undone: it comes back everywhere
+        assertFalse(data(fake.doc).getJSONObject("life").has("ev:e1"))
+        store.lifePut("ev:e1", was); assertTrue(sync(store, fake).ok)
+        assertEquals("Dentist", data(fake.doc).getJSONObject("life").getJSONObject("ev:e1").getString("title"))
+        assertEquals("Dentist", store.life("ev:e1")!!.getString("title"))
+    }
+
     /* ---------- One change at a time ---------- */
 
     private fun one(name: String, expected: Set<String>? = null, change: (Store) -> Unit): JSONObject {

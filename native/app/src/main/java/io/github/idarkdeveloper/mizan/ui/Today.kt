@@ -1,5 +1,6 @@
 package io.github.idarkdeveloper.mizan.ui
 
+import androidx.compose.ui.semantics.heading
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.Spring
@@ -70,7 +71,6 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import androidx.activity.compose.BackHandler
 import io.github.idarkdeveloper.mizan.data.average7
 import io.github.idarkdeveloper.mizan.data.firstOf
@@ -175,7 +175,7 @@ fun TodayScreen(store: Store, content: Content, onRoutine: () -> Unit, onWorkout
             onCare = { inner = "care" },
         )
         if (streakInfo) Panel {
-            Text("Activity streak", style = MaterialTheme.typography.titleMedium, color = Garden.Text)
+            Text("Activity streak", style = MaterialTheme.typography.titleMedium, color = Garden.Text, modifier = Modifier.semantics { heading() })
             Text("Your streak counts consecutive scheduled training days with a logged workout. Rest days are skipped, so they never break it.", color = Garden.Text)
             Text("Current: ${streak.current} · Best: ${streak.best}", color = Garden.Muted, modifier = Modifier.padding(top = 6.dp))
         }
@@ -207,7 +207,7 @@ fun TodayScreen(store: Store, content: Content, onRoutine: () -> Unit, onWorkout
         AccountOffer(store, content) { inner = "account" }
 
         Row(verticalAlignment = Alignment.CenterVertically) {
-            Text(if (selected == day) "Today at a glance" else "Log", style = MaterialTheme.typography.titleLarge, color = Garden.Text, modifier = Modifier.weight(1f))
+            Text(if (selected == day) "Today at a glance" else "Log", style = MaterialTheme.typography.titleLarge, color = Garden.Text, modifier = Modifier.semantics { heading() }.weight(1f))
             TextButton(onClick = { log = "trends:steps" }) { Text("Trends") }
             TextButton(onClick = { log = "tab:food" }) { Text("Daily log") }
         }
@@ -279,7 +279,7 @@ internal fun SelfCarePage(store: Store, content: Content, day: String, back: () 
     val shift = content.shifts[store.shiftOn(day)]
     val weekend = LocalDate.parse(day).dayOfWeek.value >= 6
     ScreenHeader("Self-care & home", shift?.let { "${it.name} · timed around it" } ?: if (weekend) "Weekend: deeper care, laundry and cleaning" else "Day off", back)
-    Text("${list.count { isDone(store, day, "care:${it.id}") }} of ${list.size} done", color = Garden.Muted, fontSize = 14.sp)
+    Text("${list.count { isDone(store, day, "care:${it.id}") }} of ${list.size} done", color = Garden.Muted, fontSize = TextSize.Label)
     RowGroup(list.map { r ->
         {
             val on = isDone(store, day, "care:${r.id}")
@@ -292,12 +292,12 @@ internal fun SelfCarePage(store: Store, content: Content, day: String, back: () 
                 ) { Tick(on) }
                 Row(Modifier.weight(1f).clickable(role = Role.Button) { onOpen(r.id) }.heightIn(min = 56.dp).padding(start = 6.dp, top = 10.dp, bottom = 10.dp), verticalAlignment = Alignment.CenterVertically) {
                     Column(Modifier.weight(1f)) {
-                        Text(r.whenText(times), color = Garden.Lilac, fontFamily = FontFamily.Serif, fontSize = 14.sp)
+                        Text(r.whenText(times), color = Garden.Lilac, fontFamily = FontFamily.Serif, fontSize = TextSize.Label)
                         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                            Text(r.title, color = if (on) Garden.Muted else Garden.Text, fontSize = 17.sp, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f, fill = false))
-                            if (!r.title.startsWith(kind)) Text(kind, color = Garden.Text, fontSize = 12.sp, modifier = Modifier.clip(CircleShape).background(Garden.Surface2).padding(horizontal = 8.dp, vertical = 2.dp))
+                            Text(r.title, color = if (on) Garden.Muted else Garden.Text, fontSize = TextSize.Row, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f, fill = false))
+                            if (!r.title.startsWith(kind)) Text(kind, color = Garden.Text, fontSize = TextSize.Tiny, modifier = Modifier.clip(CircleShape).background(Garden.Surface2).padding(horizontal = 8.dp, vertical = 2.dp))
                         }
-                        if (r.sub.isNotEmpty()) Text(r.sub, color = Garden.Muted, fontSize = 14.sp)
+                        if (r.sub.isNotEmpty()) Text(r.sub, color = Garden.Muted, fontSize = TextSize.Label)
                     }
                     Chevron()
                 }
@@ -312,7 +312,7 @@ internal fun SelfCarePage(store: Store, content: Content, day: String, back: () 
 private fun MoodCard(mood: Int?, link: String, onJournal: () -> Unit, onPick: (Int) -> Unit) {
     Panel {
         Row(verticalAlignment = Alignment.CenterVertically) {
-            Text("How do you feel?", style = MaterialTheme.typography.titleMedium, color = Garden.Text, modifier = Modifier.weight(1f))
+            Text("How do you feel?", style = MaterialTheme.typography.titleMedium, color = Garden.Text, modifier = Modifier.semantics { heading() }.weight(1f))
             TextButton(onClick = onJournal) { Text(link) }
         }
         Row(Modifier.fillMaxWidth().padding(top = 12.dp), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
@@ -331,7 +331,7 @@ private fun MoodCard(mood: Int?, link: String, onJournal: () -> Unit, onPick: (I
                     horizontalAlignment = Alignment.CenterHorizontally,
                 ) {
                     Canvas(Modifier.size(36.dp).scale(pop)) { face(i) }
-                    Text(label, Modifier.padding(top = 6.dp), color = if (on) Garden.Text else Garden.Muted, fontSize = 13.sp, fontWeight = if (on) FontWeight.Bold else FontWeight.Normal, maxLines = 1)
+                    Text(label, Modifier.padding(top = 6.dp), color = if (on) Garden.Text else Garden.Muted, fontSize = TextSize.Small, fontWeight = if (on) FontWeight.Bold else FontWeight.Normal, maxLines = 1)
                 }
             }
         }
@@ -376,7 +376,7 @@ private fun Tile(title: String, tone: Color, value: String, unit: String, sub: S
             Text(value, style = MaterialTheme.typography.headlineMedium, color = Garden.Text, modifier = Modifier.popOnChange(value))
             if (unit.isNotEmpty()) Text(" $unit", color = Garden.Muted, fontFamily = FontFamily.Serif, modifier = Modifier.padding(bottom = 3.dp))
         }
-        Text(sub, color = if (warn) Garden.Warn else Garden.Muted, fontWeight = if (warn) FontWeight.Bold else null, fontSize = 13.sp, modifier = Modifier.heightIn(min = 36.dp).padding(top = 4.dp))
+        Text(sub, color = if (warn) Garden.Warn else Garden.Muted, fontWeight = if (warn) FontWeight.Bold else null, fontSize = TextSize.Small, modifier = Modifier.heightIn(min = 36.dp).padding(top = 4.dp))
         Spacer(Modifier.height(8.dp))
         Bar(fraction, tone)
     }

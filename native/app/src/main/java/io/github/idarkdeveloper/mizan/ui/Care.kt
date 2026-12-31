@@ -32,7 +32,6 @@ import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import io.github.idarkdeveloper.mizan.data.Care
 import io.github.idarkdeveloper.mizan.data.CareRoutine
 import io.github.idarkdeveloper.mizan.data.Content
@@ -104,7 +103,7 @@ private fun CareTabs(tab: String, onPick: (String) -> Unit) {
         CARE_TABS.forEach { (id, name) ->
             val on = id == tab
             Text(
-                name, maxLines = 1, textAlign = TextAlign.Center, fontSize = 14.sp, color = if (on) Garden.Ink else Garden.Text, fontWeight = if (on) FontWeight.Bold else FontWeight.Normal,
+                name, maxLines = 1, textAlign = TextAlign.Center, fontSize = TextSize.Label, color = if (on) Garden.Ink else Garden.Text, fontWeight = if (on) FontWeight.Bold else FontWeight.Normal,
                 modifier = Modifier.weight(name.length.coerceAtLeast(5).toFloat()).clip(RoundedCornerShape(13.dp)).background(if (on) Garden.Apricot else Garden.Surface2)
                     .clickable(role = Role.Tab) { onPick(id) }.semantics { selected = on }.heightIn(min = 48.dp).padding(vertical = 14.dp),
             )
@@ -116,8 +115,8 @@ private fun CareTabs(tab: String, onPick: (String) -> Unit) {
 @Composable
 internal fun SectionTitle(title: String, end: String = "") {
     Row(Modifier.fillMaxWidth().padding(top = 6.dp), verticalAlignment = Alignment.CenterVertically) {
-        Text(title, color = Garden.Text, fontWeight = FontWeight.Bold, fontSize = 18.sp, modifier = Modifier.weight(1f).semantics { heading() })
-        if (end.isNotEmpty()) Text(end, color = Garden.Muted, fontSize = 14.sp)
+        Text(title, color = Garden.Text, fontWeight = FontWeight.Bold, fontSize = TextSize.Lead, modifier = Modifier.weight(1f).semantics { heading() })
+        if (end.isNotEmpty()) Text(end, color = Garden.Muted, fontSize = TextSize.Label)
     }
 }
 
@@ -133,9 +132,9 @@ private fun CareRow(store: Store, content: Content, day: String, r: CareRoutine,
         ) { Tick(on) }
         Row(Modifier.weight(1f).clickable(role = Role.Button, onClick = onOpen).heightIn(min = 56.dp).padding(start = if (today) 6.dp else 0.dp, top = 10.dp, bottom = 10.dp), verticalAlignment = Alignment.CenterVertically) {
             Column(Modifier.weight(1f)) {
-                Text(r.whenText(times.orEmpty()), color = Garden.Lilac, fontFamily = Garden.Display, fontSize = 14.sp)
-                Text(r.title, color = if (on) Garden.Muted else Garden.Text, fontSize = 17.sp, fontWeight = FontWeight.Bold)
-                if (r.sub.isNotEmpty()) Text(r.sub, color = Garden.Muted, fontSize = 14.sp)
+                Text(r.whenText(times.orEmpty()), color = Garden.Lilac, fontFamily = Garden.Display, fontSize = TextSize.Label)
+                Text(r.title, color = if (on) Garden.Muted else Garden.Text, fontSize = TextSize.Row, fontWeight = FontWeight.Bold)
+                if (r.sub.isNotEmpty()) Text(r.sub, color = Garden.Muted, fontSize = TextSize.Label)
             }
             Chevron()
         }
@@ -159,12 +158,12 @@ internal fun CareRoutineView(store: Store, content: Content, r: CareRoutine, day
                 Tick(on)
                 Column {
                     Text(name, color = Garden.Text, fontWeight = FontWeight.Bold)
-                    if (how.isNotEmpty()) Text(how, color = Garden.Muted, fontSize = 14.sp)
+                    if (how.isNotEmpty()) Text(how, color = Garden.Muted, fontSize = TextSize.Label)
                 }
             }
         }
     })
-    if (r.note.isNotEmpty()) Text(r.note, color = Garden.Text, fontSize = 15.sp, modifier = Modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp)).background(Garden.Surface2).padding(14.dp))
+    if (r.note.isNotEmpty()) Text(r.note, color = Garden.Text, fontSize = TextSize.Note, modifier = Modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp)).background(Garden.Surface2).padding(14.dp))
     if (done) OutlinedButton(onClick = { tickCare(store, content, day, r.id, 0); onBack() }, modifier = Modifier.fillMaxWidth().heightIn(min = 52.dp)) { Text("Mark as not done") }
     else BigButton("Done") { tickCare(store, content, day, r.id, r.full); onBack() }
 }
@@ -175,17 +174,17 @@ private fun ThisWeek(store: Store, day: String) {
     Panel {
         val monday = mondayOfDay(day)
         val shift = store.shiftForWeek(monday) ?: "off"
-        Text("This week", color = Garden.Muted, fontSize = 13.sp)
+        Text("This week", color = Garden.Muted, fontSize = TextSize.Small)
         Row(Modifier.padding(top = 8.dp), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
             SHIFT_CHOICES.forEach { (id, name) ->
                 val on = shift == id
                 Text(
-                    name, textAlign = TextAlign.Center, color = if (on) Garden.Ink else Garden.Text, fontWeight = if (on) FontWeight.Bold else FontWeight.Normal, fontSize = 14.sp,
+                    name, textAlign = TextAlign.Center, color = if (on) Garden.Ink else Garden.Text, fontWeight = if (on) FontWeight.Bold else FontWeight.Normal, fontSize = TextSize.Label,
                     modifier = Modifier.weight(1f).clip(RoundedCornerShape(12.dp)).background(if (on) Garden.Apricot else Garden.Surface2)
                         .clickable(role = Role.RadioButton) { store.setShift(monday, id) }.semantics { selected = on }.heightIn(min = 48.dp).padding(vertical = 14.dp, horizontal = 4.dp),
                 )
             }
         }
-        Text("Weeks you don't set alternate morning and evening. Work days are set on the Meal tab.", color = Garden.Muted, fontSize = 13.sp, modifier = Modifier.padding(top = 8.dp))
+        Text("Weeks you don't set alternate morning and evening. Work days are set on the Meal tab.", color = Garden.Muted, fontSize = TextSize.Small, modifier = Modifier.padding(top = 8.dp))
     }
 }

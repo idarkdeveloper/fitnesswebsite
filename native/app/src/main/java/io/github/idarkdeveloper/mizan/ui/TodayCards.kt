@@ -1,5 +1,6 @@
 package io.github.idarkdeveloper.mizan.ui
 
+import androidx.compose.ui.semantics.heading
 import androidx.compose.material.icons.outlined.ExpandMore
 import androidx.compose.ui.graphics.compositeOver
 import androidx.compose.ui.graphics.Brush
@@ -135,7 +136,7 @@ internal fun MyDayCard(store: Store, content: Content, day: String, onOpen: () -
                         drawCircle(track, (size.minDimension - w) / 2, style = Stroke(w))
                         if (grown > 0f) drawArc(fill, -90f, 3.6f * grown, false, Offset(w / 2, w / 2), Size(size.width - w, size.height - w), style = Stroke(w, cap = StrokeCap.Round))
                     }
-                    Text("$pct%", color = Garden.Text, fontWeight = FontWeight.Bold, fontSize = 13.sp, modifier = Modifier.popOnChange(pct))
+                    Text("$pct%", color = Garden.Text, fontWeight = FontWeight.Bold, fontSize = TextSize.Small, modifier = Modifier.popOnChange(pct))
                 }
                 Column(Modifier.weight(1f)) {
                     Text("My day", style = MaterialTheme.typography.titleMedium, color = Garden.Text)
@@ -182,9 +183,9 @@ internal fun WorkoutCard(store: Store, content: Content, day: String, today: Str
     Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(24.dp)).background(Brush.linearGradient(feature))) {
         @Composable fun head(title: String, sub: String) = Row(verticalAlignment = Alignment.CenterVertically) {
             Column(Modifier.weight(1f)) {
-                Text(eyebrow.uppercase(Locale.UK), color = ink, fontWeight = FontWeight.Bold, fontSize = 12.sp, letterSpacing = 1.4.sp)
-                Text(title, style = MaterialTheme.typography.headlineSmall, color = ink, modifier = Modifier.padding(top = 2.dp))
-                Text(sub, color = soft, fontSize = 14.sp)
+                Text(eyebrow.uppercase(Locale.UK), color = ink, fontWeight = FontWeight.Bold, fontSize = TextSize.Tiny, letterSpacing = 1.4.sp)
+                Text(title, style = MaterialTheme.typography.headlineSmall, color = ink, modifier = Modifier.semantics { heading() }.padding(top = 2.dp))
+                Text(sub, color = soft, fontSize = TextSize.Label)
             }
             Box(Modifier.size(48.dp).clip(CircleShape).background(fill).border(1.5.dp, line, CircleShape).clickable(role = Role.Button, onClick = onRoutine)
                 .semantics { contentDescription = "Adjust routine (${t.plan.name})" }, contentAlignment = Alignment.Center) {
@@ -209,7 +210,7 @@ internal fun WorkoutCard(store: Store, content: Content, day: String, today: Str
             Row(Modifier.align(Alignment.BottomStart).padding(12.dp).clip(RoundedCornerShape(50)).background(Color(0xD10E1116)).heightIn(min = 32.dp).padding(horizontal = 12.dp),
                 verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                 Icon(Sym.Timer, contentDescription = null, tint = Color(0xFFF2F4F7), modifier = Modifier.size(16.dp))
-                Text("about ${t.minutes(session)} min", color = Color(0xFFF2F4F7), fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
+                Text("about ${t.minutes(session)} min", color = Color(0xFFF2F4F7), fontSize = TextSize.Small, fontWeight = FontWeight.SemiBold)
             }
         }
         Column(Modifier.padding(16.dp)) {
@@ -224,7 +225,7 @@ internal fun WorkoutCard(store: Store, content: Content, day: String, today: Str
             Button(onClick = onStart, enabled = done || !future, modifier = Modifier.padding(top = 16.dp).fillMaxWidth().heightIn(min = 56.dp),
                 colors = ButtonDefaults.buttonColors(containerColor = ink, contentColor = ctaInk, disabledContainerColor = Color.White.copy(alpha = 0.5f), disabledContentColor = ctaInk)) {
                 Icon(Sym.Play, contentDescription = null, modifier = Modifier.size(22.dp))
-                Text(if (done) "Train again" else if (future) "Upcoming" else "Start workout", fontWeight = FontWeight.Bold, fontSize = 17.sp, modifier = Modifier.padding(start = 8.dp))
+                Text(if (done) "Train again" else if (future) "Upcoming" else "Start workout", fontWeight = FontWeight.Bold, fontSize = TextSize.Row, modifier = Modifier.padding(start = 8.dp))
             }
             Row(Modifier.padding(top = 4.dp).fillMaxWidth().heightIn(min = 48.dp).clickable(role = Role.Button) { all = !all }, verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 Icon(if (all) Icons.Outlined.ExpandMore else Sym.Next, contentDescription = null, tint = ink, modifier = Modifier.size(18.dp))
@@ -240,7 +241,7 @@ internal fun WorkoutCard(store: Store, content: Content, day: String, today: Str
                         Photo(content, listOf(s.id, l.id, l.steps[0].id), Modifier.width(56.dp).height(40.dp))
                         Column(Modifier.weight(1f)) {
                             Text(s.name, color = ink)
-                            Text("${l.name} · ${if (t.isMastered(s)) "Mastered" else "Level $level"} · $n × $target${if (s.hold) " s" else ""}", color = soft, fontSize = 13.sp)
+                            Text("${l.name} · ${if (t.isMastered(s)) "Mastered" else "Level $level"} · $n × $target${if (s.hold) " s" else ""}", color = soft, fontSize = TextSize.Small)
                         }
                         Row(Modifier.clearAndSetSemantics { }, horizontalArrangement = Arrangement.spacedBy(3.dp)) {
                             (0..2).forEach { i ->
@@ -277,8 +278,8 @@ internal fun WeekStrip(training: Training, today: String, selected: String, onPi
                     .heightIn(min = 64.dp).padding(vertical = 8.dp),
                 horizontalAlignment = Alignment.CenterHorizontally,
             ) {
-                Text(d.dayOfWeek.getDisplayName(TextStyle.SHORT, Locale.UK), color = if (isToday) Garden.Apricot else Garden.Muted, fontSize = 12.sp, maxLines = 1)
-                Text(d.dayOfMonth.toString(), color = if (trains && !isToday) Garden.Apricot else Garden.Text, fontFamily = Garden.Display, fontSize = 17.sp)
+                Text(d.dayOfWeek.getDisplayName(TextStyle.SHORT, Locale.UK), color = if (isToday) Garden.Apricot else Garden.Muted, fontSize = TextSize.Tiny, maxLines = 1)
+                Text(d.dayOfMonth.toString(), color = if (trains && !isToday) Garden.Apricot else Garden.Text, fontFamily = Garden.Display, fontSize = TextSize.Row)
                 Box(Modifier.height(16.dp), contentAlignment = Alignment.Center) {
                     if (did) Icon(Sym.Check, contentDescription = null, tint = Garden.Leaf, modifier = Modifier.size(14.dp))
                     else if (trains && k >= today) Icon(Sym.Dumbbell, contentDescription = null, tint = Garden.Apricot, modifier = Modifier.size(14.dp))
@@ -307,7 +308,7 @@ internal fun PlanCard(store: Store, g: GoalPlan, today: String, onOpen: () -> Un
     val eyebrow = if (wk > 0) "Week $w of ${g.weeks} · ${ph.name}${if (w == g.recovery) " · recovery" else ""}" else "${g.weeks}-week plan"
     Panel(onClick = onOpen, label = "${g.weeks}-week plan, ${if (wk > 0) "week $w of ${g.weeks}, ${ph.name}" else "starts ${LocalDate.parse(g.start).format(DAY_MONTH)}"}. This week's target ${one(target)} kilograms. Open the plan") {
         Row(verticalAlignment = Alignment.CenterVertically) {
-            Text(eyebrow, color = Garden.Apricot, fontWeight = FontWeight.Bold, fontSize = 13.sp, modifier = Modifier.weight(1f))
+            Text(eyebrow, color = Garden.Apricot, fontWeight = FontWeight.Bold, fontSize = TextSize.Small, modifier = Modifier.weight(1f))
             Chevron()
         }
         Row(verticalAlignment = Alignment.Bottom) {
@@ -315,8 +316,8 @@ internal fun PlanCard(store: Store, g: GoalPlan, today: String, onOpen: () -> Un
             Text("  ${if (wk > 0) "kg target by Sunday" else "kg, week 1 target"}", color = Garden.Text, fontWeight = FontWeight.Bold, modifier = Modifier.padding(bottom = 6.dp))
         }
         Box(Modifier.padding(vertical = 8.dp)) { Bar((wk - 1).coerceAtLeast(0) / g.weeks.toFloat(), Garden.Apricot) }
-        if (wk == 0) Text("${if (LocalDate.parse(today).plusDays(1).toString() == g.start) "Starts tomorrow" else "Starts ${shortDate(g.start)}"} · rest today", color = Garden.Text, fontSize = 14.sp)
-        Text("${if (wk > 0) "" else "From then: "}${thousands(ph.steps)} steps a day · ${if (g.trainingDays.isEmpty()) "" else "strength ${planDays(g)} · "}${ph.cardio.firstOrNull().orEmpty().replace(Regex("^Sunday: "), "Sun ").removeSuffix(".")}", color = Garden.Muted, fontSize = 14.sp)
+        if (wk == 0) Text("${if (LocalDate.parse(today).plusDays(1).toString() == g.start) "Starts tomorrow" else "Starts ${shortDate(g.start)}"} · rest today", color = Garden.Text, fontSize = TextSize.Label)
+        Text("${if (wk > 0) "" else "From then: "}${thousands(ph.steps)} steps a day · ${if (g.trainingDays.isEmpty()) "" else "strength ${planDays(g)} · "}${ph.cardio.firstOrNull().orEmpty().replace(Regex("^Sunday: "), "Sun ").removeSuffix(".")}", color = Garden.Muted, fontSize = TextSize.Label)
         if (now != null) Text("Now ${one(now)} kg" + if (wk > 0) " · ${if (now <= target + 0.3f) "on track" else "${one(now - target)} kg above"}" else "", color = Garden.Text, fontWeight = FontWeight.Bold, modifier = Modifier.padding(top = 6.dp))
     }
 }
@@ -346,7 +347,7 @@ internal fun PlanPage(store: Store, content: Content, today: String, back: () ->
             }
         }
     })
-    Text("Weight targets are for the end of each week. Read your 7-day average, not single days. If the average stalls for 3 weeks, walk an extra 2,000 steps a day before cutting food. Check with your doctor before the interval weeks if you have heart, blood pressure or joint problems.", color = Garden.Muted, fontSize = 13.sp)
+    Text("Weight targets are for the end of each week. Read your 7-day average, not single days. If the average stalls for 3 weeks, walk an extra 2,000 steps a day before cutting food. Check with your doctor before the interval weeks if you have heart, blood pressure or joint problems.", color = Garden.Muted, fontSize = TextSize.Small)
     OutlinedButton(onClick = onRoutine, modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)) { Text("Strength routine: ${content.training(store).plan.name}") }
 }
 

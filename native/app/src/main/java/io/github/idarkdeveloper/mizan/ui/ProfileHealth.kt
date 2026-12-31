@@ -31,7 +31,6 @@ import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import androidx.health.connect.client.HealthConnectClient
 import androidx.health.connect.client.PermissionController
 import androidx.lifecycle.Lifecycle
@@ -143,7 +142,7 @@ internal fun HealthView(
             "1. Tap Connect and allow the data types in the Health Connect screen.\n" +
                 "2. In Samsung Health: Settings → Health Connect, and allow Samsung Health to share Steps, Sleep, Weight and Exercise.\n" +
                 "3. Values you type in yourself are never overwritten.",
-            color = Garden.Muted, fontSize = 14.sp,
+            color = Garden.Muted, fontSize = TextSize.Label,
         )
         TextButton(onClick = onPrivacy, modifier = Modifier.heightIn(min = 48.dp)) { Text("How Mizan uses this data") }
         return
@@ -160,14 +159,14 @@ internal fun HealthView(
         Row(verticalAlignment = Alignment.CenterVertically) {
             Column(Modifier.weight(1f)) {
                 Text(if (nothingAllowed) "Not allowed" else "Connected", color = Garden.Text, fontWeight = FontWeight.Bold)
-                Text("Health Connect · synced ${healthAgo(last)}", color = Garden.Muted, fontSize = 14.sp)
+                Text("Health Connect · synced ${healthAgo(last)}", color = Garden.Muted, fontSize = TextSize.Label)
             }
             Text(if (attention) "Needs attention" else "✓ On", color = if (attention) Garden.Warn else Garden.Leaf, fontWeight = FontWeight.Bold)
         }
-        if (nothingAllowed) Text("Mizan has no permission in Health Connect, so nothing fills in. Tap Allow missing data, or Health Connect permissions.", color = Garden.Muted, fontSize = 14.sp, modifier = Modifier.padding(top = 8.dp))
-        if (error.isNotEmpty()) Text("Could not read: $error", color = Garden.Warn, fontSize = 14.sp, modifier = Modifier.padding(top = 8.dp))
+        if (nothingAllowed) Text("Mizan has no permission in Health Connect, so nothing fills in. Tap Allow missing data, or Health Connect permissions.", color = Garden.Muted, fontSize = TextSize.Label, modifier = Modifier.padding(top = 8.dp))
+        if (error.isNotEmpty()) Text("Could not read: $error", color = Garden.Warn, fontSize = TextSize.Label, modifier = Modifier.padding(top = 8.dp))
     }
-    Text("Steps, sleep, weight and body fat for the last 14 days fill in automatically when you open Mizan. Anything you type in yourself stays as you wrote it.", color = Garden.Muted, fontSize = 14.sp)
+    Text("Steps, sleep, weight and body fat for the last 14 days fill in automatically when you open Mizan. Anything you type in yourself stays as you wrote it.", color = Garden.Muted, fontSize = TextSize.Label)
 
     if (kinds != null) {
         GroupLabel("Today, from the last read")
@@ -175,15 +174,15 @@ internal fun HealthView(
     }
     SleepStatus(state, denied, onConnect)
     FatStatus(state, denied, onConnect)
-    store.watchText(todayKey()).takeIf { it.isNotEmpty() }?.let { Text("Today from your watch: $it.", color = Garden.Text, fontSize = 14.sp) }
+    store.watchText(todayKey()).takeIf { it.isNotEmpty() }?.let { Text("Today from your watch: $it.", color = Garden.Text, fontSize = TextSize.Label) }
 
     BigButton(if (busy) "Reading Health Connect…" else "Sync now") { if (!busy) onSync() }
     if (denied.isNotEmpty()) {
         OutlinedButton(onClick = onConnect, modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)) { Text("Allow missing data") }
-        Text("Not allowed yet: ${HealthKind.entries.filter { it.type in denied }.joinToString(", ") { it.label.lowercase() }}. If nothing opens, allow them under Health Connect permissions.", color = Garden.Muted, fontSize = 13.sp)
+        Text("Not allowed yet: ${HealthKind.entries.filter { it.type in denied }.joinToString(", ") { it.label.lowercase() }}. If nothing opens, allow them under Health Connect permissions.", color = Garden.Muted, fontSize = TextSize.Small)
     }
     OutlinedButton(onClick = onSettings, modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)) { Text("Health Connect permissions") }
-    Text(MISSING, color = Garden.Muted, fontSize = 13.sp)
+    Text(MISSING, color = Garden.Muted, fontSize = TextSize.Small)
     TextButton(onClick = onStop, modifier = Modifier.heightIn(min = 48.dp)) { Text("Stop using Health Connect") }
 }
 
@@ -208,7 +207,7 @@ private fun clock(iso: String) = runCatching { CLOCK.format(Instant.parse(iso).a
 @Composable
 private fun Notice(title: String, text: String, button: String? = null, onClick: () -> Unit = {}) = Panel {
     Text(title, color = Garden.Text, fontWeight = FontWeight.Bold)
-    Text(text, color = Garden.Muted, fontSize = 14.sp, modifier = Modifier.padding(top = 4.dp))
+    Text(text, color = Garden.Muted, fontSize = TextSize.Label, modifier = Modifier.padding(top = 4.dp))
     if (button != null) OutlinedButton(onClick = onClick, modifier = Modifier.fillMaxWidth().padding(top = 10.dp).heightIn(min = 48.dp)) { Text(button) }
 }
 
@@ -222,7 +221,7 @@ private fun SleepStatus(state: JSONObject, denied: Set<String>, allow: () -> Uni
         last != null -> {
             val end = last.optString("end"); val mins = last.optInt("mins")
             val day = runCatching { shortDate(LocalDate.ofInstant(Instant.parse(end), ZoneId.systemDefault()).toString()) }.getOrDefault("")
-            Text("Last sleep read: $day, ${clock(last.optString("start"))}–${clock(end)}, ${mins / 60}h ${"%02d".format(mins % 60)}m asleep. It counts on the day you wake up.", color = Garden.Text, fontSize = 14.sp)
+            Text("Last sleep read: $day, ${clock(last.optString("start"))}–${clock(end)}, ${mins / 60}h ${"%02d".format(mins % 60)}m asleep. It counts on the day you wake up.", color = Garden.Text, fontSize = TextSize.Label)
         }
         state.optString("last").isNotEmpty() -> Notice(
             "Sleep: nothing in Health Connect",
@@ -239,7 +238,7 @@ private fun FatStatus(state: JSONObject, denied: Set<String>, allow: () -> Unit)
     val last = state.optString("fatLast")
     when {
         "bodyFat" in denied -> Notice("Body fat: not allowed", "Allow it and the body fat % your smart scale's app saves to Health Connect fills in by itself. Muscle and visceral fat are not in Health Connect, so those stay typed in.", "Allow body fat", allow)
-        last.isNotEmpty() -> Text("Last body fat read: ${shortDate(last)}.", color = Garden.Text, fontSize = 14.sp)
-        state.optString("last").isNotEmpty() -> Text("Body fat: nothing in Health Connect from the last 14 days. It only arrives if your scale's app shares body fat with Health Connect.", color = Garden.Text, fontSize = 14.sp, style = MaterialTheme.typography.bodyMedium)
+        last.isNotEmpty() -> Text("Last body fat read: ${shortDate(last)}.", color = Garden.Text, fontSize = TextSize.Label)
+        state.optString("last").isNotEmpty() -> Text("Body fat: nothing in Health Connect from the last 14 days. It only arrives if your scale's app shares body fat with Health Connect.", color = Garden.Text, fontSize = TextSize.Label, style = MaterialTheme.typography.bodyMedium)
     }
 }

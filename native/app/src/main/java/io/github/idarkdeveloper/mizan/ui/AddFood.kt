@@ -40,7 +40,6 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import io.github.idarkdeveloper.mizan.data.CameraScan
 import io.github.idarkdeveloper.mizan.data.Content
 import io.github.idarkdeveloper.mizan.data.HalalRules
@@ -131,8 +130,8 @@ internal fun AddFoodScreen(store: Store, content: Content, day: String, scanned:
 
     if (food != null) Panel(Modifier.bringIntoViewRequester(panel)) {
         val kcal = food.optDouble("kcal", 0.0)
-        Text(food.str("name"), color = Garden.Text, fontWeight = FontWeight.Bold, fontSize = 18.sp)
-        Text("${thousands(kcal)} kcal" + (protein(food)?.let { " · ${thousands(it)} g protein" } ?: "") + nutLine(food) + " each", color = Garden.Muted, fontSize = 14.sp)
+        Text(food.str("name"), color = Garden.Text, fontWeight = FontWeight.Bold, fontSize = TextSize.Lead)
+        Text("${thousands(kcal)} kcal" + (protein(food)?.let { " · ${thousands(it)} g protein" } ?: "") + nutLine(food) + " each", color = Garden.Muted, fontSize = TextSize.Label)
         if (editing) {
             val id = pick!!.drop(2)
             var name by remember(id) { mutableStateOf(food.str("name")) }
@@ -158,8 +157,8 @@ internal fun AddFoodScreen(store: Store, content: Content, day: String, scanned:
                 Text("× ${plain(qty)}", color = Garden.Text, fontWeight = FontWeight.Bold)
                 OutlinedButton(onClick = { qty = minOf(10.0, qty + 0.5) }, modifier = Modifier.heightIn(min = 48.dp).semantics { contentDescription = "More servings" }) { Text("+") }
                 Column(Modifier.weight(1f), horizontalAlignment = Alignment.End) {
-                    Text("${thousands(kcal * qty)} kcal", color = Garden.Text, fontWeight = FontWeight.Bold, fontSize = 18.sp)
-                    protein(food)?.let { Text("${thousands(it * qty)} g protein", color = Garden.Muted, fontSize = 14.sp) }
+                    Text("${thousands(kcal * qty)} kcal", color = Garden.Text, fontWeight = FontWeight.Bold, fontSize = TextSize.Lead)
+                    protein(food)?.let { Text("${thousands(it * qty)} g protein", color = Garden.Muted, fontSize = TextSize.Label) }
                 }
             }
             BigButton("Add to ${onDay(day)}") {
@@ -206,7 +205,7 @@ internal fun AddFoodScreen(store: Store, content: Content, day: String, scanned:
     Chips { listOf("Small" to 400, "Normal" to 700, "Big" to 1000).forEach { (n, k) -> Chip("$n · ${thousands(k)} kcal") { logFood(store, day, "$n meal", k.toDouble(), null, null); back() } } }
 
     OtherFood(store, day, scanned, back)
-    Text("Rough is fine. A rough number logged every day beats an exact one logged sometimes.", color = Garden.Muted, fontSize = 14.sp)
+    Text("Rough is fine. A rough number logged every day beats an exact one logged sometimes.", color = Garden.Muted, fontSize = TextSize.Label)
 }
 
 /** "Other food": a name and the values from the label, per serving or per 100 g. */
@@ -241,7 +240,7 @@ private fun OtherFood(store: Store, day: String, scanned: Product?, back: () -> 
         if (per100) Input(grams, "You ate (g)", true) { grams = it }
         Input(kcal, "Calories (kcal)", true) { kcal = it }
         Input(prot, "Protein · Eiweiß (g)", true) { prot = it }
-        Text("Optional, from the nutrition label (Nährwerte):", color = Garden.Muted, fontSize = 14.sp, modifier = Modifier.padding(top = 10.dp))
+        Text("Optional, from the nutrition label (Nährwerte):", color = Garden.Muted, fontSize = TextSize.Label, modifier = Modifier.padding(top = 10.dp))
         listOf("fat" to "Fat · Fett", "sat" to "of which saturates", "carbs" to "Carbs · Kohlenhydrate", "sugar" to "of which sugar · Zucker", "salt" to "Salt · Salz").forEach { (k, l) ->
             val s = label.getValue(k)
             Input(s.value, "$l (g)", true) { s.value = it }
@@ -304,7 +303,7 @@ internal fun BarcodeScreen(content: Content, back: () -> Unit, onFound: (Product
         singleLine = true, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number))
     Button(enabled = !busy, modifier = Modifier.fillMaxWidth().heightIn(min = 52.dp), onClick = ::lookUp) { Text("Look up", fontWeight = FontWeight.Bold) }
     if (message.isNotEmpty()) Text(message, color = Garden.Text)
-    Text("Product data comes from Open Food Facts, a free, open database; check it against the label. Only the barcode number is sent.", color = Garden.Muted, fontSize = 14.sp)
+    Text("Product data comes from Open Food Facts, a free, open database; check it against the label. Only the barcode number is sent.", color = Garden.Muted, fontSize = TextSize.Label)
 }
 
 /** "Scan with the camera": Google's scanner screen; [onMessage] says why when there is no number. */

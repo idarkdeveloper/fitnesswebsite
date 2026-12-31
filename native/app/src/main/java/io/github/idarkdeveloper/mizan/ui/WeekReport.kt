@@ -1,5 +1,6 @@
 package io.github.idarkdeveloper.mizan.ui
 
+import androidx.compose.ui.semantics.heading
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.layout.Arrangement
@@ -35,7 +36,6 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import io.github.idarkdeveloper.mizan.data.Content
 import io.github.idarkdeveloper.mizan.data.Store
 import io.github.idarkdeveloper.mizan.data.Training
@@ -67,7 +67,7 @@ internal fun SmallBars(values: List<Double?>, goal: Double?, labels: List<String
             }
         }
         Row(Modifier.padding(top = 4.dp).clearAndSetSemantics { }, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            labels.forEach { Text(it, color = Garden.Muted, fontSize = 11.sp, textAlign = TextAlign.Center, maxLines = 1, softWrap = false, overflow = TextOverflow.Visible, modifier = Modifier.weight(1f)) }
+            labels.forEach { Text(it, color = Garden.Muted, fontSize = TextSize.Micro, textAlign = TextAlign.Center, maxLines = 1, softWrap = false, overflow = TextOverflow.Visible, modifier = Modifier.weight(1f)) }
         }
     }
 }
@@ -77,10 +77,10 @@ internal fun SmallBars(values: List<Double?>, goal: Double?, labels: List<String
 internal fun FigureCard(title: String, big: String, sub: String, extra: @Composable () -> Unit = {}) {
     Panel {
         Row(Modifier.fillMaxWidth().semantics(mergeDescendants = true) { }, verticalAlignment = Alignment.CenterVertically) {
-            Text(title, style = MaterialTheme.typography.titleMedium, color = Garden.Text, modifier = Modifier.weight(1f))
+            Text(title, style = MaterialTheme.typography.titleMedium, color = Garden.Text, modifier = Modifier.semantics { heading() }.weight(1f))
             Text(big, style = MaterialTheme.typography.headlineSmall, color = Garden.Text)
         }
-        Text(sub, color = Garden.Muted, fontSize = 14.sp, modifier = Modifier.padding(top = 4.dp))
+        Text(sub, color = Garden.Muted, fontSize = TextSize.Label, modifier = Modifier.padding(top = 4.dp))
         extra()
     }
 }
@@ -110,7 +110,7 @@ internal fun WeekReportScreen(store: Store, content: Content, today: String, bac
                 IconButton(onClick = { off-- }) { Icon(Sym.Back, "Week before", tint = Garden.Text) }
                 Column(Modifier.weight(1f), horizontalAlignment = Alignment.CenterHorizontally) {
                     Text(r.range, color = Garden.Text, fontWeight = FontWeight.Bold)
-                    Text(r.rangeNote, color = Garden.Muted, fontSize = 13.sp)
+                    Text(r.rangeNote, color = Garden.Muted, fontSize = TextSize.Small)
                 }
                 IconButton(onClick = { off++ }, enabled = off < 0) { Icon(Sym.Next, "Week after", tint = if (off < 0) Garden.Text else Garden.Border) }
             }
@@ -120,7 +120,7 @@ internal fun WeekReportScreen(store: Store, content: Content, today: String, bac
             BigButton("Open daily log") { log = true }
         } else {
             Panel {
-                Text(r.focusTitle, style = MaterialTheme.typography.titleMedium, color = Garden.Apricot)
+                Text(r.focusTitle, style = MaterialTheme.typography.titleMedium, color = Garden.Apricot, modifier = Modifier.semantics { heading() })
                 Text(r.focusText, color = Garden.Text, modifier = Modifier.padding(top = 4.dp))
             }
             r.cards.forEach { c ->

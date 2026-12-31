@@ -1,5 +1,10 @@
 package io.github.idarkdeveloper.mizan.ui
 
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.background
+import androidx.compose.ui.graphics.ImageBitmap
+import androidx.compose.runtime.produceState
+import androidx.compose.ui.semantics.heading
 import android.app.Activity
 import android.app.DatePickerDialog
 import android.content.Context
@@ -52,7 +57,6 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import androidx.core.content.FileProvider
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
@@ -86,9 +90,14 @@ private fun weightOn(store: Store, day: String): String =
 
 @Composable
 private fun Picture(file: File, description: String, modifier: Modifier, scale: ContentScale = ContentScale.Crop, sample: Int = 1) {
-    val picture = remember(file.path, sample) { BitmapFactory.decodeFile(file.path, BitmapFactory.Options().apply { inSampleSize = sample })?.asImageBitmap() }
+    // Read off the main thread, so scrolling never waits for a photo. Empty until read; null inside means unreadable.
+    val read by produceState<Result<ImageBitmap?>?>(null, file.path, sample) {
+        value = withContext(Dispatchers.IO) { runCatching { BitmapFactory.decodeFile(file.path, BitmapFactory.Options().apply { inSampleSize = sample })?.asImageBitmap() } }
+    }
+    val picture = read?.getOrNull()
     val m = modifier.clip(RoundedCornerShape(14.dp))
     if (picture != null) Image(picture, description, m, contentScale = scale)
+    else if (read == null) Box(m.background(Garden.Surface2).semantics { if (description.isNotEmpty()) contentDescription = description })
     else Text("Picture unreadable", color = Garden.Muted, modifier = m)
 }
 
@@ -148,7 +157,7 @@ internal fun PhotosScreen(store: Store, back: () -> Unit) {
     val mine = all.filter { it.pose == pose }
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).pagePadding(), verticalArrangement = Arrangement.spacedBy(14.dp)) {
         ScreenHeader("Progress photos", "Only on this device. Never uploaded, synced or part of a backup.", back, "Progress photos")
-        Text(if (lockable) "Locked with your fingerprint. Screenshots of this page are blocked." else "Screenshots of this page are blocked. Set a screen lock on your phone to lock the page with your fingerprint.", color = Garden.Muted, fontSize = 14.sp)
+        Text(if (lockable) "Locked with your fingerprint. Screenshots of this page are blocked." else "Screenshots of this page are blocked. Set a screen lock on your phone to lock the page with your fingerprint.", color = Garden.Muted, fontSize = TextSize.Label)
         SlidingSegmented(POSES.map { it.second }, POSES.indexOfFirst { it.first == pose }) { pose = POSES[it].first; pickA = ""; pickB = "" }
         BigButton("Take a $pose photo") {
             runCatching {
@@ -171,8 +180,8 @@ internal fun PhotosScreen(store: Store, back: () -> Unit) {
                 listOf("Before" to a, "After" to b).forEach { (word, s) ->
                     Column(Modifier.weight(1f)) {
                         Picture(photos.file(s), "$word, ${label(s.day)}", Modifier.fillMaxWidth().aspectRatio(3f / 4f), sample = 2)
-                        Text(word, color = Garden.Text, fontWeight = FontWeight.Bold, fontSize = 14.sp, modifier = Modifier.padding(top = 6.dp))
-                        Text(label(s.day) + weightOn(store, s.day).let { if (it.isEmpty()) "" else " · $it" }, color = Garden.Muted, fontSize = 14.sp)
+                        Text(word, color = Garden.Text, fontWeight = FontWeight.Bold, fontSize = TextSize.Label, modifier = Modifier.padding(top = 6.dp))
+                        Text(label(s.day) + weightOn(store, s.day).let { if (it.isEmpty()) "" else " · $it" }, color = Garden.Muted, fontSize = TextSize.Label)
                     }
                 }
             }
@@ -186,7 +195,7 @@ internal fun PhotosScreen(store: Store, back: () -> Unit) {
                         horizontalAlignment = Alignment.CenterHorizontally,
                     ) {
                         Picture(photos.file(s), "", Modifier.fillMaxWidth().aspectRatio(3f / 4f), sample = 4)
-                        Text(label(s.day), color = Garden.Muted, fontSize = 12.sp, textAlign = TextAlign.Center, modifier = Modifier.padding(top = 4.dp))
+                        Text(label(s.day), color = Garden.Muted, fontSize = TextSize.Tiny, textAlign = TextAlign.Center, modifier = Modifier.padding(top = 4.dp))
                     }
                 }
                 repeat(3 - row.size) { Spacer(Modifier.weight(1f)) }
@@ -211,7 +220,7 @@ private fun PhotosLocked(back: () -> Unit, unlock: () -> Unit) {
         Panel {
             Column(Modifier.fillMaxWidth().padding(vertical = 16.dp), horizontalAlignment = Alignment.CenterHorizontally) {
                 Icon(Sym.Lock, contentDescription = null, tint = Garden.Apricot, modifier = Modifier.size(44.dp))
-                Text("Your photos are locked", style = MaterialTheme.typography.titleLarge, color = Garden.Text, textAlign = TextAlign.Center, modifier = Modifier.padding(top = 12.dp))
+                Text("Your photos are locked", style = MaterialTheme.typography.titleLarge, color = Garden.Text, textAlign = TextAlign.Center, modifier = Modifier.semantics { heading() }.padding(top = 12.dp))
                 Text("Open them with your fingerprint, face or phone PIN.", color = Garden.Muted, textAlign = TextAlign.Center, modifier = Modifier.padding(top = 4.dp, bottom = 16.dp))
                 BigButton("Unlock", unlock)
             }
@@ -242,7 +251,7 @@ private fun PhotoView(store: Store, shot: Photos.Shot, many: Boolean, before: ()
         }
         if (!confirm) OutlinedButton(onClick = { confirm = true }, modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)) { Text("Delete photo") }
         else Panel {
-            Text("Delete this photo?", style = MaterialTheme.typography.titleMedium, color = Garden.Text)
+            Text("Delete this photo?", style = MaterialTheme.typography.titleMedium, color = Garden.Text, modifier = Modifier.semantics { heading() })
             Text("It is only on this device, so it cannot be brought back.", color = Garden.Muted, modifier = Modifier.padding(top = 4.dp))
             OutlinedButton(onClick = { confirm = false }, modifier = Modifier.fillMaxWidth().padding(top = 10.dp).heightIn(min = 48.dp)) { Text("Keep it") }
             Button(onClick = { store.photos.delete(shot.id); close(); Toasts.show("Photo deleted") }, colors = dangerButtonColors(), modifier = Modifier.fillMaxWidth().padding(top = 8.dp).heightIn(min = 48.dp)) { Text("Delete photo") }

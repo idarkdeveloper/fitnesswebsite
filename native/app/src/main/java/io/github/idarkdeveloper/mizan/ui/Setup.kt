@@ -38,7 +38,6 @@ import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import io.github.idarkdeveloper.mizan.data.Cloud
 import io.github.idarkdeveloper.mizan.data.Content
 import io.github.idarkdeveloper.mizan.data.Store
@@ -228,7 +227,7 @@ internal fun SetupScreen(store: Store, content: Content, open: (String?) -> Unit
                     Panel {
                         Row(Modifier.fillMaxWidth().heightIn(min = 48.dp).toggleable(value = pray, role = Role.Checkbox) { pray = it }, verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                             Checkbox(checked = pray, onCheckedChange = null)
-                            Column { Text("Show prayer times", color = Garden.Text); Text("You choose your city at the end.", color = Garden.Muted, fontSize = 14.sp) }
+                            Column { Text("Show prayer times", color = Garden.Text); Text("You choose your city at the end.", color = Garden.Muted, fontSize = TextSize.Label) }
                         }
                     }
                 }
@@ -278,7 +277,7 @@ private fun Options(question: String, list: List<Triple<String, String, String>>
         Row(Modifier.fillMaxWidth().selectable(selected = id == chosen, role = Role.RadioButton) { pick(id) }.heightIn(min = 56.dp).padding(horizontal = 16.dp, vertical = 10.dp),
             verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
             Tick(id == chosen)
-            Column(Modifier.weight(1f)) { Text(title, color = Garden.Text); if (sub.isNotEmpty()) Text(sub, color = Garden.Muted, fontSize = 14.sp) }
+            Column(Modifier.weight(1f)) { Text(title, color = Garden.Text); if (sub.isNotEmpty()) Text(sub, color = Garden.Muted, fontSize = TextSize.Label) }
         }
     } })
 }

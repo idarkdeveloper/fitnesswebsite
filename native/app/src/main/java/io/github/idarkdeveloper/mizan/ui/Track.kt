@@ -1,5 +1,6 @@
 package io.github.idarkdeveloper.mizan.ui
 
+import androidx.compose.ui.semantics.heading
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
@@ -53,7 +54,6 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import io.github.idarkdeveloper.mizan.data.BodyFields
 import io.github.idarkdeveloper.mizan.data.CompField
 import io.github.idarkdeveloper.mizan.data.Content
@@ -131,8 +131,8 @@ internal fun TrackScreen(store: Store, content: Content, start: String, close: (
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     IconButton(onClick = { picked = back(day, 1) }) { Icon(Sym.Back, contentDescription = "Previous day", tint = Garden.Text) }
                     Column(Modifier.weight(1f), horizontalAlignment = Alignment.CenterHorizontally) {
-                        Text(if (day == today) "Today" else shortDate(day), color = Garden.Text, fontWeight = FontWeight.Bold, fontSize = 17.sp)
-                        if (day == today) Text(shortDate(day), color = Garden.Muted, fontSize = 14.sp)
+                        Text(if (day == today) "Today" else shortDate(day), color = Garden.Text, fontWeight = FontWeight.Bold, fontSize = TextSize.Row)
+                        if (day == today) Text(shortDate(day), color = Garden.Muted, fontSize = TextSize.Label)
                         else TextButton(onClick = { picked = null }) { Text("Back to today") }
                     }
                     IconButton(enabled = day < today, onClick = { picked = back(day, -1).takeIf { it < today } }) {
@@ -142,7 +142,7 @@ internal fun TrackScreen(store: Store, content: Content, start: String, close: (
             }
             val p = store.hp()
             if (p.str("sex").isEmpty() || p.optDouble("age", 0.0) == 0.0 || p.optDouble("height", 0.0) == 0.0) Panel {
-                Text("Set your targets", style = MaterialTheme.typography.titleMedium, color = Garden.Text)
+                Text("Set your targets", style = MaterialTheme.typography.titleMedium, color = Garden.Text, modifier = Modifier.semantics { heading() })
                 Text("Add your age, height and goal weight, and Mizan works out a daily calorie and protein target for you.", color = Garden.Muted, modifier = Modifier.padding(vertical = 8.dp))
                 OutlinedButton(onClick = { open("targets") }, modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)) { Text("Set up targets") }
             }
@@ -161,7 +161,7 @@ internal fun TrackScreen(store: Store, content: Content, start: String, close: (
             Text(
                 (if (learned != null) "Your target is learned from your own logs: you burn about ${whole(learned.tdee.toFloat())} kcal a day (${learned.days} logged days, ${learned.weighIns} weigh-ins)."
                 else "Targets start from the Mifflin–St Jeor formula and adjust themselves once you've logged food and weight for 2–3 weeks.") + " Check with a doctor before big changes to your diet or exercise.",
-                color = Garden.Muted, fontSize = 13.sp,
+                color = Garden.Muted, fontSize = TextSize.Small,
             )
         }
     }
@@ -182,8 +182,8 @@ private fun FoodTab(store: Store, content: Content, day: String, open: (String) 
 private fun CardHead(title: String, sub: String = "", actions: @Composable () -> Unit) {
     Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
         Column(Modifier.weight(1f)) {
-            Text(title, style = MaterialTheme.typography.titleMedium, color = Garden.Text)
-            if (sub.isNotEmpty()) Text(sub, color = Garden.Muted, fontSize = 13.sp)
+            Text(title, style = MaterialTheme.typography.titleMedium, color = Garden.Text, modifier = Modifier.semantics { heading() })
+            if (sub.isNotEmpty()) Text(sub, color = Garden.Muted, fontSize = TextSize.Small)
         }
         actions()
     }
@@ -213,7 +213,7 @@ private fun BodyTab(store: Store, body: BodyFields, day: String, open: (String) 
         }
         val facts = listOfNotNull(avg?.let { "7-day average ${one(it)} kg" }, toGo?.let { if (it > 0.05f) "${one(it)} kg to goal" else "Goal reached" })
         if (facts.isNotEmpty()) Text(facts.joinToString(" · "), color = Garden.Text)
-        Text(weightTrend(weeklyRate(weights, d), toGo, d), color = Garden.Muted, fontSize = 14.sp, modifier = Modifier.padding(top = 6.dp))
+        Text(weightTrend(weeklyRate(weights, d), toGo, d), color = Garden.Muted, fontSize = TextSize.Label, modifier = Modifier.padding(top = 6.dp))
         WeightChart(weights, d, store.goalWeight)
         val rows = (0L..29L).map { d.minusDays(it) }.filter { it in weights }
         if (rows.size >= 2) {
@@ -231,7 +231,7 @@ private fun BodyTab(store: Store, body: BodyFields, day: String, open: (String) 
 @Composable
 private fun TableRow(a: String, b: String, c: String, head: Boolean = false) {
     Row(Modifier.fillMaxWidth().padding(vertical = 4.dp).semantics(mergeDescendants = true) {}) {
-        listOf(a, b, c).forEach { Text(it, Modifier.weight(1f), color = if (head) Garden.Muted else Garden.Text, fontSize = 14.sp, fontWeight = if (head) FontWeight.Bold else FontWeight.Normal) }
+        listOf(a, b, c).forEach { Text(it, Modifier.weight(1f), color = if (head) Garden.Muted else Garden.Text, fontSize = TextSize.Label, fontWeight = if (head) FontWeight.Bold else FontWeight.Normal) }
     }
 }
 
@@ -253,12 +253,12 @@ private fun ValueTile(label: String, value: String, unit: String, diff: Pair<Str
             .semantics(mergeDescendants = true) { if (spoken != null) contentDescription = spoken }
             .heightIn(min = 56.dp).padding(10.dp),
     ) {
-        Text(label, color = Garden.Muted, fontSize = 12.sp, maxLines = 1)
+        Text(label, color = Garden.Muted, fontSize = TextSize.Tiny, maxLines = 1)
         Row(verticalAlignment = Alignment.Bottom) {
-            Text(value, color = Garden.Text, fontWeight = FontWeight.Bold, fontSize = 17.sp, maxLines = 1)
-            if (unit.isNotEmpty() && value != "–") Text(" $unit", color = Garden.Muted, fontSize = 12.sp, maxLines = 1)
+            Text(value, color = Garden.Text, fontWeight = FontWeight.Bold, fontSize = TextSize.Row, maxLines = 1)
+            if (unit.isNotEmpty() && value != "–") Text(" $unit", color = Garden.Muted, fontSize = TextSize.Tiny, maxLines = 1)
         }
-        if (diff != null) Text(diff.first, color = if (good) Garden.Leaf else Garden.Muted, fontSize = 12.sp, maxLines = 1)
+        if (diff != null) Text(diff.first, color = if (good) Garden.Leaf else Garden.Muted, fontSize = TextSize.Tiny, maxLines = 1)
     }
 }
 
@@ -275,7 +275,7 @@ private fun CompCard(store: Store, body: BodyFields, day: String, open: (String)
             SmallButton("Log", "Log body fat and muscle") { open("comp:$day") }
         }
         if (!any) {
-            Text("Log body fat %, muscle mass and visceral fat from your smart scale. Losing fat while muscle holds steady is the goal, even in weeks the weight barely moves.", color = Garden.Muted, fontSize = 14.sp)
+            Text("Log body fat %, muscle mass and visceral fat from your smart scale. Losing fat while muscle holds steady is the goal, even in weeks the weight barely moves.", color = Garden.Muted, fontSize = TextSize.Label)
             return@Panel
         }
         val fm = store.fatMass(bf); val fm0 = store.fatMass(store.firstOf("bodyfat"))
@@ -295,7 +295,7 @@ private fun CompCard(store: Store, body: BodyFields, day: String, open: (String)
         }
         CompChart(store)
         Text((if (vi != null && vi.second > 12) "Visceral fat (around the organs) is 1–12 on most scales when healthy; it usually falls first with a steady deficit and daily walking. " else "") +
-            "Weigh in the morning, before eating or drinking, and watch the trend: the scale's estimates swing with water.", color = Garden.Muted, fontSize = 13.sp, modifier = Modifier.padding(top = 10.dp))
+            "Weigh in the morning, before eating or drinking, and watch the trend: the scale's estimates swing with water.", color = Garden.Muted, fontSize = TextSize.Small, modifier = Modifier.padding(top = 10.dp))
     }
 }
 
@@ -322,10 +322,10 @@ private fun CompChart(store: Store) {
         line(bf, fat, false)
     }
     Row(Modifier.fillMaxWidth()) {
-        Text(LocalDate.parse(bf.first().first).format(DAY_MONTH), color = Garden.Muted, fontSize = 12.sp, modifier = Modifier.weight(1f))
-        Text(LocalDate.parse(bf.last().first).format(DAY_MONTH), color = Garden.Muted, fontSize = 12.sp)
+        Text(LocalDate.parse(bf.first().first).format(DAY_MONTH), color = Garden.Muted, fontSize = TextSize.Tiny, modifier = Modifier.weight(1f))
+        Text(LocalDate.parse(bf.last().first).format(DAY_MONTH), color = Garden.Muted, fontSize = TextSize.Tiny)
     }
-    Text("Solid: body fat %" + if (mu.size > 1) " · Dashed: muscle mass" else "", color = Garden.Muted, fontSize = 13.sp)
+    Text("Solid: body fat %" + if (mu.size > 1) " · Dashed: muscle mass" else "", color = Garden.Muted, fontSize = TextSize.Small)
 }
 
 @Composable
@@ -336,7 +336,7 @@ private fun MeasureCard(store: Store, body: BodyFields, day: String, open: (Stri
             SmallButton("Trends", "Measurement trends") { open("measureHistory") }
             SmallButton("Log", "Log measurements") { open("measure:$day") }
         }
-        Text(if (any) "Latest, and change since your first entry. Tap one to update it." else "Measure every week or two, same time of day. Waist keeps going down even in weeks when the scale doesn’t. Tap a part to start.", color = Garden.Muted, fontSize = 14.sp)
+        Text(if (any) "Latest, and change since your first entry. Tap one to update it." else "Measure every week or two, same time of day. Waist keeps going down even in weeks when the scale doesn’t. Tap a part to start.", color = Garden.Muted, fontSize = TextSize.Label)
         @Composable fun tile(f: String, m: Modifier) {
             val l = store.latestOn(f, day); val label = body.labels[f] ?: f
             ValueTile(label, l?.let { one(it.second) } ?: "–", "cm", change(l, store.firstOf(f)), true, m, { open("one:$f:$day") },
@@ -392,7 +392,7 @@ private fun Ratio(store: Store, waist: Float, hips: Float) {
         }
         val height = store.hp().optDouble("height", 0.0)
         Text("Waist ÷ hip. For ${if (female) "women" else "men"}, under ${"%.2f".format(Locale.UK, r.raised)} is the healthy range (WHO)." +
-            if (height > 0) " Waist-to-height: ${"%.2f".format(Locale.UK, waist / height)}, aim for under 0.50." else "", color = Garden.Muted, fontSize = 13.sp)
+            if (height > 0) " Waist-to-height: ${"%.2f".format(Locale.UK, waist / height)}, aim for under 0.50." else "", color = Garden.Muted, fontSize = TextSize.Small)
     }
 }
 
@@ -411,9 +411,9 @@ private fun HabitsTab(store: Store, day: String, open: (String) -> Unit) {
                 Modifier.weight(1f).clip(RoundedCornerShape(18.dp)).background(Garden.Surface).clickable(role = Role.Button) { open("edit:$field:$day") }
                     .semantics(mergeDescendants = true) { contentDescription = "$title: ${if (v == null) "not logged" else text} of ${show(field, goal)}. Edit" }.padding(12.dp),
             ) {
-                Text(title, color = Garden.Lilac, fontWeight = FontWeight.Bold, fontSize = 13.sp)
+                Text(title, color = Garden.Lilac, fontWeight = FontWeight.Bold, fontSize = TextSize.Small)
                 Text(text, style = MaterialTheme.typography.titleLarge, color = Garden.Text, maxLines = 1)
-                Text("of ${show(field, goal)}", color = Garden.Muted, fontSize = 13.sp, maxLines = 1)
+                Text("of ${show(field, goal)}", color = Garden.Muted, fontSize = TextSize.Small, maxLines = 1)
                 Box(Modifier.padding(top = 8.dp)) { Bar((v ?: 0f) / goal, Garden.Lilac) }
             }
         }
@@ -448,7 +448,7 @@ private fun DateRow(day: String, onDay: (String) -> Unit) {
     val today = todayKey()
     var picking by remember { mutableStateOf(false) }
     Column {
-        Text("Date", color = Garden.Muted, fontSize = 13.sp)
+        Text("Date", color = Garden.Muted, fontSize = TextSize.Small)
         Row(verticalAlignment = Alignment.CenterVertically) {
             IconButton(onClick = { onDay(back(day, 1)) }) { Icon(Sym.Back, contentDescription = "Earlier date", tint = Garden.Text) }
             OutlinedButton(onClick = { picking = true }, modifier = Modifier.weight(1f).heightIn(min = 48.dp)) { Text(if (day == today) "Today · ${shortDate(day)}" else yearToo(day)) }
@@ -486,7 +486,7 @@ private fun EditView(store: Store, field: String, start: String, done: () -> Uni
         if (field == "sleep") {
             var hours by rememberSaveable { mutableStateOf(stored?.let { (it / 60).toInt().toString() } ?: "") }
             var minutes by rememberSaveable { mutableStateOf(stored?.let { Math.round(it % 60).toString() } ?: "") }
-            Text("How long you slept the night before ${if (day == todayKey()) "today" else shortDate(day)}, counted on the day you woke up.", color = Garden.Muted, fontSize = 14.sp)
+            Text("How long you slept the night before ${if (day == todayKey()) "today" else shortDate(day)}, counted on the day you woke up.", color = Garden.Muted, fontSize = TextSize.Label)
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 Input(hours, "Hours", true, Modifier.weight(1f)) { hours = it; error = "" }
                 Input(minutes, "Minutes", true, Modifier.weight(1f)) { minutes = it; error = "" }
@@ -504,7 +504,7 @@ private fun EditView(store: Store, field: String, start: String, done: () -> Uni
             val prefill = (stored ?: if (field == "weight") store.latestOn("weight", day)?.second else null)?.let { if (field == "weight") one(it) else Math.round(it).toString() } ?: ""
             var text by rememberSaveable { mutableStateOf(prefill) }
             Input(text, "${if (field == "weight") "Weight (kg)" else title} ${onDay(day)}${if (field == "water") " (ml)" else ""}", true) { text = it; error = "" }
-            Text(hint(field), color = Garden.Muted, fontSize = 14.sp)
+            Text(hint(field), color = Garden.Muted, fontSize = TextSize.Label)
             if (error.isNotEmpty()) Text(error, color = Garden.Warn)
             BigButton("Save") {
                 val v = parseNum(text)
@@ -551,7 +551,7 @@ private fun CompView(store: Store, body: BodyFields, start: String, done: () -> 
     var day by rememberSaveable { mutableStateOf(start) }
     ScreenHeader("Body fat & muscle", "", done)
     DateRow(day) { day = it }
-    Text(if (SharedReport.prefill != null) SharedReport.NOTE else "Copy the numbers from your scale's app. Fill in what you have; empty fields are left out.", color = Garden.Muted, fontSize = 14.sp)
+    Text(if (SharedReport.prefill != null) SharedReport.NOTE else "Copy the numbers from your scale's app. Fill in what you have; empty fields are left out.", color = Garden.Muted, fontSize = TextSize.Label)
     key(day) {
         val all = listOf(CompField("weight", "Weight", "kg", 30f, 350f, true)) + body.comp + body.compMore
         fun fmt(f: CompField, v: Float) = if (f.whole) Math.round(v).toString() else one(v)
@@ -561,7 +561,7 @@ private fun CompView(store: Store, body: BodyFields, start: String, done: () -> 
         var error by remember { mutableStateOf("") }
         fun boxes(list: List<CompField>) = list.map { f -> Triple(f.key, f.label + if (f.unit.isNotEmpty()) " (${f.unit})" else "", store.latestOn(f.key, day)?.let { fmt(f, it.second) } ?: "") }
         PairedInputs(boxes(all.take(4)), texts)
-        Text("Muscle mass is the scale's \"Muscle mass\" (not skeletal muscle). Visceral fat is a rating, usually 1–59.", color = Garden.Muted, fontSize = 13.sp)
+        Text("Muscle mass is the scale's \"Muscle mass\" (not skeletal muscle). Visceral fat is a rating, usually 1–59.", color = Garden.Muted, fontSize = TextSize.Small)
         TextButton(onClick = { more = !more }, modifier = Modifier.heightIn(min = 48.dp)) { Text(if (more) "Less from the scale" else "More from the scale") }
         if (more) PairedInputs(boxes(body.compMore), texts)
         if (error.isNotEmpty()) Text(error, color = Garden.Warn)
@@ -586,13 +586,13 @@ private fun MeasureView(store: Store, body: BodyFields, start: String, done: () 
     var day by rememberSaveable { mutableStateOf(start) }
     ScreenHeader("Measurements", "", done)
     DateRow(day) { day = it }
-    Text("In centimetres. Fill in only what you measured on this date; empty fields are left out.", color = Garden.Muted, fontSize = 14.sp)
+    Text("In centimetres. Fill in only what you measured on this date; empty fields are left out.", color = Garden.Muted, fontSize = TextSize.Label)
     key(day) {
         val initial = remember { body.measures.associate { (f, _) -> f to (store.get(day, f)?.let { one(it) } ?: "") } }
         val texts = remember { mutableStateMapOf<String, String>().apply { putAll(initial) } }
         var error by remember { mutableStateOf("") }
         PairedInputs(body.measures.map { (f, label) -> Triple(f, label, store.latestOn(f, day)?.let { one(it.second) } ?: "") }, texts)
-        Text("Shoulders: around the widest part, arms relaxed. Abdomen: around the widest part of the belly. Waist: around your belly button, relaxed, after breathing out. Upper arm: the widest part, arm relaxed by your side. Forearm: just below the elbow. Thigh: halfway between hip and knee. Calf: the widest part, standing. Use the same spot every time.", color = Garden.Muted, fontSize = 13.sp)
+        Text("Shoulders: around the widest part, arms relaxed. Abdomen: around the widest part of the belly. Waist: around your belly button, relaxed, after breathing out. Upper arm: the widest part, arm relaxed by your side. Forearm: just below the elbow. Thigh: halfway between hip and knee. Calf: the widest part, standing. Use the same spot every time.", color = Garden.Muted, fontSize = TextSize.Small)
         if (error.isNotEmpty()) Text(error, color = Garden.Warn)
         BigButton("Save") {
             val bad = texts.any { (f, t) -> t.isNotBlank() && t != initial[f] && parseNum(t).let { it == null || it < 10 || it > 300 } }
@@ -626,12 +626,12 @@ private fun OneMeasure(store: Store, body: BodyFields, field: String, start: Str
         Slider(value = (v ?: v0).coerceIn(lo, hi), onValueChange = { text = one(round1(it.toDouble())); error = "" }, valueRange = lo..hi,
             modifier = Modifier.semantics { contentDescription = "$label in centimetres" })
         Row(Modifier.fillMaxWidth()) {
-            Text(trimmed(lo), color = Garden.Muted, fontSize = 13.sp, modifier = Modifier.weight(1f))
-            Text(trimmed(hi), color = Garden.Muted, fontSize = 13.sp)
+            Text(trimmed(lo), color = Garden.Muted, fontSize = TextSize.Small, modifier = Modifier.weight(1f))
+            Text(trimmed(hi), color = Garden.Muted, fontSize = TextSize.Small)
         }
         Input(text, "Exact (cm)", true) { text = it; error = "" }
         DateRow(day) { day = it }
-        Text((body.hints[field] ?: "") + if (mine == null && last != null) " Last time: ${one(last.second)} cm on ${shortDate(last.first)}." else "", color = Garden.Muted, fontSize = 14.sp)
+        Text((body.hints[field] ?: "") + if (mine == null && last != null) " Last time: ${one(last.second)} cm on ${shortDate(last.first)}." else "", color = Garden.Muted, fontSize = TextSize.Label)
         if (error.isNotEmpty()) Text(error, color = Garden.Warn)
         BigButton("Confirm") {
             if (v == null || v < 10 || v > 300) error = "Enter a size between 10 and 300 cm"
@@ -705,12 +705,12 @@ private fun TrendsView(store: Store, field: String, done: () -> Unit, onTab: (St
             Text("Goal ${show(field, goal!!)} met on ${got.count { hit(it) }} of ${got.size} logged days", color = Garden.Muted)
             HabitBars(values.reversed(), goal)
             Row(Modifier.fillMaxWidth()) {
-                Text("30 days ago", color = Garden.Muted, fontSize = 12.sp, modifier = Modifier.weight(1f))
-                Text("Today", color = Garden.Muted, fontSize = 12.sp)
+                Text("30 days ago", color = Garden.Muted, fontSize = TextSize.Tiny, modifier = Modifier.weight(1f))
+                Text("Today", color = Garden.Muted, fontSize = TextSize.Tiny)
             }
         }
     }
-    Text("Tap a day to add or change it." + if (field == "sleep") " Sleep counts on the day you woke up." else "", color = Garden.Muted, fontSize = 14.sp)
+    Text("Tap a day to add or change it." + if (field == "sleep") " Sleep counts on the day you woke up." else "", color = Garden.Muted, fontSize = TextSize.Label)
     RowGroup(days.mapIndexed { i, d ->
         {
             val v = values[i]

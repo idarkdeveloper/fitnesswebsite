@@ -13,6 +13,12 @@ window.PF_LIFE = (() => {
   const events = () => list('ev:'), habits = () => list('hab:');
   const jGet = (day) => L()[`j:${day}`] || {};
   const jHas = (j) => j.mood != null || !!j.text || (j.good || []).some(Boolean);
+  /** Delete one entry at once, with Undo. It keeps its id, so a habit gets its done days back too. */
+  function drop(key, msg, after = rerender) {
+    const was = L()[key]; if (!was) return;
+    delete L()[key]; save(); after();
+    toast(msg, { label: 'Undo', run: () => { put(key, was); after(); } });
+  }
   let saveT;
   function jSet(day, patch, now) {
     const j = { ...jGet(day), ...patch };
@@ -383,7 +389,7 @@ window.PF_LIFE = (() => {
     },
     'life-goal-step': (el) => { const g = L()[`g:${el.dataset.id}`], k = Number(el.dataset.k); if (!g) return; put(`g:${el.dataset.id}`, { ...g, steps: g.steps.map((s, i) => (i === k ? { ...s, done: !s.done } : s)) }); rerender(); },
     'life-goal-add': (el) => { const g = L()[`g:${el.dataset.id}`]; if (!g) return; put(`g:${el.dataset.id}`, { ...g, value: clamp(g.value + Number(el.dataset.n), 0, g.target * 10) }); rerender(); },
-    'life-goal-del': (el) => { delete L()[`g:${el.dataset.id}`]; save(); rerender(); toast('Goal removed'); },
+    'life-goal-del': (el) => drop(`g:${el.dataset.id}`, 'Goal removed'),
     'life-book': () => bookSheet(),
     'life-book-save': () => {
       const title = $('#bT').value.trim(), s = $('#bS').value, err = $('#bErr');
@@ -391,7 +397,7 @@ window.PF_LIFE = (() => {
       L()[`b:${uid()}`] = { title, author: $('#bA').value.trim(), status: s, at: Date.now(), ...(s === 'done' ? { done: todayKey() } : {}) }; save(); closeSheet(); rerender(); toast('Book added');
     },
     'life-book-set': (el) => { const b = L()[`b:${el.dataset.id}`]; if (!b) return; put(`b:${el.dataset.id}`, { ...b, status: el.dataset.s, ...(el.dataset.s === 'done' ? { done: todayKey() } : {}) }); rerender(); toast(el.dataset.s === 'done' ? 'Finished. Well done.' : 'Started'); },
-    'life-book-del': (el) => { delete L()[`b:${el.dataset.id}`]; save(); rerender(); toast('Book removed'); },
+    'life-book-del': (el) => drop(`b:${el.dataset.id}`, 'Book removed'),
     'life-money': () => moneySheet(),
     'life-money-save': () => {
       const label = $('#mL').value.trim(), amount = Math.round(Number($('#mA').value) * 100) / 100, day = $('#mD').value, err = $('#mErr');
@@ -399,7 +405,7 @@ window.PF_LIFE = (() => {
       if (bad) { err.textContent = bad; err.hidden = false; return; }
       L()[`m:${uid()}`] = { label, amount, kind: $('#mK').value, day }; save(); closeSheet(); rerender(); toast('Entry added');
     },
-    'life-money-del': (el) => { delete L()[`m:${el.dataset.id}`]; save(); rerender(); toast('Entry deleted'); },
+    'life-money-del': (el) => drop(`m:${el.dataset.id}`, 'Entry deleted'),
     'life-money-month': (el) => { mOff = Math.min(0, mOff + Number(el.dataset.n)); rerender(); },
     'life-budget': () => budgetSheet(),
     'life-budget-save': () => { put('cfg', { ...(L().cfg || {}), budget: Math.max(0, Number($('#bdA').value) || 0) }); closeSheet(); rerender(); toast('Limit saved'); },
@@ -410,10 +416,10 @@ window.PF_LIFE = (() => {
       if (f) try { const bmp = await createImageBitmap(f), k = Math.min(1, 420 / Math.max(bmp.width, bmp.height)), c = document.createElement('canvas'); c.width = Math.round(bmp.width * k); c.height = Math.round(bmp.height * k); c.getContext('2d').drawImage(bmp, 0, 0, c.width, c.height); img = c.toDataURL('image/jpeg', 0.7); } catch { toast('That picture could not be read. The card was added without it.'); }
       L()[`v:${uid()}`] = { text, img, at: Date.now() }; save(); closeSheet(); rerender(); toast('Card added');
     },
-    'life-vision-del': (el) => { delete L()[`v:${el.dataset.id}`]; save(); rerender(); toast('Card removed'); },
+    'life-vision-del': (el) => drop(`v:${el.dataset.id}`, 'Card removed'),
     'life-note-new': () => { const id = uid(); L()[`n:${id}`] = { title: '', body: '', at: Date.now() }; noteId = id; save(); rerender(); },
     'life-note-open': (el) => { noteId = el.dataset.id; rerender(); window.scrollTo({ top: 0, behavior: reducedMotion() ? 'auto' : 'smooth' }); },
-    'life-note-del': () => { delete L()[`n:${noteId}`]; noteId = null; save(); rerender(); toast('Note deleted'); },
+    'life-note-del': () => { const id = noteId; noteId = null; drop(`n:${id}`, 'Note deleted', () => { if (L()[`n:${id}`]) noteId = id; rerender(); }); },
     'life-reset-step': (el) => { const wk = weekKey(), r = resetGet(), i = Number(el.dataset.i); put(`r:${wk}`, { ...r, checks: { ...(r.checks || {}), [i]: !(r.checks || {})[i] } }); rerender(); },
     'life-breathe': (el) => {
       const m = Number(el.dataset.m), end = Date.now() + m * 60000, o = document.getElementById('lbOrb'), txt = document.getElementById('lbText');
@@ -440,14 +446,14 @@ window.PF_LIFE = (() => {
       if (bad) { err.textContent = bad; err.hidden = false; return; }
       L()[`ev:${el.dataset.id || uid()}`] = { title, day, start, end }; save(); closeSheet(); rerender(); toast(el.dataset.id ? 'Event saved' : 'Event added');
     },
-    'life-event-del': (el) => { delete L()[`ev:${el.dataset.id}`]; save(); closeSheet(); rerender(); toast('Event deleted'); },
+    'life-event-del': (el) => { closeSheet(); drop(`ev:${el.dataset.id}`, 'Event deleted'); },
     'life-habits': () => habitsSheet(),
     'life-habit-add': () => {
       const name = $('#hbN').value.trim(), t = $('#hbT').value;
       if (!name) { habitsSheet('Give the habit a name first.'); return; }
       L()[`hab:${uid()}`] = { name, ...(t ? { at: t } : {}) }; save(); rerender(); habitsSheet(`${name} added. It is in My day from today.`);
     },
-    'life-habit-del': (el) => { delete L()[`hab:${el.dataset.id}`]; save(); rerender(); habitsSheet('Habit removed.'); },
+    'life-habit-del': (el) => drop(`hab:${el.dataset.id}`, 'Habit removed', () => { rerender(); if (document.querySelector('dialog.sheet[open] #hbN')) habitsSheet(); }),
     ...actions2,
   };
 

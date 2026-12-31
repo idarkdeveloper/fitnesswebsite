@@ -18,7 +18,6 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import io.github.idarkdeveloper.mizan.data.Content
 import io.github.idarkdeveloper.mizan.data.Store
 import io.github.idarkdeveloper.mizan.data.hp
@@ -56,7 +55,7 @@ internal fun ShiftView(store: Store, content: Content, monday: String, back: () 
         val title = content.shifts[id]?.let { "${it.name}, ${it.hours}" } ?: "No shift";
         { ListRow(title, notes.getValue(id), onClick = { store.setShift(monday, id) }, leading = { Tick(on) }) }
     })
-    if (set.isEmpty() && current != "off") Text("Not set for this week: it follows the rotation (the opposite of the week before).", color = Garden.Muted, fontSize = 14.sp)
+    if (set.isEmpty() && current != "off") Text("Not set for this week: it follows the rotation (the opposite of the week before).", color = Garden.Muted, fontSize = TextSize.Label)
     GroupLabel("Work days")
     Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
         listOf(1, 2, 3, 4, 5, 6, 0).forEach { d ->
@@ -68,5 +67,5 @@ internal fun ShiftView(store: Store, content: Content, monday: String, back: () 
             )
         }
     }
-    Text("Days off use the normal plan. Work days apply to every shift week.", color = Garden.Muted, fontSize = 14.sp)
+    Text("Days off use the normal plan. Work days apply to every shift week.", color = Garden.Muted, fontSize = TextSize.Label)
 }

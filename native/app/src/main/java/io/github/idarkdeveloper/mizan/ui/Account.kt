@@ -1,5 +1,6 @@
 package io.github.idarkdeveloper.mizan.ui
 
+import androidx.compose.ui.semantics.heading
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
@@ -55,7 +56,6 @@ import androidx.core.content.FileProvider
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.TextButton
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.unit.sp
 
 /** The web app's status line (syncLine in app.js), from what the last run here reported. */
 internal fun syncLine(result: String, lastSync: Long, busy: Boolean, now: Long = System.currentTimeMillis()): String = when {
@@ -111,7 +111,7 @@ private fun SyncBackups(store: Store, back: () -> Unit) {
         BackHandler { picked = "" }
         ScreenHeader(backupTitle(file), backupDate(file), { picked = "" }, "Sync backups")
         Panel {
-            Text("Bring back what is missing?", style = MaterialTheme.typography.titleMedium, color = Garden.Text)
+            Text("Bring back what is missing?", style = MaterialTheme.typography.titleMedium, color = Garden.Text, modifier = Modifier.semantics { heading() })
             Text("Adds entries from this copy that are not on this phone, such as journal pages, weights and workouts. Nothing you have now is removed or changed. Workouts and meals you deleted stay deleted.",
                 color = Garden.Muted, modifier = Modifier.padding(vertical = 8.dp))
             BigButton("Bring back") {
@@ -204,9 +204,9 @@ internal fun AccountScreen(store: Store, cloud: Cloud, back: () -> Unit) {
                     Text("New. Your account is backed up on this phone before every upload.", color = Garden.Muted, modifier = Modifier.padding(top = 4.dp))
                     if (store.syncOn) {
                         Text(syncLine(store.lastSyncResult, store.lastSync, busy), color = Garden.Text, modifier = Modifier.padding(top = 10.dp).semantics { liveRegion = LiveRegionMode.Polite })
-                        if (store.lastSync > 0) Text("Last synced: ${stamp(store.lastSync)}", color = Garden.Muted, fontSize = 14.sp)
+                        if (store.lastSync > 0) Text("Last synced: ${stamp(store.lastSync)}", color = Garden.Muted, fontSize = TextSize.Label)
                         // what the last run did, unless the line above already says it
-                        if (store.lastSyncResult.isNotEmpty() && syncLine(store.lastSyncResult, store.lastSync, false) != store.lastSyncResult) Text(store.lastSyncResult, color = Garden.Muted, fontSize = 14.sp)
+                        if (store.lastSyncResult.isNotEmpty() && syncLine(store.lastSyncResult, store.lastSync, false) != store.lastSyncResult) Text(store.lastSyncResult, color = Garden.Muted, fontSize = TextSize.Label)
                     }
                 }
                 if (store.syncOn) BigButton(if (busy) "Working…" else "Sync now") { syncNow() }
@@ -215,13 +215,13 @@ internal fun AccountScreen(store: Store, cloud: Cloud, back: () -> Unit) {
                     Text("This copies your account's data into this app. Where both have the same item, the account's copy wins. Nothing is sent back, so what you enter here stays on this phone for now.", color = Garden.Muted)
                 }
                 if (leaving) Panel {
-                    Text("Sign out?", color = Garden.Text, style = MaterialTheme.typography.titleMedium)
+                    Text("Sign out?", color = Garden.Text, style = MaterialTheme.typography.titleMedium, modifier = Modifier.semantics { heading() })
                     Text("Cloud sync stops on this phone. Your data stays here, and your other devices stay signed in.", color = Garden.Muted, modifier = Modifier.padding(vertical = 8.dp))
                     BigButton("Yes, sign out") { leaving = false; store.signedOut(); Sync.endSignInsSoon(store, cloud); note = "Signed out. Your data stays on this phone." }
                     TextButton(onClick = { leaving = false }, modifier = Modifier.heightIn(min = 48.dp)) { Text("Stay signed in") }
                 } else OutlinedButton(onClick = { leaving = true; deleting = false; clearing = false }, modifier = Modifier.heightIn(min = 48.dp)) { Text("Sign out") }
                 if (clearing) Panel {
-                    Text("Delete your cloud copy?", color = Garden.Text, style = MaterialTheme.typography.titleMedium)
+                    Text("Delete your cloud copy?", color = Garden.Text, style = MaterialTheme.typography.titleMedium, modifier = Modifier.semantics { heading() })
                     Text("The copy in the cloud and its older copies are deleted for good, and you are signed out here. Data on this phone stays. Your sign-in stays too, so you can sync again later. Another device that still syncs would upload its data again: sign out there first.",
                         color = Garden.Muted, modifier = Modifier.padding(vertical = 8.dp))
                     BigButton("Keep the cloud copy") { clearing = false }
@@ -232,7 +232,7 @@ internal fun AccountScreen(store: Store, cloud: Cloud, back: () -> Unit) {
                     } }, modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)) { Text(if (busy) "Working…" else "Delete cloud copy", color = Garden.Danger) }
                 } else TextButton(onClick = { clearing = true; leaving = false; deleting = false }, modifier = Modifier.heightIn(min = 48.dp)) { Text("Delete cloud copy", color = Garden.Danger) }
                 if (deleting) Panel {
-                    Text("Delete your account?", color = Garden.Text, style = MaterialTheme.typography.titleMedium)
+                    Text("Delete your account?", color = Garden.Text, style = MaterialTheme.typography.titleMedium, modifier = Modifier.semantics { heading() })
                     Text("Your sign-in, the copy in the cloud and all its older copies are deleted for good. Your other devices are signed out. Data on this phone stays. New accounts are closed for now, so you cannot make a new one yourself. For a copy to keep, use Export data in Profile first.",
                         color = Garden.Muted, modifier = Modifier.padding(vertical = 8.dp))
                     BigButton("Keep my account") { deleting = false }
@@ -257,7 +257,7 @@ internal fun AccountScreen(store: Store, cloud: Cloud, back: () -> Unit) {
                     verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     Checkbox(checked = agreed, onCheckedChange = null)
                     Text("I agree that Mizan stores a copy of what I log, including health data such as weight, food, sleep and workouts, in its database in the EU (Ireland), to back it up and sync my devices. I can delete it at any time here.",
-                        color = Garden.Text, fontSize = 14.sp, modifier = Modifier.weight(1f))
+                        color = Garden.Text, fontSize = TextSize.Label, modifier = Modifier.weight(1f))
                 }
                 Column(Modifier.padding(top = 12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     if (!sent) BigButton(if (busy) "Sending…" else "Email me a sign-in link") {

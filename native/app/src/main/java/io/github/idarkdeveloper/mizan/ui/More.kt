@@ -1,5 +1,9 @@
 package io.github.idarkdeveloper.mizan.ui
 
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.graphics.ImageBitmap
+import androidx.compose.runtime.produceState
+import androidx.compose.ui.semantics.heading
 import androidx.compose.material.icons.outlined.Person
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.animateFloatAsState
@@ -54,7 +58,6 @@ import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import android.appwidget.AppWidgetManager
 import android.content.ComponentName
 import android.graphics.Bitmap
@@ -220,18 +223,18 @@ private fun WidgetScreen(store: Store, content: Content, back: () -> Unit) {
         ScreenHeader("Home screen widget", "Your streak and today's session on your home screen, so you never miss a day. Tap it to open Mizan.", back, "Widget")
         Panel {
             Column(Modifier.semantics(mergeDescendants = true) { contentDescription = "Preview: ${w.said}" }) {
-                Text("Day streak", color = Garden.Muted, fontSize = 13.sp)
+                Text("Day streak", color = Garden.Muted, fontSize = TextSize.Small)
                 Text("${w.streak}", style = MaterialTheme.typography.displayMedium, color = Garden.Apricot)
                 Text(w.status, color = Garden.Text, fontWeight = FontWeight.Bold)
-                if (w.detail.isNotEmpty()) Text(w.detail, color = Garden.Muted, fontSize = 14.sp)
+                if (w.detail.isNotEmpty()) Text(w.detail, color = Garden.Muted, fontSize = TextSize.Label)
             }
         }
         if (canPin) BigButton("+ Add widget") {
             val asked = runCatching { manager.requestPinAppWidget(provider, null, null) }.getOrDefault(false)
             Toasts.show(if (asked) "Confirm on the next screen to place the widget" else "Touch and hold your home screen → Widgets → Mizan")
         }
-        if (count > 0) Text(if (count == 1) "One Mizan widget is on your home screen." else "$count Mizan widgets are on your home screen.", color = Garden.Muted, fontSize = 14.sp)
-        Text("Or: touch and hold an empty spot on your home screen → Widgets → Mizan.", color = Garden.Muted, fontSize = 14.sp)
+        if (count > 0) Text(if (count == 1) "One Mizan widget is on your home screen." else "$count Mizan widgets are on your home screen.", color = Garden.Muted, fontSize = TextSize.Label)
+        Text("Or: touch and hold an empty spot on your home screen → Widgets → Mizan.", color = Garden.Muted, fontSize = TextSize.Label)
     }
 }
 
@@ -266,8 +269,8 @@ private fun JournalScreen(store: Store, back: () -> Unit) {
         Panel {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Column(Modifier.weight(1f)) {
-                    Text(if (day == today) "Today" else "Earlier", color = Garden.Muted, fontSize = 13.sp)
-                    Text(longDate(day), style = MaterialTheme.typography.titleMedium, color = Garden.Text)
+                    Text(if (day == today) "Today" else "Earlier", color = Garden.Muted, fontSize = TextSize.Small)
+                    Text(longDate(day), style = MaterialTheme.typography.titleMedium, color = Garden.Text, modifier = Modifier.semantics { heading() })
                 }
                 IconButton(onClick = { day = LocalDate.parse(day).minusDays(1).toString() }) { Icon(Sym.Back, "Previous day", tint = Garden.Text) }
                 IconButton(onClick = { day = LocalDate.parse(day).plusDays(1).toString() }, enabled = day < today) { Icon(Sym.Next, "Next day", tint = if (day < today) Garden.Text else Garden.Border) }
@@ -284,7 +287,7 @@ private fun JournalScreen(store: Store, back: () -> Unit) {
                         horizontalAlignment = Alignment.CenterHorizontally,
                     ) {
                         Canvas(Modifier.size(34.dp)) { face(i) }
-                        Text(label, color = if (on) Garden.Text else Garden.Muted, fontSize = 13.sp, fontWeight = if (on) FontWeight.Bold else FontWeight.Normal, maxLines = 1)
+                        Text(label, color = if (on) Garden.Text else Garden.Muted, fontSize = TextSize.Small, fontWeight = if (on) FontWeight.Bold else FontWeight.Normal, maxLines = 1)
                     }
                 }
             }
@@ -302,7 +305,7 @@ private fun JournalScreen(store: Store, back: () -> Unit) {
                 value = j.str("text"), onValueChange = { journalSet(store, day, "text" to it) }, label = { Text("On your mind") }, placeholder = { Text("Write freely.") },
                 minLines = 4, modifier = Modifier.fillMaxWidth().padding(top = 12.dp),
             )
-            Text("Saved as you type.", color = Garden.Muted, fontSize = 13.sp, modifier = Modifier.padding(top = 6.dp))
+            Text("Saved as you type.", color = Garden.Muted, fontSize = TextSize.Small, modifier = Modifier.padding(top = 6.dp))
         }
         MoodMonth(store, day, today, ::jump)
         if (entries.isNotEmpty()) {
@@ -324,9 +327,9 @@ private fun MoodMonth(store: Store, chosen: String, today: String, pick: (String
     val month = YearMonth.from(LocalDate.parse(chosen))
     val lead = month.atDay(1).dayOfWeek.value - 1
     Panel {
-        Text(month.format(DateTimeFormatter.ofPattern("MMMM yyyy", Locale.UK)), style = MaterialTheme.typography.titleMedium, color = Garden.Text)
+        Text(month.format(DateTimeFormatter.ofPattern("MMMM yyyy", Locale.UK)), style = MaterialTheme.typography.titleMedium, color = Garden.Text, modifier = Modifier.semantics { heading() })
         Row(Modifier.fillMaxWidth().padding(top = 10.dp).clearAndSetSemantics { }) {
-            listOf("M", "T", "W", "T", "F", "S", "S").forEach { Text(it, color = Garden.Muted, fontSize = 13.sp, textAlign = TextAlign.Center, modifier = Modifier.weight(1f)) }
+            listOf("M", "T", "W", "T", "F", "S", "S").forEach { Text(it, color = Garden.Muted, fontSize = TextSize.Small, textAlign = TextAlign.Center, modifier = Modifier.weight(1f)) }
         }
         (List<Int?>(lead) { null } + (1..month.lengthOfMonth())).chunked(7).forEach { week ->
             Row(Modifier.fillMaxWidth()) {
@@ -394,12 +397,19 @@ private fun CalendarScreen(store: Store, back: () -> Unit) {
             listOf(Field("title", "What, e.g. Dentist", initial = e.str("title"), max = 60), Field("day", "Day", Kind.DATE, e.str("day")), Field("start", "From", Kind.TIME, e.str("start")), Field("end", "To", Kind.TIME, e.str("end"))),
             if (id.isEmpty()) "Add event" else "Save event", { editing = null },
             validate = { v -> eventProblem(v["title"].orEmpty(), v["day"].orEmpty(), v["start"].orEmpty(), v["end"].orEmpty()) },
-            onDelete = if (id.isEmpty()) null else ({ store.lifePut("ev:$id", null); editing = null; Toasts.show("Event deleted") }),
+            onDelete = if (id.isEmpty()) null else ({ drop(store, "ev:$id", "Event deleted"); editing = null }),
         ) { v ->
             store.lifePut("ev:${id.ifEmpty { newId() }}", obj("title" to v["title"]!!.trim(), "day" to v["day"], "start" to v["start"], "end" to v["end"]))
             editing = null; Toasts.show(if (id.isEmpty()) "Event added" else "Event saved")
         }
     }
+}
+
+/** Delete one planner entry at once, with Undo. It keeps its id, so a habit gets its done days back too. */
+internal fun drop(store: Store, key: String, message: String, restored: () -> Unit = {}) {
+    val was = store.life(key) ?: return
+    store.lifePut(key, null)
+    Toasts.show(message) { store.lifePut(key, was); restored() }
 }
 
 /* ---------- My habits ---------- */
@@ -416,7 +426,7 @@ private fun HabitsScreen(store: Store, back: () -> Unit) {
         if (habits.isNotEmpty()) RowGroup(habits.map { (id, h) ->
             val done = store.get(today, "rt:hab:$id") == 1f;
             { ListRow(h.str("name"), h.str("at").let { if (it.isEmpty()) "any time" else "at $it" }, { store.set(today, "rt:hab:$id", if (done) null else 1f) }, done = done, leading = { Tick(done) }) {
-                IconButton(onClick = { store.lifePut("hab:$id", null); note = "Habit removed." }) { Icon(Sym.Trash, "Remove ${h.str("name")}", tint = Garden.Muted) }
+                IconButton(onClick = { note = ""; drop(store, "hab:$id", "Habit removed") }) { Icon(Sym.Trash, "Remove ${h.str("name")}", tint = Garden.Muted) }
             } }
         })
         BigButton("+ Add habit") { adding = true }
@@ -460,11 +470,11 @@ private fun GoalsScreen(store: Store, back: () -> Unit) {
             val steps = g.optJSONArray("steps")?.objects()
             Panel {
                 Row(verticalAlignment = Alignment.CenterVertically) {
-                    Text(g.str("title"), style = MaterialTheme.typography.titleMedium, color = Garden.Text, modifier = Modifier.weight(1f))
+                    Text(g.str("title"), style = MaterialTheme.typography.titleMedium, color = Garden.Text, modifier = Modifier.semantics { heading() }.weight(1f))
                     Text("${Math.round(p * 100)}%", style = MaterialTheme.typography.headlineSmall, color = tone)
                 }
-                if (g.str("why").isNotEmpty()) Text(g.str("why"), color = Garden.Muted, fontSize = 14.sp)
-                listOfNotNull(g.str("due").takeIf { it.isNotEmpty() }?.let { "By ${dueText(it)}" }, g.str("area").takeIf { it.isNotEmpty() }).joinToString(" · ").let { if (it.isNotEmpty()) Text(it, color = Garden.Muted, fontSize = 14.sp) }
+                if (g.str("why").isNotEmpty()) Text(g.str("why"), color = Garden.Muted, fontSize = TextSize.Label)
+                listOfNotNull(g.str("due").takeIf { it.isNotEmpty() }?.let { "By ${dueText(it)}" }, g.str("area").takeIf { it.isNotEmpty() }).joinToString(" · ").let { if (it.isNotEmpty()) Text(it, color = Garden.Muted, fontSize = TextSize.Label) }
                 Box(Modifier.padding(vertical = 10.dp)) { Bar(p, tone) }
                 if (steps != null) steps.forEachIndexed { k, s ->
                     ListRow(s.str("t"), onClick = {
@@ -476,7 +486,7 @@ private fun GoalsScreen(store: Store, back: () -> Unit) {
                     IconButton(onClick = { store.lifePut("g:$id", goalCount(g, -1)) }, enabled = value > 0) { Icon(Sym.Minus, "One less", tint = Garden.Text) }
                     IconButton(onClick = { store.lifePut("g:$id", goalCount(g, 1)) }) { Icon(Sym.Plus, "One more", tint = Garden.Text) }
                 }
-                TextButton(onClick = { store.lifePut("g:$id", null); Toasts.show("Goal removed") }, modifier = Modifier.heightIn(min = 48.dp)) { Text("Remove goal", color = Garden.Muted) }
+                TextButton(onClick = { drop(store, "g:$id", "Goal removed") }, modifier = Modifier.heightIn(min = 48.dp)) { Text("Remove goal", color = Garden.Muted) }
             }
         }
     }
@@ -516,7 +526,7 @@ private fun LibraryScreen(store: Store, back: () -> Unit) {
                         "want" -> TextButton(onClick = { store.lifePut("b:$id", b.with("status" to "reading")); Toasts.show("Started") }) { Text("Start") }
                         "reading" -> TextButton(onClick = { store.lifePut("b:$id", b.with("status" to "done", "done" to todayKey())); Toasts.show("Finished. Well done.") }) { Text("Finished") }
                     }
-                    IconButton(onClick = { store.lifePut("b:$id", null); Toasts.show("Book removed") }) { Icon(Sym.Trash, "Remove ${b.str("title")}", tint = Garden.Muted) }
+                    IconButton(onClick = { drop(store, "b:$id", "Book removed") }) { Icon(Sym.Trash, "Remove ${b.str("title")}", tint = Garden.Muted) }
                 } }
             })
         }
@@ -571,12 +581,12 @@ private fun MoneyScreen(store: Store, back: () -> Unit) {
         }
         Panel {
             Row(verticalAlignment = Alignment.CenterVertically) {
-                Text("Spending limit", style = MaterialTheme.typography.titleMedium, color = Garden.Text, modifier = Modifier.weight(1f))
+                Text("Spending limit", style = MaterialTheme.typography.titleMedium, color = Garden.Text, modifier = Modifier.semantics { heading() }.weight(1f))
                 TextButton(onClick = { dialog = "budget" }, modifier = Modifier.heightIn(min = 48.dp)) { Text(if (budget > 0) "Change" else "Set a limit") }
             }
             if (budget > 0) {
                 Box(Modifier.padding(vertical = 8.dp).semantics { contentDescription = "Spent of your limit" }) { Bar((out / budget).toFloat().coerceAtMost(1f), if (out > budget) Garden.Warn else Garden.Lilac) }
-                Text("${euro(out)} of ${euro(budget)} spent. ${if (out > budget) "${euro(out - budget)} over." else "${euro(budget - out)} to go."}", color = Garden.Muted, fontSize = 14.sp)
+                Text("${euro(out)} of ${euro(budget)} spent. ${if (out > budget) "${euro(out - budget)} over." else "${euro(budget - out)} to go."}", color = Garden.Muted, fontSize = TextSize.Label)
             } else Text("Set a monthly limit to see how much room is left.", color = Garden.Muted)
         }
         GroupLabel("Entries")
@@ -584,7 +594,7 @@ private fun MoneyScreen(store: Store, back: () -> Unit) {
         else RowGroup(rows.map { (id, m) ->
             { ListRow(m.str("label"), shortDate(m.str("day"))) {
                 Text((if (m.str("kind") == "in") "+" else "−") + euro(m.optDouble("amount", 0.0)), color = if (m.str("kind") == "in") Garden.Leaf else Garden.Text, fontWeight = FontWeight.Bold)
-                IconButton(onClick = { store.lifePut("m:$id", null); Toasts.show("Entry deleted") }) { Icon(Sym.Trash, "Delete ${m.str("label")}", tint = Garden.Muted) }
+                IconButton(onClick = { drop(store, "m:$id", "Entry deleted") }) { Icon(Sym.Trash, "Delete ${m.str("label")}", tint = Garden.Muted) }
             } }
         })
     }
@@ -663,7 +673,7 @@ private fun VisionScreen(store: Store, back: () -> Unit) {
         else Panel {
             OutlinedTextField(value = words, onValueChange = { words = it.take(60); problem = "" }, label = { Text("Words") }, placeholder = { Text("e.g. A week by the sea") }, singleLine = true, modifier = Modifier.fillMaxWidth())
             OutlinedButton(onClick = { choose.launch("image/*") }, modifier = Modifier.fillMaxWidth().padding(top = 8.dp).heightIn(min = 48.dp)) { Text(if (picked == null) "Picture (optional)" else "✓ Picture chosen · change") }
-            Text("The picture is made smaller before it is saved.", color = Garden.Muted, fontSize = 13.sp)
+            Text("The picture is made smaller before it is saved.", color = Garden.Muted, fontSize = TextSize.Small)
             if (problem.isNotEmpty()) Text(problem, color = Garden.Warn, modifier = Modifier.padding(top = 6.dp).semantics { liveRegion = LiveRegionMode.Polite })
             Box(Modifier.padding(top = 10.dp)) { BigButton("Add card", ::save) }
             TextButton(onClick = { adding = false; words = ""; picked = null; problem = "" }, modifier = Modifier.heightIn(min = 48.dp)) { Text("Cancel") }
@@ -673,12 +683,15 @@ private fun VisionScreen(store: Store, back: () -> Unit) {
             Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                 pair.forEachIndexed { c, (id, v) ->
                     val img = v.str("img").takeIf { it.startsWith("data:") }
-                    val picture = remember(img) { img?.let(::dataUrlPicture)?.asImageBitmap() }
+                    var read by remember(img) { mutableStateOf(img == null) }        // off the main thread, so the board scrolls while photos load
+                    val picture by produceState<ImageBitmap?>(null, img) { value = img?.let { withContext(Dispatchers.Default) { dataUrlPicture(it)?.asImageBitmap() } }; read = true }
                     Column(Modifier.weight(1f).clip(RoundedCornerShape(16.dp)).background(Garden.Surface)) {
-                        if (picture != null) Image(picture, contentDescription = null, contentScale = ContentScale.Crop, modifier = Modifier.fillMaxWidth().aspectRatio((picture.width.toFloat() / picture.height).coerceIn(0.6f, 1.6f)))
+                        val p = picture
+                        if (p != null) Image(p, contentDescription = null, contentScale = ContentScale.Crop, modifier = Modifier.testTag("vision-photo").fillMaxWidth().aspectRatio((p.width.toFloat() / p.height).coerceIn(0.6f, 1.6f)))
+                        else if (!read) Box(Modifier.fillMaxWidth().aspectRatio(1f).background(Garden.Surface2))
                         else Box(Modifier.fillMaxWidth().height(70.dp).background(TONES[(r * 2 + c) % TONES.size]))
                         Text(v.str("text"), style = MaterialTheme.typography.titleMedium, color = Garden.Text, modifier = Modifier.padding(14.dp))
-                        IconButton(onClick = { store.lifePut("v:$id", null); Toasts.show("Card removed") }, modifier = Modifier.align(Alignment.End)) { Icon(Sym.Trash, "Remove ${v.str("text")}", tint = Garden.Muted) }
+                        IconButton(onClick = { drop(store, "v:$id", "Card removed") }, modifier = Modifier.align(Alignment.End)) { Icon(Sym.Trash, "Remove ${v.str("text")}", tint = Garden.Muted) }
                     }
                 }
                 if (pair.size == 1) Box(Modifier.weight(1f))
@@ -708,7 +721,7 @@ private fun NotesScreen(store: Store, back: () -> Unit) {
             Panel {
                 OutlinedTextField(value = n.str("title"), onValueChange = { edit("title", it.take(80)) }, label = { Text("Title") }, placeholder = { Text("Untitled") }, singleLine = true, modifier = Modifier.fillMaxWidth())
                 OutlinedTextField(value = n.str("body"), onValueChange = { edit("body", it) }, label = { Text("Note") }, placeholder = { Text("Write here. Saved as you type.") }, minLines = 9, modifier = Modifier.fillMaxWidth().padding(top = 8.dp))
-                TextButton(onClick = { store.lifePut("n:$id", null); open = ""; Toasts.show("Note deleted") }, modifier = Modifier.heightIn(min = 48.dp)) { Text("Delete this note", color = Garden.Danger) }
+                TextButton(onClick = { drop(store, "n:$id", "Note deleted") { open = id }; open = "" }, modifier = Modifier.heightIn(min = 48.dp)) { Text("Delete this note", color = Garden.Danger) }
             }
             if (notes.size > 1) {
                 GroupLabel("All notes")
@@ -762,12 +775,12 @@ private fun ResetScreen(store: Store, back: () -> Unit) {
             { ListRow(s, onClick = { store.lifePut("r:$monday", r.with("checks" to checks.with(i.toString() to !on))) }, done = on, leading = { Tick(on) }) }
         })
         Panel {
-            Text("Three things that matter", style = MaterialTheme.typography.titleMedium, color = Garden.Text)
+            Text("Three things that matter", style = MaterialTheme.typography.titleMedium, color = Garden.Text, modifier = Modifier.semantics { heading() })
             top.forEachIndexed { i, t ->
                 OutlinedTextField(value = t, onValueChange = { v -> store.lifePut("r:$monday", r.with("top" to JSONArray(top.toMutableList().also { it[i] = v.take(100) }))) },
                     placeholder = { Text("Next week I will…") }, singleLine = true, modifier = Modifier.fillMaxWidth().padding(top = 8.dp).semantics { contentDescription = "Thing ${i + 1}" })
             }
-            Text("Saved as you type.", color = Garden.Muted, fontSize = 13.sp, modifier = Modifier.padding(top = 6.dp))
+            Text("Saved as you type.", color = Garden.Muted, fontSize = TextSize.Small, modifier = Modifier.padding(top = 6.dp))
         }
     }
 }
@@ -800,13 +813,13 @@ private fun AreasScreen(store: Store, back: () -> Unit, goals: () -> Unit) {
                 }
                 RatingSlider(values[i], a, "Not rated") { store.lifePut("areas", areas.with(a to it)) }
                 val names = tied.filter { it.str("area") == a }.map { it.str("title") }
-                if (names.isNotEmpty()) Text("Goals: ${names.joinToString(", ")}", color = Garden.Muted, fontSize = 14.sp)
+                if (names.isNotEmpty()) Text("Goals: ${names.joinToString(", ")}", color = Garden.Muted, fontSize = TextSize.Label)
             }
-            Text("Tie a goal to an area when you add a goal.", color = Garden.Muted, fontSize = 14.sp, modifier = Modifier.padding(top = 12.dp))
+            Text("Tie a goal to an area when you add a goal.", color = Garden.Muted, fontSize = TextSize.Label, modifier = Modifier.padding(top = 12.dp))
             TextButton(onClick = goals, modifier = Modifier.heightIn(min = 48.dp)) { Text("Add a goal") }
         }
         Panel {
-            Text("Your wheel", style = MaterialTheme.typography.titleMedium, color = Garden.Text)
+            Text("Your wheel", style = MaterialTheme.typography.titleMedium, color = Garden.Text, modifier = Modifier.semantics { heading() })
             val said = "Life areas: " + AREAS.mapIndexed { i, a -> "$a ${values[i]?.let { "$it of 10" } ?: "not rated"}" }.joinToString(", ")
             Canvas(Modifier.fillMaxWidth().height(260.dp).semantics { contentDescription = said }) {
                 val c = center; val radius = size.minDimension * 0.42f

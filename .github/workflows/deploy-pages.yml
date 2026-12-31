@@ -24,6 +24,10 @@ jobs:
       - name: Setup Pages
         uses: actions/configure-pages@v5
 
+      # Claude's skills are tools for working on the project, not part of the site.
+      - name: Leave out the Claude skills
+        run: rm -rf .claude
+
       - name: Upload site artifact
         uses: actions/upload-pages-artifact@v3
         with:

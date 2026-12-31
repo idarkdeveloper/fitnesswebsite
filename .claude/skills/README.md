@@ -6,6 +6,7 @@ They are tools for building Mizan. They are not part of the website or the Andro
 
 | Skill | What it is for | Copied from | Commit | Licence |
 |---|---|---|---|---|
+| `reverse-engineer-anything` (REA) | Look inside a finished app or file | morluto/rea | ec47190 | MIT |
 | `ponytail` (+ `-review`, `-audit`, `-debt`, `-help`) | Smallest change that fully works | DietrichGebert/ponytail | c018488 | MIT |
 | `hallmark` | New pages that do not look AI-made | Nutlope/hallmark | 04977e1 | MIT |
 | `impeccable` | Design, review and polish screens | pbakaus/impeccable | 98b3a9d | Apache-2.0 |
@@ -22,4 +23,7 @@ make a skill run by itself. `ponytail-task-to-pr` and `ponytail-gain` were not c
   against `scripts/engine-checksums.txt`.
 - `last30days` can read browser cookies or use API keys, but only after a yes. Never commit a key.
 - `scrapling-official` needs its Python package installed first. Respect each site's terms.
+- `reverse-engineer-anything` uses the `rea-agents` npm package, which is not installed here. Only for
+  software you own or may examine: see its `DISCLAIMER.md`.
+- Onyx was not copied: its skill only sends questions to an Onyx server, and this project has none.
 - This project's own `DESIGN.md` wins over any design advice in these skills.

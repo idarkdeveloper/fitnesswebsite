@@ -13,7 +13,6 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import io.github.idarkdeveloper.mizan.data.RecordLine
 import io.github.idarkdeveloper.mizan.data.Training
 import io.github.idarkdeveloper.mizan.data.recordsPage
@@ -30,7 +29,7 @@ internal fun RecordsScreen(t: Training, openExercise: (String) -> Unit, train: (
             ListRow(l.name, l.sub, { openExercise(l.progId) }) {
                 Column(horizontalAlignment = Alignment.End) {
                     Text(l.big, color = Garden.Text, fontWeight = FontWeight.Bold)
-                    l.max?.let { Text(it, color = Garden.Muted, fontSize = 13.sp) }
+                    l.max?.let { Text(it, color = Garden.Muted, fontSize = TextSize.Small) }
                 }
             }
         }
@@ -55,6 +54,6 @@ internal fun RecordsScreen(t: Training, openExercise: (String) -> Unit, train: (
         }
         if (page.dumbbells.isNotEmpty()) { GroupLabel("Dumbbells"); RowGroup(rows(page.dumbbells)) }
         if (page.bodyweight.isNotEmpty()) { GroupLabel("Bodyweight"); RowGroup(rows(page.bodyweight)) }
-        Text("\"Max\" is an estimate for one rep with one dumbbell, worked out from your sets of 12 or fewer. You never need to test it.", color = Garden.Muted, fontSize = 13.sp)
+        Text("\"Max\" is an estimate for one rep with one dumbbell, worked out from your sets of 12 or fewer. You never need to test it.", color = Garden.Muted, fontSize = TextSize.Small)
     }
 }

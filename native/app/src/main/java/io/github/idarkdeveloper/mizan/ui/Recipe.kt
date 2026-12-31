@@ -9,7 +9,6 @@ import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import io.github.idarkdeveloper.mizan.data.Content
 import io.github.idarkdeveloper.mizan.data.Dish
 
@@ -28,7 +27,7 @@ internal fun RecipeView(content: Content, dish: Dish, portions: Double, subs: Ma
         "${thousands(shown.kcal * portions)} kcal", "${thousands(shown.protein * portions)} g protein", recipe?.time?.let { "about $it min" },
     ).joinToString(" · "), back)
     if (recipe == null) return
-    if (recipe.swaps.isNotEmpty()) Text("Made with ${recipe.swaps.joinToString(", ")}, from what you bought.", color = Garden.Lilac, fontSize = 15.sp)
+    if (recipe.swaps.isNotEmpty()) Text("Made with ${recipe.swaps.joinToString(", ")}, from what you bought.", color = Garden.Lilac, fontSize = TextSize.Note)
     Panel {
         Text("Ingredients${if (many) " for $count" else ""}", color = Garden.Lilac, fontWeight = FontWeight.Bold)
         recipe.lines.forEach { line ->
@@ -38,7 +37,7 @@ internal fun RecipeView(content: Content, dish: Dish, portions: Double, subs: Ma
                 if (line.cut.isNotEmpty()) withStyle(SpanStyle(color = Garden.Muted)) { append(", ${line.cut}") }
             }, color = Garden.Text, modifier = Modifier.padding(top = 6.dp))
         }
-        if (recipe.spices.isNotEmpty()) Text(recipe.spices, color = Garden.Muted, fontSize = 14.sp, modifier = Modifier.padding(top = 6.dp))
+        if (recipe.spices.isNotEmpty()) Text(recipe.spices, color = Garden.Muted, fontSize = TextSize.Label, modifier = Modifier.padding(top = 6.dp))
     }
     Panel {
         Text("Method", color = Garden.Lilac, fontWeight = FontWeight.Bold)

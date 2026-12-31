@@ -47,7 +47,6 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import io.github.idarkdeveloper.mizan.data.Content
 import io.github.idarkdeveloper.mizan.data.Store
 import io.github.idarkdeveloper.mizan.data.workedOut
@@ -172,7 +171,7 @@ fun RoutineScreen(store: Store, content: Content, onWorkout: (start: Boolean) ->
             (store.roomNow().takeIf { day == today && it.isNotEmpty() }?.let { " · room $it" } ?: ""))
         SlidingSegmented(PREVIEWS.map { it.second }, PREVIEWS.indexOfFirst { it.first == preview }, Role.RadioButton) { preview = PREVIEWS[it].first }
         if (kind != null) Column {
-            Text("How ${if (kind == "off") "a day off" else "an ${if (kind == "morning") "early" else "late"}-shift day"} goes. Tap \"This day\" to tick things off.", color = Garden.Muted, fontSize = 14.sp)
+            Text("How ${if (kind == "off") "a day off" else "an ${if (kind == "morning") "early" else "late"}-shift day"} goes. Tap \"This day\" to tick things off.", color = Garden.Muted, fontSize = TextSize.Label)
             TextButton(onClick = { inner = "shift" }) { Text("Set my shifts") }
         }
         DayPicker(day, today) { picked = it.takeIf { d -> d < today } }
@@ -213,15 +212,15 @@ fun RoutineScreen(store: Store, content: Content, onWorkout: (start: Boolean) ->
                                 .heightIn(min = 56.dp).padding(start = 2.dp, top = 8.dp, bottom = 8.dp),
                             verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp),
                         ) {
-                            Text(item.time, color = Garden.Lilac, fontFamily = Garden.Display, fontSize = 16.sp, modifier = Modifier.width(46.dp))
+                            Text(item.time, color = Garden.Lilac, fontFamily = Garden.Display, fontSize = TextSize.Body, modifier = Modifier.width(46.dp))
                             Column(Modifier.weight(1f)) {
                                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
-                                    Text(item.title, color = if (ok) Garden.Muted else Garden.Text, fontSize = 17.sp, textDecoration = if (ok) TextDecoration.LineThrough else null, modifier = Modifier.weight(1f, fill = false))
-                                    if (count != null) Text(count, color = Garden.Muted, fontSize = 13.sp)
-                                    if (i == next) Text("Next", color = Garden.Ink, fontSize = 12.sp, fontWeight = FontWeight.Bold,
+                                    Text(item.title, color = if (ok) Garden.Muted else Garden.Text, fontSize = TextSize.Row, textDecoration = if (ok) TextDecoration.LineThrough else null, modifier = Modifier.weight(1f, fill = false))
+                                    if (count != null) Text(count, color = Garden.Muted, fontSize = TextSize.Small)
+                                    if (i == next) Text("Next", color = Garden.Ink, fontSize = TextSize.Tiny, fontWeight = FontWeight.Bold,
                                         modifier = Modifier.clip(RoundedCornerShape(8.dp)).background(Garden.Apricot).padding(horizontal = 6.dp, vertical = 2.dp))
                                 }
-                                Text(item.sub, color = Garden.Muted, fontSize = 14.sp)
+                                Text(item.sub, color = Garden.Muted, fontSize = TextSize.Label)
                             }
                             if (care != null) Icon(if (unfolded) Icons.Outlined.KeyboardArrowUp else Icons.Outlined.KeyboardArrowDown, contentDescription = null, tint = Garden.Muted)
                         }
@@ -237,7 +236,7 @@ fun RoutineScreen(store: Store, content: Content, onWorkout: (start: Boolean) ->
                                 if (kind == null) Tick(on)
                                 Column {
                                     Text(name, color = Garden.Text, fontWeight = FontWeight.Bold)
-                                    if (how.isNotEmpty()) Text(how, color = Garden.Muted, fontSize = 14.sp)
+                                    if (how.isNotEmpty()) Text(how, color = Garden.Muted, fontSize = TextSize.Label)
                                 }
                             }
                         }
@@ -250,7 +249,7 @@ fun RoutineScreen(store: Store, content: Content, onWorkout: (start: Boolean) ->
                         TextButton(onClick = { fold(item.key) }, modifier = Modifier.heightIn(min = 48.dp)) { Text(if (unfolded) "Hide recipe steps" else "Recipe steps") }
                         if (unfolded) dishes.forEach { (dish, n) ->
                             Text(dish.name, color = Garden.Text, fontWeight = FontWeight.Bold, modifier = Modifier.padding(top = 6.dp))
-                            dish.steps.forEachIndexed { s, text -> Text("${s + 1}. ${content.step(text)}", color = Garden.Text, fontSize = 15.sp, modifier = Modifier.padding(top = 6.dp)) }
+                            dish.steps.forEachIndexed { s, text -> Text("${s + 1}. ${content.step(text)}", color = Garden.Text, fontSize = TextSize.Note, modifier = Modifier.padding(top = 6.dp)) }
                             TextButton(onClick = { inner = "recipe|${dish.id}|$n" }, modifier = Modifier.semantics { contentDescription = "Full recipe for ${dish.name}" }) { Text("Full recipe and ingredients") }
                         }
                     }
@@ -263,7 +262,7 @@ fun RoutineScreen(store: Store, content: Content, onWorkout: (start: Boolean) ->
         OutlinedButton(onClick = { inner = "prayer" }, modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)) {
             Text("Prayer times" + if (prayer?.optBoolean("on") == true) " · ${prayer.str("place").ifEmpty { "on" }}" else "")
         }
-        Text("Shift days use the shift's own times. 7–9 hours of sleep is the target: it is also when your body repairs muscle and controls appetite.", color = Garden.Muted, fontSize = 14.sp)
+        Text("Shift days use the shift's own times. 7–9 hours of sleep is the target: it is also when your body repairs muscle and controls appetite.", color = Garden.Muted, fontSize = TextSize.Label)
     }
 }
 
@@ -285,7 +284,7 @@ private fun DayPicker(day: String, today: String, onDay: (String) -> Unit) {
             IconButton(onClick = { onDay(LocalDate.parse(day).minusDays(1).toString()) }) { Icon(Sym.Back, contentDescription = "Previous day", tint = Garden.Text) }
             Column(Modifier.weight(1f), horizontalAlignment = Alignment.CenterHorizontally) {
                 Text(if (day == today) "Today" else shortDate(day), color = Garden.Text, fontWeight = FontWeight.Bold, textAlign = TextAlign.Center)
-                if (day == today) Text(shortDate(day), color = Garden.Muted, fontSize = 14.sp)
+                if (day == today) Text(shortDate(day), color = Garden.Muted, fontSize = TextSize.Label)
                 else TextButton(onClick = { onDay(today) }) { Text("Back to today") }
             }
             IconButton(onClick = { onDay(LocalDate.parse(day).plusDays(1).toString()) }) { Icon(Sym.Next, contentDescription = "Next day", tint = Garden.Text) }

@@ -1,5 +1,7 @@
 package io.github.idarkdeveloper.mizan.ui
 
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -86,7 +88,10 @@ private val tabs = listOf(
 )
 
 /** Wide screens get a rail at the side instead of the bar at the bottom (the web app's sidebar, same width). */
-private const val WIDE_DP = 960
+private const val WIDE_DP = 600
+
+/** Pages stay readable on a tablet: no wider than this, in the middle. */
+private val PAGE_MAX = 840.dp
 
 /**
  * The app frame: six tabs at the bottom, the chosen screen above.
@@ -155,7 +160,8 @@ fun MizanApp(store: Store, content: Content, open: String? = null, onOpened: () 
                 if (!bleed) drawRect(bar, size = Size(size.width, pad.calculateTopPadding().toPx()))
             }.padding(start = pad.calculateStartPadding(side), end = pad.calculateEndPadding(side), top = if (bleed) 0.dp else pad.calculateTopPadding(), bottom = pad.calculateBottomPadding() - under),
         ) {
-            if (bars && wide) NavigationRail(containerColor = Garden.Surface) {
+            if (bars && wide) NavigationRail(containerColor = Garden.Surface, modifier = Modifier.testTag("rail"), windowInsets = WindowInsets(0)) {
+              Column(Modifier.fillMaxHeight().verticalScroll(rememberScrollState()).padding(vertical = 8.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {      // a phone on its side is too low for six
                 tabs.forEachIndexed { i, t ->
                     NavigationRailItem(
                         selected = tab == i,
@@ -169,13 +175,14 @@ fun MizanApp(store: Store, content: Content, open: String? = null, onOpened: () 
                         ),
                     )
                 }
+              }
             }
-            Box(Modifier.weight(1f).fillMaxHeight()) {
+            Box(Modifier.weight(1f).fillMaxHeight(), contentAlignment = Alignment.TopCenter) {
                 // A new screen rises in once, as in the web app. Compose turns this off with the system's "remove animations".
                 key(tab, again, if (tab == 5) path else "") {
                     val rise = remember { Animatable(0f) }
                     LaunchedEffect(Unit) { rise.animateTo(1f, tween(240, easing = FastOutSlowInEasing)) }
-                    Box(Modifier.fillMaxSize().graphicsLayer { alpha = rise.value; translationY = (1f - rise.value) * 12.dp.toPx() }) {
+                    Box(Modifier.widthIn(max = PAGE_MAX).fillMaxSize().graphicsLayer { alpha = rise.value; translationY = (1f - rise.value) * 12.dp.toPx() }) {
                         // A device that just signed in shows the page's shape until the account's data arrives, 8 s at most.
                         var waited by remember { mutableStateOf(false) }
                         if (SharedReport.active != null) SharedReportHost(store, content) else if (tab in listOf(0, 2, 4) && !waited && firstPull(store)) {
@@ -202,6 +209,7 @@ fun MizanApp(store: Store, content: Content, open: String? = null, onOpened: () 
 @Composable
 private fun TabBar(active: Int, onPick: (Int) -> Unit) {
     val shape = RoundedCornerShape(24.dp)
+    val minLabel = with(LocalDensity.current) { 11.dp.toSp() }       // six labels share the row; none is ever drawn smaller than this
     Row(
         Modifier.testTag("menu").windowInsetsPadding(WindowInsets.navigationBars).padding(start = 12.dp, end = 12.dp, bottom = 12.dp).fillMaxWidth()
             .shadow(12.dp, shape).background(Garden.Surface, shape).border(1.dp, Garden.Border, shape).padding(6.dp).selectableGroup(),
@@ -216,7 +224,7 @@ private fun TabBar(active: Int, onPick: (Int) -> Unit) {
                     Icon(t.icon, contentDescription = null, tint = tint)
                 }
                 BasicText(t.label, style = LocalTextStyle.current.copy(color = tint, fontWeight = if (on) FontWeight.SemiBold else FontWeight.Medium, lineHeight = 16.sp),
-                    maxLines = 1, softWrap = false, autoSize = TextAutoSize.StepBased(8.sp, 12.sp, 0.5.sp), modifier = Modifier.padding(top = 2.dp))
+                    maxLines = 1, softWrap = false, autoSize = TextAutoSize.StepBased(minLabel, 12.sp, 0.5.sp), modifier = Modifier.padding(top = 2.dp))
             }
         }
     }

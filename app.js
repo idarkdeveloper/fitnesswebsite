@@ -1051,7 +1051,7 @@ VIEWS.today = () => {
     ...(window.PF_LIFE ? window.PF_LIFE.plants(tk) : []),
   ].filter(Boolean);
   // Laptop and desktop (1200px and wider): Today is two columns, so the garden is as wide as the left one.
-  const gardenW = innerWidth >= 1200 ? Math.round((Math.min(1180, innerWidth - 304) - 24) * 1.15 / 2.15) : Math.min(760, innerWidth - (innerWidth >= 960 ? 304 : 32));
+  const gardenW = innerWidth >= 1200 ? Math.round((Math.min(1180, innerWidth - 304) - 24) * 1.15 / 2.15) : Math.min(760, innerWidth - (innerWidth >= 960 ? 304 : innerWidth >= 700 ? 144 : 32));
 
   return `<div class="today-cols"><div class="today-main">
     <section class="garden-hero" style="background-color:${window.PF_GARDEN ? window.PF_GARDEN.sky(new Date().getHours()).c[0] : '#1d1a3d'}">
@@ -5976,7 +5976,8 @@ const ACTIONS = {
   'stock-adj': (el) => { const it = state.stock[el.dataset.k]; if (!it) return; state.stock[el.dataset.k] = { ...it, left: Math.max(0, Math.min(it.size * 3, Math.round((it.left + Number(el.dataset.d)) * 100) / 100)) }; save(); rerender(); stockSheet(el.dataset.k); },
   'stock-refill': (el) => { const it = state.stock[el.dataset.k]; if (!it) return; state.stock[el.dataset.k] = { ...it, left: it.size }; save(); closeSheet(); rerender(); toast(`${it.name}: full again`); },
   'stock-empty': (el) => { const it = state.stock[el.dataset.k]; if (!it) return; state.stock[el.dataset.k] = { ...it, left: 0 }; save(); closeSheet(); rerender(); },
-  'stock-remove': (el) => { const it = state.stock[el.dataset.k]; delete state.stock[el.dataset.k]; if (state.careshop) delete state.careshop[el.dataset.k]; save(); closeSheet(); rerender(); if (it) toast(`${it.name} removed`); },
+  'stock-remove': (el) => { const k = el.dataset.k, it = state.stock[k], shop = state.careshop && state.careshop[k]; delete state.stock[k]; if (state.careshop) delete state.careshop[k]; save(); closeSheet(); rerender();
+    if (it) toast(`${it.name} removed`, { label: 'Undo', run: () => { state.stock[k] = it; if (shop !== undefined) state.careshop[k] = shop; save(); rerender(); } }); },
   'care-tab': (el) => { careTab = el.dataset.tab; history.replaceState(null, '', `#/care/${careTab}`); lastRouteKey = location.hash; rerender(); },
   'ex-tab': (el) => {
     const from = EX_TABS.indexOf(exTab);

@@ -60,3 +60,8 @@ design-qa/
 
 # ---------- Worker scratch copies ----------
 .claude/worktrees/
+
+# ---------- Impeccable: this machine only ----------
+.impeccable/config.local.json
+.impeccable/hook.cache.json
+.impeccable/audit/

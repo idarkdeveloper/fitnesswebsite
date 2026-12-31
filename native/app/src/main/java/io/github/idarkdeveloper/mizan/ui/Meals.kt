@@ -1,5 +1,6 @@
 package io.github.idarkdeveloper.mizan.ui
 
+import androidx.compose.ui.semantics.heading
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.text.KeyboardActions
@@ -57,7 +58,6 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import io.github.idarkdeveloper.mizan.data.Content
 import io.github.idarkdeveloper.mizan.data.FastTimes
 import io.github.idarkdeveloper.mizan.data.fastTimes
@@ -156,14 +156,14 @@ fun MealsScreen(store: Store, content: Content, nextWeek: Boolean = false, onRou
             }
             WeekPlan(store, content, today, start, sel, onPick = { picked = it }, onShift = { inner = "shift" }, onDislikes = { inner = "dislikes" }, onRecipe = { id, n -> inner = "recipe|$id|$n" }, onRoutine = onRoutine)
         }
-        Text("General healthy-eating guidance, not medical advice. If you have diabetes, kidney problems or take regular medication, check the plan with your doctor or a dietitian first.", color = Garden.Muted, fontSize = 13.sp)
+        Text("General healthy-eating guidance, not medical advice. If you have diabetes, kidney problems or take regular medication, check the plan with your doctor or a dietitian first.", color = Garden.Muted, fontSize = TextSize.Small)
     }
 }
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun WeekPlan(store: Store, content: Content, today: String, start: String, sel: Int, onPick: (Int) -> Unit, onShift: () -> Unit, onDislikes: () -> Unit, onRecipe: (String, Double) -> Unit, onRoutine: () -> Unit) {
-    Text("Meal plan", style = MaterialTheme.typography.headlineSmall, color = Garden.Text)
+    Text("Meal plan", style = MaterialTheme.typography.headlineSmall, color = Garden.Text, modifier = Modifier.semantics { heading() })
     val weekShift = content.shifts[store.shiftForWeek(start)]
     RowGroup(listOf({
         ListRow(weekShift?.let { "${it.name}, ${it.hours}" } ?: "No shift this week",
@@ -187,9 +187,9 @@ private fun WeekPlan(store: Store, content: Content, today: String, start: Strin
                     .heightIn(min = 68.dp).padding(vertical = 8.dp),
                 horizontalAlignment = Alignment.CenterHorizontally,
             ) {
-                Text(d.dayOfWeek.getDisplayName(TextStyle.SHORT, Locale.UK), color = if (on) Garden.Ink else Garden.Text, fontSize = 13.sp, fontWeight = if (d.toString() == today) FontWeight.Bold else FontWeight.Normal, maxLines = 1)
-                Text(thousands(kcal), color = if (on) Garden.Ink else Garden.Muted, fontSize = 12.sp, maxLines = 1)
-                Text(if (s == null) " " else if (s.id == "morning") "Early" else "Late", color = if (on) Garden.Ink else Garden.Lilac, fontSize = 11.sp, maxLines = 1)
+                Text(d.dayOfWeek.getDisplayName(TextStyle.SHORT, Locale.UK), color = if (on) Garden.Ink else Garden.Text, fontSize = TextSize.Small, fontWeight = if (d.toString() == today) FontWeight.Bold else FontWeight.Normal, maxLines = 1)
+                Text(thousands(kcal), color = if (on) Garden.Ink else Garden.Muted, fontSize = TextSize.Tiny, maxLines = 1)
+                Text(if (s == null) " " else if (s.id == "morning") "Early" else "Late", color = if (on) Garden.Ink else Garden.Lilac, fontSize = TextSize.Micro, maxLines = 1)
             }
         }
     }
@@ -198,15 +198,15 @@ private fun WeekPlan(store: Store, content: Content, today: String, start: Strin
     val subs = content.subsFor(store, start)
     Panel(label = null) {
         val name = days[sel].dayOfWeek.getDisplayName(TextStyle.FULL, Locale.UK)
-        Text(if (isToday) "Today · $name" else shortDate(day), color = Garden.Lilac, fontWeight = FontWeight.Bold, fontSize = 13.sp)
+        Text(if (isToday) "Today · $name" else shortDate(day), color = Garden.Lilac, fontWeight = FontWeight.Bold, fontSize = TextSize.Small)
         Text("${thousands(meals.sumOf { it.kcal })} kcal · ${thousands(meals.sumOf { it.protein })} g protein", style = MaterialTheme.typography.headlineSmall, color = Garden.Text)
         val t = store.targets(today)
-        if (t != null) Text("Target ${thousands(t.kcal)} kcal · ${t.protein} g protein", color = Garden.Muted, fontSize = 14.sp)
-        if (shift != null) Text("${shift.name}, ${shift.hours} with travel · break ${shift.pause}", color = Garden.Text, fontSize = 14.sp)
+        if (t != null) Text("Target ${thousands(t.kcal)} kcal · ${t.protein} g protein", color = Garden.Muted, fontSize = TextSize.Label)
+        if (shift != null) Text("${shift.name}, ${shift.hours} with travel · break ${shift.pause}", color = Garden.Text, fontSize = TextSize.Label)
         store.fastTimes(content, day)?.let { FastNote(it, onRoutine) }
         shownMeals(store, content, day, meals).forEach { (m, name, whenText) ->
             Spacer(Modifier.height(14.dp))
-            Text(name + (if (whenText.isEmpty()) "" else " · $whenText"), color = Garden.Apricot, fontWeight = FontWeight.Bold, fontSize = 14.sp)
+            Text(name + (if (whenText.isEmpty()) "" else " · $whenText"), color = Garden.Apricot, fontWeight = FontWeight.Bold, fontSize = TextSize.Label)
             FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp), modifier = Modifier.padding(top = 4.dp)) {
                 m.dishes.forEach { (dish, n) ->
                     Text(qtyName(n, dish.name), color = Garden.Text, modifier = Modifier.clip(RoundedCornerShape(12.dp)).border(BorderStroke(1.dp, Garden.Border), RoundedCornerShape(12.dp))
@@ -214,34 +214,34 @@ private fun WeekPlan(store: Store, content: Content, today: String, start: Strin
                 }
             }
             Row(verticalAlignment = Alignment.CenterVertically) {
-                Text("${thousands(m.kcal)} kcal · ${thousands(m.protein)} g protein", color = Garden.Muted, fontSize = 14.sp, modifier = Modifier.weight(1f))
+                Text("${thousands(m.kcal)} kcal · ${thousands(m.protein)} g protein", color = Garden.Muted, fontSize = TextSize.Label, modifier = Modifier.weight(1f))
                 if (isToday) LogButton(store, content, day, m, name)
             }
         }
     }
-    if (shift != null) Panel { Text(shift.tip, color = Garden.Text, fontSize = 15.sp) }
+    if (shift != null) Panel { Text(shift.tip, color = Garden.Text, fontSize = TextSize.Note) }
     val cooked = meals.flatMap { m -> m.dishes.flatMap { (d, _) -> content.dishes[d.id]?.ing?.keys.orEmpty() } }.toSet()
     val swaps = subs.orEmpty().filterKeys { it in cooked }
     if (swaps.isNotEmpty())
-        Text("Using what you bought: ${swaps.entries.joinToString(", ") { (a, b) -> "${content.ingShort(b).lowercase()} instead of ${content.ingShort(a).lowercase()}" }}.", color = Garden.Muted, fontSize = 14.sp)
+        Text("Using what you bought: ${swaps.entries.joinToString(", ") { (a, b) -> "${content.ingShort(b).lowercase()} instead of ${content.ingShort(a).lowercase()}" }}.", color = Garden.Muted, fontSize = TextSize.Label)
     content.stillNeeds(store, start, meals).takeIf { it.isNotEmpty() }?.let { need ->
-        Text("Not ticked in Grocery, but needed for this day: ${need.joinToString(", ") { content.recipeName(it) }}. Tick what you have at home.", color = Garden.Muted, fontSize = 14.sp)
+        Text("Not ticked in Grocery, but needed for this day: ${need.joinToString(", ") { content.recipeName(it) }}. Tick what you have at home.", color = Garden.Muted, fontSize = TextSize.Label)
     }
     val ups = topUps(meals, store.targets(today), content.canCook(store, start))
     if (ups.isNotEmpty()) Panel {
         val text = ups.joinToString(", ") { (d, n) -> if (n == 1.0) "${d.name} (${d.serving})" else qtyName(n, d.name) }
-        Text("To reach your target, add: $text. About +${thousands(ups.sumOf { it.first.kcal * it.second })} kcal, +${thousands(ups.sumOf { it.first.protein * it.second })} g protein.", color = Garden.Text, fontSize = 15.sp)
+        Text("To reach your target, add: $text. About +${thousands(ups.sumOf { it.first.kcal * it.second })} kcal, +${thousands(ups.sumOf { it.first.protein * it.second })} g protein.", color = Garden.Text, fontSize = TextSize.Note)
     }
     listOf(sel + 1, sel + 2).filter { it < 7 }.forEach { i ->
         Panel(onClick = { onPick(i) }) {
             Row {
-                Text(days[i].dayOfWeek.getDisplayName(TextStyle.FULL, Locale.UK), color = Garden.Text, style = MaterialTheme.typography.titleMedium, modifier = Modifier.weight(1f))
-                Text("${thousands(plans[i].sumOf { it.kcal })} kcal · ${thousands(plans[i].sumOf { it.protein })} g", color = Garden.Muted, fontSize = 14.sp)
+                Text(days[i].dayOfWeek.getDisplayName(TextStyle.FULL, Locale.UK), color = Garden.Text, style = MaterialTheme.typography.titleMedium, modifier = Modifier.semantics { heading() }.weight(1f))
+                Text("${thousands(plans[i].sumOf { it.kcal })} kcal · ${thousands(plans[i].sumOf { it.protein })} g", color = Garden.Muted, fontSize = TextSize.Label)
             }
-            shifts[i]?.let { Text("${it.name}, ${it.hours}", color = Garden.Muted, fontSize = 14.sp) }
+            shifts[i]?.let { Text("${it.name}, ${it.hours}", color = Garden.Muted, fontSize = TextSize.Label) }
             shownMeals(store, content, days[i].toString(), plans[i]).forEach { (m, name, _, time) ->
-                Text(name + (if (time.isEmpty()) "" else " · $time"), color = Garden.Apricot, fontSize = 13.sp, fontWeight = FontWeight.Bold, modifier = Modifier.padding(top = 8.dp))
-                Text(m.title, color = Garden.Text, fontSize = 14.sp)
+                Text(name + (if (time.isEmpty()) "" else " · $time"), color = Garden.Apricot, fontSize = TextSize.Small, fontWeight = FontWeight.Bold, modifier = Modifier.padding(top = 8.dp))
+                Text(m.title, color = Garden.Text, fontSize = TextSize.Label)
             }
         }
     }
@@ -271,7 +271,7 @@ internal fun DislikesView(store: Store, content: Content, back: () -> Unit) {
         trailingIcon = { if (typed.isNotEmpty()) IconButton(onClick = { typed = "" }) { Icon(Sym.Close, contentDescription = "Clear") } },
         keyboardOptions = KeyboardOptions(imeAction = ImeAction.Done), keyboardActions = KeyboardActions(onDone = { can.singleOrNull()?.let(::pick) ?: focus.clearFocus() }))
     if (typed.isNotBlank()) {
-        if (can.isNotEmpty()) Text("Tap to leave it out.", color = Garden.Muted, fontSize = 14.sp)
+        if (can.isNotEmpty()) Text("Tap to leave it out.", color = Garden.Muted, fontSize = TextSize.Label)
         listOf("Dishes" to can.filter { it.dish }, "Ingredients" to can.filter { !it.dish }).forEach { (title, list) ->
             if (list.isNotEmpty()) { GroupLabel(title); Chips { list.forEach { x -> Chip((if (x.id in dl) "Not for me: " else "") + x.name, x.id in dl, Role.Checkbox) { pick(x) } } } }
         }
@@ -282,11 +282,11 @@ internal fun DislikesView(store: Store, content: Content, back: () -> Unit) {
     // What is left out now, in one line that keeps its height, so the list under it never jumps.
     GroupLabel("Left out" + if (dl.isEmpty()) "" else " · ${dl.size}")
     Row(Modifier.fillMaxWidth().heightIn(min = 48.dp).horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
-        if (dl.isEmpty()) Text("Nothing yet", color = Garden.Muted, fontSize = 14.sp)
+        if (dl.isEmpty()) Text("Nothing yet", color = Garden.Muted, fontSize = TextSize.Label)
         dl.asReversed().forEach { x -> Box(Modifier.semantics(mergeDescendants = true) { contentDescription = "Bring back ${dislikeName(content, x)}" }) { Chip(dislikeName(content, x) + "  ×", true) { store.toggleDislike(x) } } }
     }
     val stuck = content.planner.nothingLeft(dl, store.breadKind())
-    if (stuck.isNotEmpty()) Text("Too much is left out for ${stuck.joinToString(" and ").lowercase()}: nothing remains to choose from, so the plan still uses some of it. Bring something back.", color = Garden.Text, fontSize = 14.sp)
+    if (stuck.isNotEmpty()) Text("Too much is left out for ${stuck.joinToString(" and ").lowercase()}: nothing remains to choose from, so the plan still uses some of it. Bring something back.", color = Garden.Text, fontSize = TextSize.Label)
     SlidingSegmented(listOf("Ingredients", "Dishes"), if (dishes) 1 else 0) { dishes = it == 1 }
     if (dishes) {
         content.planner.dishGroups { content.dishes[it]?.name ?: it }.forEach { (title, ids) ->
@@ -303,7 +303,7 @@ internal fun DislikesView(store: Store, content: Content, back: () -> Unit) {
     Chips {
         listOf("durum" to "Dürüm, shop-bought", "roti" to "Home-made roti").forEach { (k, label) -> Chip(label, store.breadKind() == k, Role.RadioButton) { store.changeBread(k) } }
     }
-    Text("Dürüm: half a flatbread wherever the plan had a roti.", color = Garden.Muted, fontSize = 14.sp)
+    Text("Dürüm: half a flatbread wherever the plan had a roti.", color = Garden.Muted, fontSize = TextSize.Label)
 }
 
 /** "‹ Today ›": which day the water card and the food log show. */
@@ -314,7 +314,7 @@ private fun DayNavigator(day: String, today: String, onDay: (String) -> Unit) {
             IconButton(onClick = { onDay(LocalDate.parse(day).minusDays(1).toString()) }) { Icon(Sym.Back, contentDescription = "Previous day", tint = Garden.Text) }
             Column(Modifier.weight(1f), horizontalAlignment = Alignment.CenterHorizontally) {
                 Text(if (day == today) "Today" else shortDate(day), color = Garden.Text, fontWeight = FontWeight.Bold)
-                if (day == today) Text(shortDate(day), color = Garden.Muted, fontSize = 14.sp)
+                if (day == today) Text(shortDate(day), color = Garden.Muted, fontSize = TextSize.Label)
                 else TextButton(onClick = { onDay(today) }) { Text("Back to today") }
             }
             IconButton(enabled = day < today, onClick = { onDay(LocalDate.parse(day).plusDays(1).toString()) }) { Icon(Sym.Next, contentDescription = "Next day", tint = if (day < today) Garden.Text else Garden.Border) }
@@ -342,7 +342,7 @@ internal fun FastNote(t: FastTimes, onRoutine: () -> Unit) {
             withStyle(SpanStyle(color = Garden.Lilac, textDecoration = TextDecoration.Underline)) { append("Routine") }
             append(" moves the meals to those times.")
         },
-        color = Garden.Text, fontSize = 14.sp,
+        color = Garden.Text, fontSize = TextSize.Label,
         modifier = Modifier.padding(top = 10.dp).fillMaxWidth().clip(RoundedCornerShape(14.dp)).background(Garden.Surface2)
             .clickable(onClickLabel = "Open Routine", role = Role.Button, onClick = onRoutine).heightIn(min = 48.dp).padding(12.dp),
     )

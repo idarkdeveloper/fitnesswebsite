@@ -222,6 +222,30 @@ const BASE = process.env.BASE || 'http://localhost:8765/index.html';
   ok('Enter adds the only match', await p.evaluate(() => dislikes().includes('dish:bhindi')), true);
   await p.click('[data-action="close-sheet"]'); await p.clock.runFor(600);
   ok('named on the Meal page', await p.$eval('[data-action="dislike-sheet"]', (e) => /Lemon rice with peanuts/.test(e.textContent)), true);
+  // Every planner delete has Undo, and it brings back the same entry under the same id
+  await p.evaluate(() => { Object.assign(state.life, { 'g:t': { title: 'Read', target: 5, value: 1, at: 1 }, 'b:t': { title: 'Piranesi', status: 'reading', at: 1 }, 'm:t': { label: 'Bus', amount: 3, kind: 'out', day: todayKey(), at: 1 }, 'v:t': { text: 'Sea', at: 1 }, 'n:t': { title: 'List', body: 'Oats', at: 1 }, 'ev:t': { title: 'Dentist', day: todayKey(), start: '14:00', end: '15:00' }, 'hab:t': { name: 'Read' } }); save(); });
+  for (const [route, act, key, msg] of [['goals', 'goal', 'g:t', 'Goal removed'], ['library', 'book', 'b:t', 'Book removed'], ['money', 'money', 'm:t', 'Entry deleted'], ['vision', 'vision', 'v:t', 'Card removed'], ['notes', 'note', 'n:t', 'Note deleted'], ['calendar', 'event', 'ev:t', 'Event deleted'], ['today', 'habit', 'hab:t', 'Habit removed']]) {
+    await go(route);
+    const [before, gone, text] = await p.evaluate(([a, k]) => {
+      const was = JSON.stringify(state.life[k]);
+      const own = [...document.querySelectorAll(`[data-action="life-${a}-del"]`)].find((e) => !e.dataset.id || k.endsWith(`:${e.dataset.id}`));
+      const el = own || Object.assign(document.createElement('button'), { type: 'button' });
+      if (a === 'note') { const open = document.querySelector('[data-action="life-note-open"][data-id="t"]'); if (open) open.click(); document.querySelector('[data-action="life-note-del"]').click(); }
+      else if (own) own.click();
+      else { el.dataset.action = `life-${a}-del`; el.dataset.id = 't'; document.body.append(el); el.click(); el.remove(); }
+      return [was, state.life[k] === undefined, document.querySelector('#toast span').textContent];
+    }, [act, key]);
+    ok(`${act}: deleted`, [gone, text], [true, msg]);
+    await p.evaluate(() => document.querySelector('.toast-btn').click());
+    ok(`${act}: undone`, await p.evaluate((k) => [JSON.stringify(state.life[k]), JSON.stringify(JSON.parse(localStorage.pf2_state).life[k])], key), [before, before]);
+  }
+  // Small controls can be hit in a 44px square
+  for (const [route, sel] of [['meals', 'button.chip'], ['meals/grocery', '.grocery .check'], ['profile', '.btn.sm'], ['progress', '.segmented button']]) {
+    await go(route); const h = await p.$$eval(sel, (e) => e.filter((x) => x.offsetParent).map((x) => Math.round(Math.min(x.offsetWidth, x.offsetHeight))));
+    ok(`${route} ${sel}`, h.filter((x) => x < 44), []);
+  }
+  await p.setViewportSize({ width: 768, height: 1024 }); await go('today');
+  ok('a tablet has the side menu', await p.evaluate(() => [getComputedStyle(document.querySelector('.tabbar')).display, document.querySelector('.sidebar').offsetWidth, document.documentElement.scrollWidth]), ['none', 96, 768]);
   ok('page errors', errs, []);
   await b.close(); console.log(`${n} passed`);
 })().catch((e) => { console.error('FAILED', e.message); process.exit(1); });

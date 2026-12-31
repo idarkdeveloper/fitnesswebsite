@@ -47,7 +47,6 @@ import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import io.github.idarkdeveloper.mizan.data.Content
 import io.github.idarkdeveloper.mizan.data.Health
 import io.github.idarkdeveloper.mizan.data.ReminderSettings
@@ -125,7 +124,7 @@ internal fun ProfileScreen(store: Store, content: Content, back: () -> Unit, onA
         RowGroup(listOf({
             ListRow(name.ifEmpty { "Add your name" }, syncSubline(store), { page = "you" }, leading = {
                 Box(Modifier.size(44.dp).clip(CircleShape).background(Garden.Apricot), contentAlignment = Alignment.Center) {
-                    Text((name.firstOrNull() ?: '?').uppercase(), color = Garden.Ink, fontWeight = FontWeight.Bold, fontSize = 18.sp)
+                    Text((name.firstOrNull() ?: '?').uppercase(), color = Garden.Ink, fontWeight = FontWeight.Bold, fontSize = TextSize.Lead)
                 }
             }) { Chevron() }
         }))

@@ -1,5 +1,6 @@
 package io.github.idarkdeveloper.mizan.ui
 
+import androidx.compose.ui.semantics.heading
 import android.Manifest
 import android.app.NotificationManager
 import android.content.Intent
@@ -114,7 +115,7 @@ internal fun PrayerCard(store: Store, content: Content, day: String, onOpen: () 
                 Icon(Sym.Prayer, contentDescription = null, tint = Garden.Lilac)
                 Text("Prayers", color = Garden.Text, style = MaterialTheme.typography.titleMedium)
             }
-            Text(store.nextPrayer(content, day, time.hour * 60 + time.minute, zone), color = Garden.Muted, fontSize = 14.sp)
+            Text(store.nextPrayer(content, day, time.hour * 60 + time.minute, zone), color = Garden.Muted, fontSize = TextSize.Label)
         }
         Row(Modifier.fillMaxWidth().padding(top = 4.dp)) {
             PRAYERS.forEach { p ->
@@ -133,7 +134,7 @@ internal fun PrayerCard(store: Store, content: Content, day: String, onOpen: () 
                         else if (v == MISSED) Icon(Sym.Minus, contentDescription = null, tint = Garden.Text)
                     }
                     BasicText(name, style = LocalTextStyle.current.copy(color = Garden.Text, fontWeight = FontWeight.Bold, lineHeight = 16.sp), maxLines = 1, softWrap = false, autoSize = TextAutoSize.StepBased(7.sp, 12.sp, 0.5.sp))
-                    if (at != null) Text(at, color = Garden.Muted, fontSize = 12.sp, lineHeight = 16.sp, maxLines = 1)
+                    if (at != null) Text(at, color = Garden.Muted, fontSize = TextSize.Tiny, lineHeight = 16.sp, maxLines = 1)
                 }
             }
         }
@@ -160,7 +161,7 @@ internal fun PrayersScreen(store: Store, content: Content, back: () -> Unit, tod
         "${store.prayerCount(today)} of 5 today. " + if (run > 0) "${days(run)} in a row." else "Mark all five to start a run of full days.", back, "Prayers")
 
     Panel {
-        Text(if (day == today) "Today" else LocalDate.parse(day).format(DateTimeFormatter.ofPattern("EEEE d MMMM", Locale.UK)), color = Garden.Text, style = MaterialTheme.typography.titleMedium)
+        Text(if (day == today) "Today" else LocalDate.parse(day).format(DateTimeFormatter.ofPattern("EEEE d MMMM", Locale.UK)), color = Garden.Text, style = MaterialTheme.typography.titleMedium, modifier = Modifier.semantics { heading() })
         PRAYERS.forEach { p ->
             val v = store.prayerMark(day, p); val name = prayerName(content, day, p)
             Line(name, t?.let { rtClock(it.getValue(p) % 1440) }) {
@@ -189,11 +190,11 @@ internal fun PrayersScreen(store: Store, content: Content, back: () -> Unit, tod
         val all = (0 until first.lengthOfMonth()).map { first.plusDays(it.toLong()).toString() }
         Row(verticalAlignment = Alignment.CenterVertically) {
             IconButton(onClick = { month-- }, modifier = Modifier.size(48.dp)) { Icon(Sym.Back, "Month before", tint = Garden.Text) }
-            Text(first.format(DateTimeFormatter.ofPattern("MMMM yyyy", Locale.UK)), color = Garden.Text, style = MaterialTheme.typography.titleMedium, textAlign = TextAlign.Center, modifier = Modifier.weight(1f))
+            Text(first.format(DateTimeFormatter.ofPattern("MMMM yyyy", Locale.UK)), color = Garden.Text, style = MaterialTheme.typography.titleMedium, textAlign = TextAlign.Center, modifier = Modifier.semantics { heading() }.weight(1f))
             IconButton(onClick = { month++ }, enabled = month < 0, modifier = Modifier.size(48.dp)) { Icon(Sym.Next, "Month after", tint = if (month < 0) Garden.Text else Garden.Border) }
         }
-        Text("${days(all.count { store.prayerCount(it) == 5 })}. Tap a day to change it.", color = Garden.Muted, fontSize = 14.sp, textAlign = TextAlign.Center, modifier = Modifier.fillMaxWidth().padding(bottom = 8.dp))
-        Row(Modifier.clearAndSetSemantics { }) { listOf("M", "T", "W", "T", "F", "S", "S").forEach { Text(it, color = Garden.Muted, fontSize = 12.sp, textAlign = TextAlign.Center, modifier = Modifier.weight(1f)) } }
+        Text("${days(all.count { store.prayerCount(it) == 5 })}. Tap a day to change it.", color = Garden.Muted, fontSize = TextSize.Label, textAlign = TextAlign.Center, modifier = Modifier.fillMaxWidth().padding(bottom = 8.dp))
+        Row(Modifier.clearAndSetSemantics { }) { listOf("M", "T", "W", "T", "F", "S", "S").forEach { Text(it, color = Garden.Muted, fontSize = TextSize.Tiny, textAlign = TextAlign.Center, modifier = Modifier.weight(1f)) } }
         // Monday first, with empty places before the 1st and after the last day
         (List<String?>(first.dayOfWeek.value - 1) { null } + all).chunked(7).forEach { week ->
             Row(Modifier.fillMaxWidth().padding(top = 4.dp), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
@@ -207,11 +208,11 @@ internal fun PrayersScreen(store: Store, content: Content, back: () -> Unit, tod
     val owed = store.prayersOwed(); val total = owed.values.sumOf { it.size }
     Panel {
         Row(Modifier.semantics(mergeDescendants = true) {}, verticalAlignment = Alignment.CenterVertically) {
-            Text("Prayers to make up", color = Garden.Text, style = MaterialTheme.typography.titleMedium, modifier = Modifier.weight(1f))
+            Text("Prayers to make up", color = Garden.Text, style = MaterialTheme.typography.titleMedium, modifier = Modifier.semantics { heading() }.weight(1f))
             Text("$total", color = Garden.Text, style = MaterialTheme.typography.headlineMedium)
         }
         Text((if (total > 0) "Counted from the prayers marked missed, oldest first." else "Nothing owed.") + " A prayer you leave unmarked is not counted.",
-            color = Garden.Muted, fontSize = 14.sp, modifier = Modifier.padding(top = 4.dp))
+            color = Garden.Muted, fontSize = TextSize.Label, modifier = Modifier.padding(top = 4.dp))
         content.prayer.names.forEach { (p, name) ->
             val missed = owed[p].orEmpty()
             if (missed.isNotEmpty()) Line(name, "${missed.size} to make up") {
@@ -250,7 +251,7 @@ private fun PrayerAlerts(store: Store, onCity: () -> Unit) {
                     !allowed -> "Notifications are turned off for Mizan."
                     !exact -> "On. Android may deliver them a few minutes late."
                     else -> "On, at the start of each prayer. Not for one you have already marked as prayed."
-                }, color = Garden.Muted, fontSize = 14.sp)
+                }, color = Garden.Muted, fontSize = TextSize.Label)
             }
             Switch(checked = on, onCheckedChange = null)
         }
@@ -271,7 +272,7 @@ private fun Line(name: String, sub: String?, actions: @Composable () -> Unit) {
     FlowRow(Modifier.fillMaxWidth().padding(vertical = 6.dp), horizontalArrangement = Arrangement.SpaceBetween, itemVerticalAlignment = Alignment.CenterVertically) {
         Column(Modifier.semantics(mergeDescendants = true) {}) {
             Text(name, color = Garden.Text, fontWeight = FontWeight.Bold)
-            if (sub != null) Text(sub, color = Garden.Muted, fontSize = 14.sp)
+            if (sub != null) Text(sub, color = Garden.Muted, fontSize = TextSize.Label)
         }
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) { actions() }
     }
@@ -296,8 +297,8 @@ private fun MonthDay(store: Store, day: String, picked: Boolean, future: Boolean
     ) {
         if (full) Icon(Sym.Check, contentDescription = null, tint = Garden.SuccessInk)
         else {
-            Text("${LocalDate.parse(day).dayOfMonth}", color = Garden.Text, fontSize = 15.sp, lineHeight = 18.sp)
-            if (n + missed > 0) Text("$n/5", color = Garden.Muted, fontSize = 12.sp, lineHeight = 14.sp)
+            Text("${LocalDate.parse(day).dayOfMonth}", color = Garden.Text, fontSize = TextSize.Note, lineHeight = 18.sp)
+            if (n + missed > 0) Text("$n/5", color = Garden.Muted, fontSize = TextSize.Tiny, lineHeight = 14.sp)
         }
     }
 }

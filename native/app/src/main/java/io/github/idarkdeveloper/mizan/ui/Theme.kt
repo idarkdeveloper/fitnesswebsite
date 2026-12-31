@@ -126,6 +126,22 @@ internal fun typography(theme: String): Typography {
     }
 }
 
+/**
+ * The small text sizes, in one place (styles.css: --fs-2xs … --fs-xl). Titles and big numbers use MaterialTheme.typography.
+ * A screen names a size from here instead of typing a number.
+ */
+internal object TextSize {
+    val Micro = 11.sp      // third line of a day cell, chart axis
+    val Tiny = 12.sp       // --fs-xs: day names, badges
+    val Small = 13.sp      // --fs-sm: hints and side notes
+    val Label = 14.sp      // --fs-label: the line under a title
+    val Note = 15.sp       // a sentence inside a card
+    val Body = 16.sp       // --fs-body
+    val Row = 17.sp        // the title of a row, a big button
+    val Lead = 18.sp       // --fs-lg: a group's heading
+    val Title = 20.sp      // --fs-xl
+}
+
 /* ---------- The window around the app: system bars, launch screen ---------- */
 
 /** What a screen asks of the frame: [bleed] draws under the status bar (a photo), [overPhoto] keeps its icons light. */

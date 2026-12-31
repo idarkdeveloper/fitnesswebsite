@@ -2,6 +2,9 @@ package io.github.idarkdeveloper.mizan
 
 import android.graphics.Bitmap
 import androidx.activity.ComponentActivity
+import androidx.compose.ui.test.hasTestTag
+import androidx.compose.ui.test.isHeading
+import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onFirst
@@ -28,9 +31,11 @@ import io.github.idarkdeveloper.mizan.data.widgetData
 import io.github.idarkdeveloper.mizan.data.youtubeId
 import io.github.idarkdeveloper.mizan.ui.MizanApp
 import io.github.idarkdeveloper.mizan.ui.MizanTheme
+import io.github.idarkdeveloper.mizan.ui.Toasts
 import io.github.idarkdeveloper.mizan.ui.averageMood
 import io.github.idarkdeveloper.mizan.ui.cents
 import io.github.idarkdeveloper.mizan.ui.dataUrlPicture
+import io.github.idarkdeveloper.mizan.ui.drop
 import io.github.idarkdeveloper.mizan.ui.euro
 import io.github.idarkdeveloper.mizan.ui.eventProblem
 import io.github.idarkdeveloper.mizan.ui.goalCount
@@ -269,7 +274,10 @@ class MoreParityTest {
         open("Library"); shot("library")
         rule.onNodeWithText("Susanna Clarke").assertExists(); back()
         open("Money"); shot("money"); rule.onNodeWithText("€320.50 of €300.00 spent. €20.50 over.").assertExists(); back()
-        open("Vision board"); shot("vision")
+        open("Vision board")
+        // photos load off the main thread: this one has to arrive
+        rule.waitUntil(10_000) { Thread.sleep(50); rule.onAllNodes(hasTestTag("vision-photo"), useUnmergedTree = true).fetchSemanticsNodes().isNotEmpty() }
+        shot("vision")
         rule.onNodeWithText("+ Add a card").performClick()
         rule.onNodeWithText("Add card").performScrollTo().performClick()
         rule.onNodeWithText("Add a few words for the card.").assertExists()
@@ -322,5 +330,29 @@ class MoreParityTest {
         rule.setContent { MizanTheme { MizanApp(store, Content(rule.activity)) } }
         rule.onNodeWithText("More").performClick()
         shot("wide")
+    }
+
+    /** A tablet held upright gets the rail too, and the page's title is a heading for TalkBack. */
+    @Config(qualifiers = "w800dp-h1280dp-mdpi")
+    @Test fun tabletUsesARail() {
+        val store = Store(rule.activity)
+        rule.setContent { MizanTheme { MizanApp(store, Content(rule.activity)) } }
+        rule.onNodeWithTag("rail").assertExists(); rule.onNodeWithTag("menu").assertDoesNotExist()
+        shot("tablet")
+        rule.onNodeWithText("Meal").performClick()
+        rule.onAllNodes(hasText("Meal") and isHeading())[0].assertExists()
+        shot("tablet-meal")
+    }
+
+    @Test fun undoPutsADeletedEntryBack() {
+        val store = Store(rule.activity)
+        for (key in listOf("g:x", "b:x", "m:x", "v:x", "n:x", "ev:x", "hab:x")) {
+            val was = obj("title" to "One", "at" to 5); store.lifePut(key, was)
+            drop(store, key, "Removed")
+            assertNull(key, store.life(key)); assertNull(key, Store(rule.activity).life(key))
+            Toasts.current!!.undo!!()
+            assertEquals(key, was.toString(), Store(rule.activity).life(key).toString())
+        }
+        Toasts.clear(); drop(store, "g:none", "Removed"); assertNull(Toasts.current)      // nothing there: no message
     }
 }

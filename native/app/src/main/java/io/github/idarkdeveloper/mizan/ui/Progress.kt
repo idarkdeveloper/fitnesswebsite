@@ -1,5 +1,6 @@
 package io.github.idarkdeveloper.mizan.ui
 
+import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.input.pointer.pointerInput
@@ -54,7 +55,6 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import io.github.idarkdeveloper.mizan.data.Training
 import io.github.idarkdeveloper.mizan.data.Workout
 import io.github.idarkdeveloper.mizan.data.Content
@@ -98,7 +98,7 @@ internal fun ProgressPanel(t: Training, content: Content, open: (String) -> Unit
             Stat("${t.masteredCount()}/${t.totalSteps}", "Mastered", Modifier.weight(1f)) { tab = "strength" }
         }
         if (streakInfo) Panel {
-            Text("Activity streak", style = MaterialTheme.typography.titleMedium, color = Garden.Text)
+            Text("Activity streak", style = MaterialTheme.typography.titleMedium, color = Garden.Text, modifier = Modifier.semantics { heading() })
             Text("Your streak counts consecutive scheduled training days with a logged workout. Rest days are skipped, so they never break it.", color = Garden.Text)
             Text("Current: ${streak.current} · Best: ${streak.best}", color = Garden.Muted, modifier = Modifier.padding(top = 6.dp))
         }
@@ -119,15 +119,15 @@ private fun Stat(value: String, label: String, modifier: Modifier, onClick: () -
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
         Text(value, style = MaterialTheme.typography.headlineSmall, color = Garden.Apricot, maxLines = 1)
-        Text(label, color = Garden.Muted, fontSize = 13.sp, textAlign = TextAlign.Center)
+        Text(label, color = Garden.Muted, fontSize = TextSize.Small, textAlign = TextAlign.Center)
     }
 }
 
 @Composable
 private fun Heading(title: String, side: String = "") {
     Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.Bottom) {
-        Text(title, style = MaterialTheme.typography.titleMedium, color = Garden.Text, modifier = Modifier.weight(1f))
-        if (side.isNotEmpty()) Text(side, color = Garden.Muted, fontSize = 13.sp)
+        Text(title, style = MaterialTheme.typography.titleMedium, color = Garden.Text, modifier = Modifier.semantics { heading() }.weight(1f))
+        if (side.isNotEmpty()) Text(side, color = Garden.Muted, fontSize = TextSize.Small)
     }
 }
 
@@ -144,12 +144,12 @@ private fun Strength(t: Training, content: Content, workouts: List<Workout>, ope
                 verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp),
             ) {
                 content.art(l.id)?.let { Box(Modifier.size(10.dp).clip(CircleShape).background(artDot(it.hue))) }
-                Text(l.name, color = Garden.Text, fontSize = 14.sp, modifier = Modifier.width(104.dp))
+                Text(l.name, color = Garden.Text, fontSize = TextSize.Label, modifier = Modifier.width(104.dp))
                 Segments(l.steps.mapIndexed { i, s -> if (t.isMastered(s)) 2 else if (started && i == cur) 1 else 0 }, Modifier.weight(1f))
-                Text("$m/${l.steps.size}", color = Garden.Muted, fontSize = 13.sp)
+                Text("$m/${l.steps.size}", color = Garden.Muted, fontSize = TextSize.Small)
             }
         }
-        Text("Green: mastered · Apricot, taller: current · Grey: not yet", color = Garden.Muted, fontSize = 13.sp, modifier = Modifier.padding(top = 8.dp))
+        Text("Green: mastered · Apricot, taller: current · Grey: not yet", color = Garden.Muted, fontSize = TextSize.Small, modifier = Modifier.padding(top = 8.dp))
     }
     RowGroup(listOf({ ListRow("Your strength records", onClick = { open("records") }, leading = { IconBadge(Sym.Award) }) { Chevron() } }))
     Heading("Challenges", "${t.challenges.count { t.joined(it) }} joined")
@@ -159,7 +159,7 @@ private fun Strength(t: Training, content: Content, workouts: List<Workout>, ope
         Panel {
             Heading(c.name, "$done / $total")
             Box(Modifier.padding(top = 8.dp)) { Segments(steps.map { if (t.isMastered(it)) 2 else if (it == next && joined) 1 else 0 }) }
-            Text(if (done >= total) "Completed. Every badge earned." else "Next badge: master ${next?.name.orEmpty()}", color = Garden.Muted, fontSize = 14.sp, modifier = Modifier.padding(top = 8.dp))
+            Text(if (done >= total) "Completed. Every badge earned." else "Next badge: master ${next?.name.orEmpty()}", color = Garden.Muted, fontSize = TextSize.Label, modifier = Modifier.padding(top = 8.dp))
             if (done < total) {
                 if (joined) OutlinedButton(onClick = { open("ladder:${c.ladder}") }, modifier = Modifier.padding(top = 8.dp).heightIn(min = 48.dp).semantics { contentDescription = "Continue ${c.name}" }) { Text("Continue") }
                 else OutlinedButton(onClick = { t.join(c); Toasts.show("Joined! ${t.ladder(c.ladder)?.name ?: c.name} is now on your progress board.") }, modifier = Modifier.padding(top = 8.dp).heightIn(min = 48.dp).semantics { contentDescription = "Join ${c.name}" }) { Text("Join") }
@@ -208,7 +208,7 @@ internal fun WorkoutDetail(t: Training, w: Workout, back: () -> Unit) {
         }
     })
     Button(onClick = { asking = true }, colors = dangerButtonColors(), modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)) { Text("Delete workout") }
-    Text("Deleting a workout does not undo levels already earned.", color = Garden.Muted, fontSize = 13.sp)
+    Text("Deleting a workout does not undo levels already earned.", color = Garden.Muted, fontSize = TextSize.Small)
     if (asking) AlertDialog(
         onDismissRequest = { asking = false }, containerColor = Garden.Surface,
         title = { Text("Delete this workout?") }, text = { Text("It is removed from your history and streak.") },
@@ -278,19 +278,19 @@ private fun Body(t: Training) {
 internal fun WeightChart(weights: Map<LocalDate, Float>, today: LocalDate, goal: Float?) {
     val days = (29 downTo 0).map { today.minusDays(it.toLong()) }
     val dots = days.mapIndexedNotNull { i, d -> weights[d]?.let { i to it } }
-    if (dots.size < 2) { Text(if (dots.size == 1) "One more weigh-in and your 30-day chart appears here." else "Your 30-day chart appears after two weigh-ins.", color = Garden.Muted, fontSize = 14.sp, modifier = Modifier.padding(top = 10.dp)); return }
+    if (dots.size < 2) { Text(if (dots.size == 1) "One more weigh-in and your 30-day chart appears here." else "Your 30-day chart appears after two weigh-ins.", color = Garden.Muted, fontSize = TextSize.Label, modifier = Modifier.padding(top = 10.dp)); return }
     val line = days.mapIndexedNotNull { i, d -> average7(weights, d)?.let { i to it } }
     var lo = (dots + line).minOf { it.second }; var hi = (dots + line).maxOf { it.second }
     val showGoal = goal != null && goal >= lo - 3 && goal <= hi + 3
     if (showGoal) { lo = minOf(lo, goal!!); hi = maxOf(hi, goal) }
     val pad = maxOf(0.6f, (hi - lo) * 0.15f); lo = floor(lo - pad); hi = ceil(hi + pad)
     val measure = rememberTextMeasurer()
-    val style = TextStyle(color = Garden.Muted, fontSize = 11.sp)
+    val style = TextStyle(color = Garden.Muted, fontSize = TextSize.Micro)
     val grid = Garden.Border; val trend = Garden.Apricot; val dot = Garden.Text; val goalColor = Garden.Leaf
     val summary = "Weight over the last 30 days: ${one(dots.first().second)} kg on ${DAY_MONTH.format(days[dots.first().first])}, ${one(dots.last().second)} kg on ${DAY_MONTH.format(days[dots.last().first])}."
     // tap or drag across the chart to read one day
     var at by remember(today) { mutableStateOf<Int?>(null) }
-    at?.let { i -> Text(chartReadout(weights, days[i]), color = Garden.Text, fontWeight = FontWeight.Bold, fontSize = 14.sp, modifier = Modifier.padding(top = 8.dp).semantics { liveRegion = LiveRegionMode.Polite }) }
+    at?.let { i -> Text(chartReadout(weights, days[i]), color = Garden.Text, fontWeight = FontWeight.Bold, fontSize = TextSize.Label, modifier = Modifier.padding(top = 8.dp).semantics { liveRegion = LiveRegionMode.Polite }) }
     Canvas(
         Modifier.fillMaxWidth().height(170.dp).padding(top = 10.dp).semantics {
             contentDescription = "30-day weight chart. Tap or drag to read one day."
@@ -322,8 +322,8 @@ internal fun WeightChart(weights: Map<LocalDate, Float>, today: LocalDate, goal:
         val now = measure.measure(if (today.toString() == todayKey()) "Today" else DAY_MONTH.format(today), style)
         drawText(now, topLeft = Offset(right - now.size.width, bottom + 4.dp.toPx()))
     }
-    Text("Line: 7-day average · Dots: weigh-ins${if (showGoal) " · Dashed: goal" else ""}", color = Garden.Muted, fontSize = 13.sp)
-    Text(summary, color = Garden.Muted, fontSize = 13.sp)
+    Text("Line: 7-day average · Dots: weigh-ins${if (showGoal) " · Dashed: goal" else ""}", color = Garden.Muted, fontSize = TextSize.Small)
+    Text(summary, color = Garden.Muted, fontSize = TextSize.Small)
 }
 
 /* ---------- Steps, sleep and water ---------- */
@@ -380,8 +380,8 @@ private fun Steps(t: Training) {
         Panel {
             Heading(h.title, "last 30 days")
             HabitBars(values, h.goal)
-            Text("7-day average ${mean(values.takeLast(7).filterNotNull())} · 30-day average ${mean(got)}", color = Garden.Text, fontSize = 14.sp, modifier = Modifier.padding(top = 8.dp))
-            Text("Goal ${h.show(h.goal)} (dashed) met on $met of ${got.size} logged days.", color = Garden.Muted, fontSize = 14.sp)
+            Text("7-day average ${mean(values.takeLast(7).filterNotNull())} · 30-day average ${mean(got)}", color = Garden.Text, fontSize = TextSize.Label, modifier = Modifier.padding(top = 8.dp))
+            Text("Goal ${h.show(h.goal)} (dashed) met on $met of ${got.size} logged days.", color = Garden.Muted, fontSize = TextSize.Label)
         }
     }
     habits.firstOrNull { it.field == editing }?.let { h ->

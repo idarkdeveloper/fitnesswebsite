@@ -1,5 +1,6 @@
 package io.github.idarkdeveloper.mizan.ui
 
+import androidx.compose.ui.semantics.heading
 import android.content.Context
 import android.content.Intent
 import android.net.Uri
@@ -233,7 +234,7 @@ internal fun WorkoutScreen(t: Training, content: Content, onSaved: (Summary?) ->
             IconButton(onClick = ::cancel) { Icon(Sym.Close, "Cancel workout", tint = Garden.Text) }
             Column(Modifier.weight(1f), horizontalAlignment = Alignment.CenterHorizontally) {
                 Text(if (d.quick) "Log ${step.name}" else t.plan.name, color = Garden.Text, fontWeight = FontWeight.Bold, textAlign = TextAlign.Center)
-                Text("${clockText(maxOf(0L, (now - d.started) / 1000))} elapsed", color = Garden.Muted, fontSize = 13.sp)
+                Text("${clockText(maxOf(0L, (now - d.started) / 1000))} elapsed", color = Garden.Muted, fontSize = TextSize.Small)
             }
             IconButton(onClick = { store.changeVoice(!store.voice); if (store.voice) coach.say("Voice coach on.") else coach.hush(); toast(context, if (store.voice) "Voice coach on" else "Voice coach off") }) {
                 Icon(if (store.voice) Sym.Volume else Sym.Mute, "Voice coach ${if (store.voice) "on" else "off"}", tint = Garden.Text)
@@ -245,15 +246,15 @@ internal fun WorkoutScreen(t: Training, content: Content, onSaved: (Summary?) ->
         Photo(content, listOf(step.id, f.ladder.id, f.ladder.steps[0].id), Modifier.fillMaxWidth().height(200.dp))
         Row(verticalAlignment = Alignment.CenterVertically) {
             Column(Modifier.weight(1f)) {
-                Text("${f.ladder.name} · ${f.index + 1} of ${f.ladder.steps.size} · ${if (mastered) "Mastered" else "Level $lvl"}", color = Garden.Muted, fontSize = 13.sp)
-                Text(step.name, style = MaterialTheme.typography.headlineMedium, color = Garden.Text)
+                Text("${f.ladder.name} · ${f.index + 1} of ${f.ladder.steps.size} · ${if (mastered) "Mastered" else "Level $lvl"}", color = Garden.Muted, fontSize = TextSize.Small)
+                Text(step.name, style = MaterialTheme.typography.headlineMedium, color = Garden.Text, modifier = Modifier.semantics { heading() })
             }
             OutlinedButton(onClick = { howTo = !howTo }, modifier = Modifier.heightIn(min = 48.dp)) { Text(if (howTo) "Close" else "How to") }
         }
         if (howTo) Panel {
             t.videoId(step.id)?.let { id -> OutlinedButton(onClick = { openVideo(context, id) }, modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)) { Icon(Sym.Play, null); Text(" Watch how (video)") } }
             step.steps.forEachIndexed { i, x -> Text("${i + 1}. $x", color = Garden.Text, modifier = Modifier.padding(top = 6.dp)) }
-            if (step.cues.isNotEmpty()) Text("Form cues", color = Garden.Text, style = MaterialTheme.typography.titleMedium, modifier = Modifier.padding(top = 12.dp))
+            if (step.cues.isNotEmpty()) Text("Form cues", color = Garden.Text, style = MaterialTheme.typography.titleMedium, modifier = Modifier.semantics { heading() }.padding(top = 12.dp))
             step.cues.forEach { Text("• $it", color = Garden.Text, modifier = Modifier.padding(top = 4.dp)) }
         }
 
@@ -261,7 +262,7 @@ internal fun WorkoutScreen(t: Training, content: Content, onSaved: (Summary?) ->
             when {
                 cur == null -> BigButton(if (d.quick) "Save sets" else "✓ Finish workout", ::finish)
                 resting -> Button(onClick = { put(d.copy(restEnd = 0)); say(setLine(t, d, cur)) }, modifier = Modifier.fillMaxWidth().heightIn(min = 52.dp)) {
-                    Text("Rest ${clockText(maxOf(0L, (d.restEnd - now + 999) / 1000))} · Skip", fontWeight = FontWeight.Bold, fontSize = 17.sp)
+                    Text("Rest ${clockText(maxOf(0L, (d.restEnd - now + 999) / 1000))} · Skip", fontWeight = FontWeight.Bold, fontSize = TextSize.Row)
                 }
                 else -> BigButton("Set done") { recordSet(d, cur) }
             }
@@ -275,7 +276,7 @@ internal fun WorkoutScreen(t: Training, content: Content, onSaved: (Summary?) ->
 
         Panel {
             if (cur != null) {
-                Text("Exercise ${ei + 1} of ${d.entries.size}", color = Garden.Lilac, fontWeight = FontWeight.Bold, fontSize = 13.sp)
+                Text("Exercise ${ei + 1} of ${d.entries.size}", color = Garden.Lilac, fontWeight = FontWeight.Bold, fontSize = TextSize.Small)
                 Text("Set ${cur.s + 1} of ${entry.values.size}", style = MaterialTheme.typography.headlineSmall, color = Garden.Text)
                 val best = remember(step.id) { bestSet(store.workouts(), step.id) }
                 Text("Target $target $unit${if (step.perSide) " per side" else ""} · ${if (mastered) "mastered" else "level $lvl"}${best?.let { " · best $it" } ?: ""}", color = Garden.Muted)
@@ -288,7 +289,7 @@ internal fun WorkoutScreen(t: Training, content: Content, onSaved: (Summary?) ->
                     StatBox("Last set", last?.let { "$it $unit" } ?: "–", Modifier.weight(1f))
                 }
                 val label = "${if (step.hold) "Seconds held" else "Reps done"}${if (step.perSide) ", per side" else ""}"
-                Text(label, color = Garden.Muted, fontSize = 13.sp, modifier = Modifier.fillMaxWidth().padding(top = 12.dp), textAlign = TextAlign.Center)
+                Text(label, color = Garden.Muted, fontSize = TextSize.Small, modifier = Modifier.fillMaxWidth().padding(top = 12.dp), textAlign = TextAlign.Center)
                 Stepper(entry.values[cur.s], if (step.hold) 5 else 1, label, if (step.hold) "5 seconds less" else "One fewer rep", if (step.hold) "5 seconds more" else "One more rep") { put(d.setValue(cur, it)) }
                 if (step.hold && !resting) HoldTimer(d, now, target, ::put) { seconds ->
                     toast(context, "Hold recorded: $seconds s")
@@ -298,7 +299,7 @@ internal fun WorkoutScreen(t: Training, content: Content, onSaved: (Summary?) ->
                 Spacer(Modifier.height(10.dp))
             }
             main()
-            Text(helper, color = Garden.Muted, fontSize = 13.sp, textAlign = TextAlign.Center, modifier = Modifier.fillMaxWidth().padding(top = 8.dp))
+            Text(helper, color = Garden.Muted, fontSize = TextSize.Small, textAlign = TextAlign.Center, modifier = Modifier.fillMaxWidth().padding(top = 8.dp))
         }
 
         // All sets: tap to jump to one, tap a finished one to redo it
@@ -316,7 +317,7 @@ internal fun WorkoutScreen(t: Training, content: Content, onSaved: (Summary?) ->
                 ) {
                     Tick(done)
                     Text(name, color = if (done) Garden.Muted else Garden.Text, fontWeight = if (here) FontWeight.Bold else FontWeight.Normal, modifier = Modifier.weight(1f))
-                    Text(value, color = Garden.Muted, fontSize = 14.sp)
+                    Text(value, color = Garden.Muted, fontSize = TextSize.Label)
                 }
             }
         })
@@ -340,26 +341,26 @@ private fun WarmupView(
         IconButton(onClick = cancel) { Icon(Sym.Close, "Cancel workout", tint = Garden.Text) }
         Column(Modifier.weight(1f), horizontalAlignment = Alignment.CenterHorizontally) {
             Text("Warm-up", color = Garden.Text, fontWeight = FontWeight.Bold)
-            Text("${w.i + 1} of ${w.list.size} · about ${t.warmupMinutes(w.list)} min", color = Garden.Muted, fontSize = 13.sp)
+            Text("${w.i + 1} of ${w.list.size} · about ${t.warmupMinutes(w.list)} min", color = Garden.Muted, fontSize = TextSize.Small)
         }
         TextButton(onClick = skip, modifier = Modifier.heightIn(min = 48.dp)) { Text("Skip") }
     }
     Segments(w.list.indices.map { if (it < w.i) 2 else if (it == w.i) 1 else 0 }, label = "Warm-up move ${w.i + 1} of ${w.list.size}")
     Panel {
         Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally) {
-            Text("${if (m.seconds != null) "Timed" else "Reps"}${if (m.perSide) " · each side" else ""}", color = Garden.Lilac, fontWeight = FontWeight.Bold, fontSize = 13.sp)
-            Text(m.name, style = MaterialTheme.typography.headlineMedium, color = Garden.Text, textAlign = TextAlign.Center, modifier = Modifier.padding(top = 6.dp))
+            Text("${if (m.seconds != null) "Timed" else "Reps"}${if (m.perSide) " · each side" else ""}", color = Garden.Lilac, fontWeight = FontWeight.Bold, fontSize = TextSize.Small)
+            Text(m.name, style = MaterialTheme.typography.headlineMedium, color = Garden.Text, textAlign = TextAlign.Center, modifier = Modifier.semantics { heading() }.padding(top = 6.dp))
             Text(m.how, color = Garden.Muted, textAlign = TextAlign.Center, modifier = Modifier.padding(top = 8.dp))
             val amount = m.seconds?.let { s -> clockText(if (running) maxOf(0L, (w.end - now + 999) / 1000) else s * (if (m.perSide) 2L else 1L)) } ?: "${m.reps}${if (m.perSide) " each side" else ""}"
             Text(amount, style = MaterialTheme.typography.displayMedium, color = Garden.Apricot, modifier = Modifier.padding(vertical = 10.dp))
-            if (m.seconds == null) Text("reps, slow and controlled", color = Garden.Muted, fontSize = 13.sp)
-            else if (m.perSide) Text("${m.seconds} s each side", color = Garden.Muted, fontSize = 13.sp)
+            if (m.seconds == null) Text("reps, slow and controlled", color = Garden.Muted, fontSize = TextSize.Small)
+            else if (m.perSide) Text("${m.seconds} s each side", color = Garden.Muted, fontSize = TextSize.Small)
         }
         Spacer(Modifier.height(10.dp))
         val last = w.i == w.list.size - 1
         if (m.seconds != null && !running && w.i !in w.timed) BigButton(if (m.perSide) "Start ${m.seconds * 2} s timer (switch sides halfway)" else "Start timer") { startTimer(m) }
         else BigButton(if (last) "Start workout" else "Next: ${t.moves[w.list[w.i + 1]]!!.name}", next)
-        if (running) Text("Next starts when you tap, or when the timer ends.", color = Garden.Muted, fontSize = 13.sp, textAlign = TextAlign.Center, modifier = Modifier.fillMaxWidth().padding(top = 8.dp))
+        if (running) Text("Next starts when you tap, or when the timer ends.", color = Garden.Muted, fontSize = TextSize.Small, textAlign = TextAlign.Center, modifier = Modifier.fillMaxWidth().padding(top = 8.dp))
     }
     RowGroup(w.list.mapIndexed { i, id ->
         {
@@ -369,13 +370,13 @@ private fun WarmupView(
             }
         }
     })
-    Text("You can turn the warm-up off under Profile → Training.", color = Garden.Muted, fontSize = 13.sp, textAlign = TextAlign.Center, modifier = Modifier.fillMaxWidth())
+    Text("You can turn the warm-up off under Profile → Training.", color = Garden.Muted, fontSize = TextSize.Small, textAlign = TextAlign.Center, modifier = Modifier.fillMaxWidth())
 }
 
 @Composable
 private fun StatBox(label: String, value: String, modifier: Modifier) {
     Column(modifier.clip(RoundedCornerShape(16.dp)).background(Garden.Surface2).padding(12.dp).semantics(mergeDescendants = true) { }) {
-        Text(label, color = Garden.Muted, fontSize = 13.sp)
+        Text(label, color = Garden.Muted, fontSize = TextSize.Small)
         Text(value, color = Garden.Text, style = MaterialTheme.typography.headlineSmall)
     }
 }
@@ -504,7 +505,7 @@ internal fun SummaryScreen(t: Training, s: Summary, done: () -> Unit) {
             }
         })
         if (s.newBadges.isNotEmpty()) {
-            Text("New badge${if (s.newBadges.size > 1) "s" else ""}", style = MaterialTheme.typography.titleMedium, color = Garden.Text)
+            Text("New badge${if (s.newBadges.size > 1) "s" else ""}", style = MaterialTheme.typography.titleMedium, color = Garden.Text, modifier = Modifier.semantics { heading() })
             Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(12.dp)) { s.newBadges.forEach { Medal(it) } }
         }
         BigButton("Done", done)
@@ -523,10 +524,10 @@ internal fun Medal(b: Badge) {
             contentAlignment = Alignment.Center,
         ) {
             Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                b.num?.let { Text("$it", color = if (b.earned) Garden.Apricot else Garden.Muted, fontWeight = FontWeight.Bold, fontSize = 18.sp) }
+                b.num?.let { Text("$it", color = if (b.earned) Garden.Apricot else Garden.Muted, fontWeight = FontWeight.Bold, fontSize = TextSize.Lead) }
                 Icon(if (b.earned) Sym.Trophy else Sym.Lock, null, tint = if (b.earned) Garden.Apricot else Garden.Muted, modifier = Modifier.size(if (b.num != null) 18.dp else 30.dp))
             }
         }
-        Text(b.name, color = if (b.earned) Garden.Text else Garden.Muted, fontSize = 13.sp, textAlign = TextAlign.Center, modifier = Modifier.padding(top = 6.dp).clearAndSetSemantics { })
+        Text(b.name, color = if (b.earned) Garden.Text else Garden.Muted, fontSize = TextSize.Small, textAlign = TextAlign.Center, modifier = Modifier.padding(top = 6.dp).clearAndSetSemantics { })
     }
 }

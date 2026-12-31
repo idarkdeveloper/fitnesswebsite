@@ -30,7 +30,6 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import io.github.idarkdeveloper.mizan.data.Content
 import io.github.idarkdeveloper.mizan.data.GroceryItem
 import io.github.idarkdeveloper.mizan.data.GroceryWeek
@@ -67,8 +66,8 @@ internal fun GroceryList(store: Store, content: Content, monday: String, next: B
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(14.dp)) {
             Ring(if (all.isEmpty()) 0f else ticked / all.size.toFloat(), "$ticked/${all.size}")
             Column(Modifier.weight(1f)) {
-                Text("${if (next) "Next week" else "This week"}, one person", color = Garden.Text, fontSize = 17.sp, fontWeight = FontWeight.Bold)
-                Text("Amounts are suggestions${if (week.withTopUps) ", with your daily top-ups" else ""}. Tick what you buy or already have. Tap a name to note a swap.", color = Garden.Muted, fontSize = 14.sp)
+                Text("${if (next) "Next week" else "This week"}, one person", color = Garden.Text, fontSize = TextSize.Row, fontWeight = FontWeight.Bold)
+                Text("Amounts are suggestions${if (week.withTopUps) ", with your daily top-ups" else ""}. Tick what you buy or already have. Tap a name to note a swap.", color = Garden.Muted, fontSize = TextSize.Label)
             }
         }
         if (ticked > 0) TextButton(onClick = { store.clearGrocery(monday) }) { Text("Clear") }
@@ -79,11 +78,11 @@ internal fun GroceryList(store: Store, content: Content, monday: String, next: B
     week.sections.forEach { (section, items) ->
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.Bottom) {
             Box(Modifier.weight(1f)) { GroupLabel(section) }
-            Text("${items.count { done(it) }} / ${items.size}", color = Garden.Muted, fontSize = 13.sp)
+            Text("${items.count { done(it) }} / ${items.size}", color = Garden.Muted, fontSize = TextSize.Small)
         }
         RowGroup(items.map { item -> { GroceryRow(store, content, monday, item, subs, onItem) } })
     }
-    if (content.pantryNote.isNotEmpty()) Text(content.pantryNote, color = Garden.Muted, fontSize = 14.sp)
+    if (content.pantryNote.isNotEmpty()) Text(content.pantryNote, color = Garden.Muted, fontSize = TextSize.Label)
 }
 
 @Composable
@@ -108,13 +107,13 @@ private fun GroceryRow(store: Store, content: Content, monday: String, item: Gro
                 .heightIn(min = 56.dp).padding(horizontal = 8.dp, vertical = 8.dp),
             verticalArrangement = Arrangement.Center,
         ) {
-            Text(item.name, color = if (done) Garden.Muted else Garden.Text, fontSize = 16.sp, textDecoration = if (done) TextDecoration.LineThrough else null)
-            if (had.isNotEmpty()) Text(had, color = Garden.Lilac, fontSize = 13.sp)
-            if (status.isNotEmpty()) Text(status, color = if (v is JSONObject && v.str("sub").isNotEmpty()) Garden.Lilac else Garden.Muted, fontSize = 13.sp)
+            Text(item.name, color = if (done) Garden.Muted else Garden.Text, fontSize = TextSize.Body, textDecoration = if (done) TextDecoration.LineThrough else null)
+            if (had.isNotEmpty()) Text(had, color = Garden.Lilac, fontSize = TextSize.Small)
+            if (status.isNotEmpty()) Text(status, color = if (v is JSONObject && v.str("sub").isNotEmpty()) Garden.Lilac else Garden.Muted, fontSize = TextSize.Small)
         }
         Column(horizontalAlignment = Alignment.End, modifier = Modifier.heightIn(min = 24.dp)) {
-            Text(item.qty, color = Garden.Text, fontWeight = FontWeight.Bold, fontSize = 15.sp)
-            if (item.packs.isNotEmpty()) Text(item.packs, color = Garden.Muted, fontSize = 12.sp, textAlign = TextAlign.End)
+            Text(item.qty, color = Garden.Text, fontWeight = FontWeight.Bold, fontSize = TextSize.Note)
+            if (item.packs.isNotEmpty()) Text(item.packs, color = Garden.Muted, fontSize = TextSize.Tiny, textAlign = TextAlign.End)
         }
     }
 }
@@ -139,12 +138,12 @@ internal fun GroceryItemView(store: Store, content: Content, monday: String, ing
             Text("Suggested for the week", color = Garden.Text, modifier = Modifier.weight(1f))
             Column(horizontalAlignment = Alignment.End) {
                 Text(qty, color = Garden.Text, fontWeight = FontWeight.Bold)
-                if (packs.isNotEmpty()) Text(packs, color = Garden.Muted, fontSize = 13.sp)
+                if (packs.isNotEmpty()) Text(packs, color = Garden.Muted, fontSize = TextSize.Small)
             }
         }
     }
     Input(amount, "What you bought (${unitWord(item.unit, ing)})", true) { amount = it }
-    Text(if (content.keeps(ing)) "Bought more than this? What you don't use this week comes off next week's list." else "Fresh food: anything extra isn't carried to next week's list.", color = Garden.Muted, fontSize = 14.sp)
+    Text(if (content.keeps(ing)) "Bought more than this? What you don't use this week comes off next week's list." else "Fresh food: anything extra isn't carried to next week's list.", color = Garden.Muted, fontSize = TextSize.Label)
     Chips {
         Chip("As suggested") { amount = plainNumber(need) }
         Chip("Not available") { amount = "0" }
@@ -154,7 +153,7 @@ internal fun GroceryItemView(store: Store, content: Content, monday: String, ing
         }
     }
     Text("Bought something else instead?", color = Garden.Lilac, fontWeight = FontWeight.Bold)
-    Text("Pick it and that week's meals switch to it.", color = Garden.Muted, fontSize = 14.sp)
+    Text("Pick it and that week's meals switch to it.", color = Garden.Muted, fontSize = TextSize.Label)
     Chips {
         (content.planner.altsFor(ing) + "other").forEach { a ->
             Chip(if (a == "other") "Other…" else content.ingShort(a), sub == a, Role.RadioButton) { sub = if (sub == a) null else a }
@@ -173,26 +172,26 @@ internal fun GroceryItemView(store: Store, content: Content, monday: String, ing
     if (s != null && s != "other") {
         Input(subAmount, "How much ${content.ingShort(s).lowercase()} (${if (standInUnit == "pc") "pieces" else if (standInUnit == "tin") "tins" else standInUnit})", true) { subAmount = it }
         val preview = content.swapPreview(store, monday, ing, s)
-        if (preview.isEmpty()) Text("Your meals use it in place of ${content.ingShort(ing).lowercase()}.", color = Garden.Muted, fontSize = 14.sp)
-        else Panel { Text(meals(preview), color = Garden.Text, fontSize = 15.sp) }
+        if (preview.isEmpty()) Text("Your meals use it in place of ${content.ingShort(ing).lowercase()}.", color = Garden.Muted, fontSize = TextSize.Label)
+        else Panel { Text(meals(preview), color = Garden.Text, fontSize = TextSize.Note) }
     }
     if (s == "other") {
         val per = when (item.unit) { "g" -> "100 g"; "ml" -> "100 ml"; "tin" -> "tin"; else -> "piece" }
         val sw = content.planner.swap[ing]
         fun base(x: Double?) = x?.let { plainNumber(Math.round(if (item.unit == "g" || item.unit == "ml") it * 100 else it).toDouble()) }
         Input(name, "What did you buy?", false) { name = it.take(30) }
-        Text("e.g. Lamb chops, Methi, Halloumi", color = Garden.Muted, fontSize = 13.sp)
+        Text("e.g. Lamb chops, Methi, Halloumi", color = Garden.Muted, fontSize = TextSize.Small)
         Input(subAmount, "Amount (${if (item.unit == "pc") "pieces" else if (item.unit == "tin") "tins" else item.unit})", true) { subAmount = it }
         Input(kcal, "kcal / $per" + base(sw?.kcal)?.let { " (now $it)" }.orEmpty(), true) { kcal = it }
         Input(protein, "Protein g / $per" + base(sw?.protein)?.let { " (now $it)" }.orEmpty(), true) { protein = it }
-        Text("Leave kcal and protein empty to keep the ${content.ingShort(ing).lowercase()} values. The packet's nutrition label has them per 100 g.", color = Garden.Muted, fontSize = 14.sp)
+        Text("Leave kcal and protein empty to keep the ${content.ingShort(ing).lowercase()} values. The packet's nutrition label has them per 100 g.", color = Garden.Muted, fontSize = TextSize.Label)
         val preview = if (name.isBlank()) null else content.otherPreview(store, monday, ing, name)
         Panel {
             Text(when {
                 preview == null -> "Meals that use ${content.ingShort(ing).lowercase()} that week will use what you bought, renamed to match."
                 preview.isEmpty() -> "No planned dish uses it that week."
                 else -> meals(preview)
-            }, color = Garden.Text, fontSize = 15.sp)
+            }, color = Garden.Text, fontSize = TextSize.Note)
         }
     }
     if (error.isNotEmpty()) Text(error, color = Garden.Warn, fontWeight = FontWeight.Bold)

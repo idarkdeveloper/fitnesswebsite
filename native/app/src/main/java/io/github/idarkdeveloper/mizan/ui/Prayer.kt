@@ -33,7 +33,6 @@ import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import androidx.core.content.ContextCompat
 import androidx.core.location.LocationManagerCompat
 import io.github.idarkdeveloper.mizan.data.Content
@@ -77,10 +76,10 @@ internal fun PrayerView(store: Store, content: Content, back: () -> Unit) {
         (listOf("fajr" to "Fajr", "sunrise" to "Sunrise") + data.names.filter { it.first != "fajr" }).forEach { (k, name) ->
             Row(Modifier.fillMaxWidth().semantics(mergeDescendants = true) {}.padding(vertical = 4.dp)) {
                 Text(name, color = if (k == "sunrise") Garden.Muted else Garden.Text, modifier = Modifier.weight(1f))
-                Text(rtClock(today.getValue(k)), color = Garden.Text, fontFamily = Garden.Display, fontSize = 17.sp)
+                Text(rtClock(today.getValue(k)), color = Garden.Text, fontFamily = Garden.Display, fontSize = TextSize.Row)
             }
         }
-        Text(cfg.str("place").ifEmpty { "%.2f, %.2f".format(Locale.UK, cfg.optDouble("lat"), cfg.optDouble("lon")) }, color = Garden.Muted, fontSize = 14.sp)
+        Text(cfg.str("place").ifEmpty { "%.2f, %.2f".format(Locale.UK, cfg.optDouble("lat"), cfg.optDouble("lon")) }, color = Garden.Muted, fontSize = TextSize.Label)
     }
     OutlinedButton(onClick = {
         if (ContextCompat.checkSelfPermission(context, Manifest.permission.ACCESS_COARSE_LOCATION) == PackageManager.PERMISSION_GRANTED) locate(context, ::use)
@@ -97,7 +96,7 @@ internal fun PrayerView(store: Store, content: Content, back: () -> Unit) {
     Choices(data.methods.map { it.id to it.name }, method) { method = it }
     GroupLabel("Asr")
     Choices(ASR_CHOICES, asr) { asr = it }
-    Text("Check against your local mosque's timetable and pick the calculation that matches it.", color = Garden.Muted, fontSize = 14.sp)
+    Text("Check against your local mosque's timetable and pick the calculation that matches it.", color = Garden.Muted, fontSize = TextSize.Label)
     BigButton("Save") { if (savePrayer(store, content, city, method, asr)) { Toasts.show("Prayer times added to your routine"); back() } else note = "Pick a city or use your location first." }
     if (cfg != null) OutlinedButton(onClick = { store.setPrayer("on" to !cfg.optBoolean("on")); back() }, modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)) {
         Text(if (cfg.optBoolean("on")) "Hide prayer times" else "Show prayer times")

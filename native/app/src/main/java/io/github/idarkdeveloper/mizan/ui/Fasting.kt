@@ -1,5 +1,6 @@
 package io.github.idarkdeveloper.mizan.ui
 
+import androidx.compose.ui.semantics.heading
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
@@ -46,7 +47,6 @@ import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import io.github.idarkdeveloper.mizan.data.Content
 import io.github.idarkdeveloper.mizan.data.FastTimes
 import io.github.idarkdeveloper.mizan.data.Store
@@ -92,7 +92,7 @@ private fun Times(t: FastTimes) {
     Row(Modifier.fillMaxWidth().padding(vertical = 8.dp), horizontalArrangement = Arrangement.spacedBy(16.dp)) {
         listOf("Suhoor until" to t.fajr, "Iftar at" to t.maghrib).forEach { (label, min) ->
             Column(Modifier.weight(1f).semantics(mergeDescendants = true) {}) {
-                Text(label, color = Garden.Muted, fontSize = 14.sp)
+                Text(label, color = Garden.Muted, fontSize = TextSize.Label)
                 Text(rtClock(min), color = Garden.Text, style = MaterialTheme.typography.headlineMedium)
             }
         }
@@ -117,7 +117,7 @@ internal fun FastCard(store: Store, content: Content, day: String, onFasting: ()
         Panel(label = "Fasting") {
             if (t == null) {
                 Text(head, color = Garden.Text, fontWeight = FontWeight.Bold)
-                Text("Pick your city to see when suhoor ends and iftar starts.", color = Garden.Muted, fontSize = 14.sp, modifier = Modifier.padding(vertical = 4.dp))
+                Text("Pick your city to see when suhoor ends and iftar starts.", color = Garden.Muted, fontSize = TextSize.Label, modifier = Modifier.padding(vertical = 4.dp))
                 OutlinedButton(onClick = onCity, modifier = Modifier.heightIn(min = 48.dp)) { Text("Choose city") }
             } else {
                 Row(verticalAlignment = Alignment.CenterVertically) {
@@ -126,7 +126,7 @@ internal fun FastCard(store: Store, content: Content, day: String, onFasting: ()
                         Icon(Sym.Moon, contentDescription = null, tint = Garden.Lilac)
                         Text(head, color = Garden.Text, style = MaterialTheme.typography.titleMedium)
                     }
-                    Text(t.countdown(time.hour * 60 + time.minute), color = Garden.Muted, fontSize = 14.sp)
+                    Text(t.countdown(time.hour * 60 + time.minute), color = Garden.Muted, fontSize = TextSize.Label)
                 }
                 Times(t)
                 if (v != 3) FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -144,7 +144,7 @@ internal fun FastCard(store: Store, content: Content, day: String, onFasting: ()
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                 Column(Modifier.weight(1f)) {
                     Text("Not fasting today", color = Garden.Text, fontWeight = FontWeight.Bold)
-                    Text("Your day is back to normal times.", color = Garden.Muted, fontSize = 14.sp)
+                    Text("Your day is back to normal times.", color = Garden.Muted, fontSize = TextSize.Label)
                 }
                 OutlinedButton(onClick = { mark(2) }, modifier = Modifier.heightIn(min = 48.dp)) { Text("Undo") }
             }
@@ -189,12 +189,12 @@ internal fun FastingScreen(store: Store, content: Content, back: () -> Unit, tod
             verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
             Column(Modifier.weight(1f)) {
                 Text("Ramadan mode", color = Garden.Text, fontWeight = FontWeight.Bold)
-                Text("Moves meals to suhoor and iftar, keeps workouts light and stops water reminders while you fast.", color = Garden.Muted, fontSize = 14.sp)
+                Text("Moves meals to suhoor and iftar, keeps workouts light and stops water reminders while you fast.", color = Garden.Muted, fontSize = TextSize.Label)
             }
             Switch(checked = on, onCheckedChange = null)
         }
-        Text("${dateInFull(r.start)} to ${dateInFull(r.end)}, ${r.days} days, by the calculated calendar.", color = Garden.Text, fontSize = 14.sp, modifier = Modifier.padding(top = 12.dp))
-        Text("Your mosque decides by the moon. Move the dates if it announced something else.", color = Garden.Muted, fontSize = 14.sp, modifier = Modifier.padding(top = 4.dp))
+        Text("${dateInFull(r.start)} to ${dateInFull(r.end)}, ${r.days} days, by the calculated calendar.", color = Garden.Text, fontSize = TextSize.Label, modifier = Modifier.padding(top = 12.dp))
+        Text("Your mosque decides by the moon. Move the dates if it announced something else.", color = Garden.Muted, fontSize = TextSize.Label, modifier = Modifier.padding(top = 4.dp))
         val shift = store.ramadanShift()
         FlowRow(Modifier.padding(top = 4.dp).semantics { contentDescription = "Start of Ramadan" }, horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             SHIFT_CHOICES.forEach { (n, label) ->
@@ -205,20 +205,20 @@ internal fun FastingScreen(store: Store, content: Content, back: () -> Unit, tod
     }
 
     Panel {
-        Text(if (now) "Today" else "First day", color = Garden.Text, style = MaterialTheme.typography.titleMedium)
+        Text(if (now) "Today" else "First day", color = Garden.Text, style = MaterialTheme.typography.titleMedium, modifier = Modifier.semantics { heading() })
         val t = cfg?.let { content.prayer.times(LocalDate.parse(if (now) today else r.start), it, zone) }
         if (t != null) {
             val times = FastTimes(t.getValue("fajr"), t.getValue("maghrib"))
             Times(times)
             Text("${cfg.str("place").ifEmpty { "Your place" }} · ${fastSpan(times.maghrib - times.fajr)} of fasting. Compare with your mosque's timetable: many stop a few minutes before Fajr.",
-                color = Garden.Muted, fontSize = 14.sp)
-        } else Text("Pick your city first. The times come from your prayer settings.", color = Garden.Muted, fontSize = 14.sp, modifier = Modifier.padding(top = 4.dp))
+                color = Garden.Muted, fontSize = TextSize.Label)
+        } else Text("Pick your city first. The times come from your prayer settings.", color = Garden.Muted, fontSize = TextSize.Label, modifier = Modifier.padding(top = 4.dp))
         OutlinedButton(onClick = { city = true }, modifier = Modifier.padding(top = 8.dp).heightIn(min = 48.dp)) { Text(if (t != null) "Change city or method" else "Choose city") }
     }
 
     Panel {
-        Text("Your fasts", color = Garden.Text, style = MaterialTheme.typography.titleMedium)
-        Text("Tap a day: fasted, not fasted, clear.", color = Garden.Muted, fontSize = 14.sp, modifier = Modifier.padding(top = 4.dp, bottom = 8.dp))
+        Text("Your fasts", color = Garden.Text, style = MaterialTheme.typography.titleMedium, modifier = Modifier.semantics { heading() })
+        Text("Tap a day: fasted, not fasted, clear.", color = Garden.Muted, fontSize = TextSize.Label, modifier = Modifier.padding(top = 4.dp, bottom = 8.dp))
         FlowRow(horizontalArrangement = Arrangement.spacedBy(4.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
             days.forEachIndexed { i, k ->
                 val v = store.fastMark(k)
@@ -232,11 +232,11 @@ internal fun FastingScreen(store: Store, content: Content, back: () -> Unit, tod
     val owed = store.fastsOwed(today)
     Panel {
         Row(Modifier.semantics(mergeDescendants = true) {}, verticalAlignment = Alignment.CenterVertically) {
-            Text("Days to make up", color = Garden.Text, style = MaterialTheme.typography.titleMedium, modifier = Modifier.weight(1f))
+            Text("Days to make up", color = Garden.Text, style = MaterialTheme.typography.titleMedium, modifier = Modifier.semantics { heading() }.weight(1f))
             Text("$owed", color = Garden.Text, style = MaterialTheme.typography.headlineMedium)
         }
         Text((if (owed > 0) "Counted from the days marked not fasted." else "Nothing owed.") +
-            " Fasting on another day, like a Monday or Thursday? Add it here and that day's plan moves too.", color = Garden.Muted, fontSize = 14.sp, modifier = Modifier.padding(top = 4.dp))
+            " Fasting on another day, like a Monday or Thursday? Add it here and that day's plan moves too.", color = Garden.Muted, fontSize = TextSize.Label, modifier = Modifier.padding(top = 4.dp))
         FlowRow(Modifier.padding(top = 8.dp), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             listOf(today to "Today", LocalDate.parse(today).plusDays(1).toString() to "Tomorrow").forEach { (k, word) ->
                 if (!(now && k <= r.end)) {
@@ -253,10 +253,10 @@ internal fun FastingScreen(store: Store, content: Content, back: () -> Unit, tod
         }
         val made = store.makeUpDays()
         if (made.isNotEmpty()) Text("Done or planned: ${made.take(6).joinToString(", ", transform = ::dayText)}" + if (made.size > 6) " and ${made.size - 6} more" else "",
-            color = Garden.Muted, fontSize = 14.sp, modifier = Modifier.padding(top = 8.dp))
+            color = Garden.Muted, fontSize = TextSize.Label, modifier = Modifier.padding(top = 8.dp))
     }
     Text("Ill, travelling, pregnant, or on medicine such as for diabetes? Ask your doctor before fasting, and break the fast if you feel faint. Your calorie goal stays the same; eat it between iftar and suhoor.",
-        color = Garden.Muted, fontSize = 14.sp)
+        color = Garden.Muted, fontSize = TextSize.Label)
 }
 
 /** One day of the month: its number, a check when fasted, a minus when not. Today has a ring. */
@@ -276,7 +276,7 @@ private fun DayCell(n: Int, mark: Int?, isToday: Boolean, future: Boolean, label
         when {
             ok -> Icon(Sym.Check, contentDescription = null, tint = Garden.SuccessInk)
             mark == 2 -> Icon(Sym.Minus, contentDescription = null, tint = Garden.Text)
-            else -> Text("$n", color = Garden.Text, fontSize = 15.sp)
+            else -> Text("$n", color = Garden.Text, fontSize = TextSize.Note)
         }
     }
 }

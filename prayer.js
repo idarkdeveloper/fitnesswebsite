@@ -74,14 +74,34 @@
     return out;
   }
 
-  // German cities for a quick pick when location access is off.
-  const CITIES = [
-    ['Berlin', 52.52, 13.405], ['Hamburg', 53.551, 9.994], ['Munich', 48.137, 11.575], ['Cologne', 50.938, 6.96],
-    ['Frankfurt', 50.11, 8.682], ['Stuttgart', 48.776, 9.183], ['Düsseldorf', 51.227, 6.774], ['Dortmund', 51.514, 7.468],
-    ['Essen', 51.456, 7.012], ['Leipzig', 51.34, 12.375], ['Bremen', 53.079, 8.802], ['Dresden', 51.05, 13.738],
-    ['Hanover', 52.375, 9.732], ['Nuremberg', 49.452, 11.077], ['Duisburg', 51.435, 6.763], ['Bochum', 51.482, 7.216],
-    ['Wuppertal', 51.256, 7.151], ['Bielefeld', 52.03, 8.532], ['Bonn', 50.737, 7.098], ['Mannheim', 49.487, 8.466],
-  ];
+  /* "Postcode or city": places.txt (tools/build-places.js) lists every German postcode and the bigger cities elsewhere.
+     Ported to data/Prayer.kt; keep the two the same. */
+  /** For comparing: no accents, and "oe" counts as "ö", so Köln, Koln and Koeln are one. */
+  const fold = (t) => t.toLowerCase().replace(/ß/g, 'ss').normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/([aou])e/g, '$1').replace(/[^a-z0-9]+/g, ' ').trim();
+  function parsePlaces(text) {
+    const [head, ...rows] = text.trim().split('\n'), regions = head.split('\t');
+    return rows.map((r) => {
+      const [name, region, lat, lon, codes, other] = r.split('\t');
+      return { name, region: regions[region], lat: +lat, lon: +lon, codes: codes ? codes.split(',') : [], keys: [name, ...(other ? other.split(',') : [])].map(fold) };
+    });
+  }
+  /** Up to 8 places for what was typed: { place, sure, note }. A postcode can be typed in part, and with a name after it.
+      sure: a whole postcode, or the whole name of a bigger city; many villages share one name. */
+  function findPlaces(list, typed) {
+    const code = (typed.trim().match(/^(?:d[- ]?)?(\d+)/i) || [])[1], q = fold(typed), hits = [[], [], []];
+    if ((code || q).length < 2) return [];
+    for (const p of list) {
+      if (code) {
+        const c = p.codes.find((x) => x.startsWith(code));
+        if (c) hits[c === code ? 0 : 1].push({ place: p, sure: c === code, note: `${c}, ${p.region}` });
+        continue;
+      }
+      let rank = 3;
+      for (const k of p.keys) rank = Math.min(rank, k === q ? 0 : k.startsWith(q) ? 1 : k.includes(' ' + q) ? 2 : 3);
+      if (rank < 3) hits[rank].push({ place: p, sure: rank === 0 && p.codes.length !== 1, note: p.codes.length === 1 ? `${p.codes[0]}, ${p.region}` : p.region });
+    }
+    return hits.flat().slice(0, 8);
+  }
 
-  window.PF_PRAYER = { times, METHODS, CITIES, NAMES: { fajr: 'Fajr', dhuhr: 'Dhuhr', asr: 'Asr', maghrib: 'Maghrib', isha: 'Isha' } };
+  window.PF_PRAYER = { times, METHODS, parsePlaces, findPlaces, NAMES: { fajr: 'Fajr', dhuhr: 'Dhuhr', asr: 'Asr', maghrib: 'Maghrib', isha: 'Isha' } };
 })();

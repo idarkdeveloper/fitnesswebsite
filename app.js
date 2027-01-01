@@ -3760,7 +3760,28 @@ function prayerFor(d) {
   const c = prayerCfg();
   return c && c.on && window.PF_PRAYER ? window.PF_PRAYER.times(d, c) : null;
 }
+/* "Postcode or city" in Prayer times: the list is loaded when the sheet opens, and searched on the device. */
+let placeList = null, placePick = null;
+async function loadPlaces() {
+  if (placeList) return placeList;
+  const r = await fetch('places.txt');
+  if (!r.ok) throw new Error(`places.txt: ${r.status}`);
+  return (placeList = window.PF_PRAYER.parsePlaces(await r.text()));
+}
+/** What matches the typed text, to tap. [say] is a line above the matches. */
+async function placeHits(say = '') {
+  const typed = $('#prCity').value;
+  let list; try { list = await loadPlaces(); } catch { list = null; }
+  const box = $('#prHits');
+  if (!box || $('#prCity').value !== typed) return;            // typed on, or closed, while the list was loading
+  const hits = list ? window.PF_PRAYER.findPlaces(list, typed) : [];
+  const line = say || (!list ? 'The list of places could not be loaded. Check your connection, or use your location.'
+    : !hits.length && typed.trim().length > 1 ? 'No place found. Check the spelling, try the postcode, or use your location.' : '');
+  box.innerHTML = `${line ? `<p class="small m-0 mt-2">${esc(line)}</p>` : ''}${hits.length ? `<div class="opt-list mt-2">${hits.map(({ place: p, note }) =>
+    `<button class="opt" data-action="place-pick" data-i="${list.indexOf(p)}"><span><span class="t">${esc(p.name)}</span><span class="s d-block">${esc(note)}</span></span></button>`).join('')}</div>` : ''}`;
+}
 function prayerSheet(note) {
+  placePick = null; loadPlaces().catch(() => {});
   const P = window.PF_PRAYER, c = prayerCfg() || { on: true, method: 'mwl', asr: 'hanafi' };
   const t = c.lat != null ? P.times(new Date(), c) : null;
   const opts = (list, cur) => list.map(([v, l]) => `<option value="${v}" ${v === cur ? 'selected' : ''}>${esc(l)}</option>`).join('');
@@ -3770,7 +3791,8 @@ function prayerSheet(note) {
     ${t ? `<ul class="pray-today mt-3" aria-label="Today in ${esc(c.place || 'your location')}">${['fajr', 'sunrise', 'dhuhr', 'asr', 'maghrib', 'isha'].map((k) => `<li class="${k === 'sunrise' ? 'muted' : ''}"><span>${k === 'sunrise' ? 'Sunrise' : P.NAMES[k]}</span><b>${rtClock(t[k])}</b></li>`).join('')}</ul>
       <p class="small muted m-0 mt-1">${esc(c.place || `${Number(c.lat).toFixed(2)}, ${Number(c.lon).toFixed(2)}`)}</p>` : ''}
     <button class="btn ghost block mt-3" data-action="pray-locate">${icon('pin')} Use my location</button>
-    <div class="field mt-3"><label for="prCity">Or pick a city</label><select class="select" id="prCity"><option value="">${c.place && !P.CITIES.some((x) => x[0] === c.place) ? esc(c.place) : 'Choose…'}</option>${P.CITIES.map(([n]) => `<option ${n === c.place ? 'selected' : ''}>${n}</option>`).join('')}</select></div>
+    <div class="field mt-3"><label for="prCity">Or type a postcode or city</label><input class="input" id="prCity" type="text" autocomplete="off" autocapitalize="words" spellcheck="false" enterkeyhint="search" maxlength="60" value="${esc(c.place === 'My location' ? '' : c.place || '')}" aria-describedby="prHits" />
+      <div id="prHits" aria-live="polite"></div></div>
     <div class="field"><label for="prMethod">Calculation</label><select class="select" id="prMethod">${opts(Object.entries(P.METHODS).map(([k, m]) => [k, m.name]), c.method)}</select></div>
     <div class="field"><label for="prAsr">Asr</label><select class="select" id="prAsr">${opts([['hanafi', 'Hanafi (later)'], ['standard', "Shafi'i, Maliki, Hanbali"]], c.asr)}</select></div>
     <p class="small muted m-0">Check against your local mosque's timetable and pick the calculation that matches it.</p>
@@ -5272,6 +5294,7 @@ function privacySheet() {
   openSheet('Privacy & Terms', `
     <p><strong>Privacy.</strong> Everything you enter is stored in your browser's local storage. Clearing your browser data or using Reset All Progress deletes it.</p>
     <p><strong>Barcode scanning.</strong> The camera is used only while the scan screen is open and the picture stays on the phone; only the barcode number is sent to Open Food Facts (a free, open food database) to look up the product.</p>
+    <p><strong>Prayer times.</strong> Your postcode or city is looked up in a list inside the app, so what you type is not sent anywhere. Place names and postcodes: GeoNames (geonames.org), CC BY 4.0.</p>
     <p><strong>Cloud sync (optional).</strong> Only if you sign in under Profile → Account, a copy of your workouts, levels, stages, joined ladders, health logs (weight, food, steps, sleep, water, measurements), targets, name and app settings is stored in a private Supabase database in the EU (Ireland) so your devices can sync. You are asked to agree before you sign in. Your email field, reminders and anything else on this device are never uploaded. Only the owner's account can read or write that copy. Some older copies are kept so a mistake can be undone. Delete cloud data removes them all; Delete my account also removes your sign-in.</p>
     <p><strong>Imagery.</strong> Exercise photos are AI-generated illustrations (mostly with Figma), not photographs of real athletes. Follow the written cues for exact form.</p>
     <p><strong>Terms.</strong> Mizan is provided as-is for general fitness education. Exercise carries inherent risk; train within your abilities, warm up properly, and stop if anything hurts. Consult a qualified professional if you have health concerns.</p>`);
@@ -5959,19 +5982,29 @@ const ACTIONS = {
   'mobility': () => mobilitySheet(),
   'rt-preview': (el) => { rtPreview = el.dataset.v || null; rerender(); },
   'pray-sheet': () => prayerSheet(),
+  'place-pick': (el) => {
+    placePick = placeList[el.dataset.i]; $('#prCity').value = placePick.name;
+    $('#prHits').innerHTML = `<p class="small m-0 mt-2" tabindex="-1">${esc(placePick.name)}, ${esc(placePick.region)}. Tap Save to use it.</p>`;
+    $('#prHits p').focus({ preventScroll: true });
+  },
   'pray-save': () => {
-    const city = $('#prCity')?.value, hit = city && window.PF_PRAYER.CITIES.find((x) => x[0] === city);
+    const typed = $('#prCity').value.trim(), old = prayerCfg();
+    if (!placePick && typed && typed !== old?.place) {            // typed but not tapped: fine when only one place can be meant
+      const hits = placeList ? window.PF_PRAYER.findPlaces(placeList, typed) : [], sure = hits.filter((h) => h.sure);
+      if (sure.length === 1 || hits.length === 1) placePick = (sure[0] || hits[0]).place;
+      else { placeHits(hits.length ? 'Tap your place in the list.' : ''); $('#prCity').focus(); return; }
+    }
+    if (!placePick && old?.lat == null) { placeHits('Type your postcode or city, or use your location.'); $('#prCity').focus(); return; }
     const patch = { method: $('#prMethod').value, asr: $('#prAsr').value, on: true };
-    if (hit) Object.assign(patch, { place: hit[0], lat: hit[1], lon: hit[2] });
-    if (!hit && prayerCfg()?.lat == null) { prayerSheet('Pick a city or use your location first.'); return; }
+    if (placePick) Object.assign(patch, { place: placePick.name, lat: placePick.lat, lon: placePick.lon });
     prayerStore(patch); closeSheet(); rerender(); toast('Prayer times added to your routine');
   },
   'pray-toggle': () => { prayerStore({ on: !prayerCfg().on }); closeSheet(); rerender(); },
   'pray-locate': () => {
-    if (!navigator.geolocation) { prayerSheet('Location is not available here. Pick a city instead.'); return; }
+    if (!navigator.geolocation) { prayerSheet('Location is not available here. Type a postcode or city instead.'); return; }
     navigator.geolocation.getCurrentPosition(
       (p) => { prayerStore({ lat: +p.coords.latitude.toFixed(3), lon: +p.coords.longitude.toFixed(3), place: 'My location', method: $('#prMethod')?.value || prayerCfg()?.method || 'mwl', asr: $('#prAsr')?.value || prayerCfg()?.asr || 'hanafi' }); prayerSheet('Location saved.'); rerender(); },
-      () => prayerSheet('Location was blocked. Pick a city instead, or allow location for Mizan in your phone settings.'),
+      () => prayerSheet('Location was blocked. Type a postcode or city instead, or allow location for Mizan in your phone settings.'),
       { enableHighAccuracy: false, timeout: 15000, maximumAge: 86400000 });
   },
   'rt-times-save': () => { const w = $('#rtWake')?.value, s = $('#rtSleep')?.value; if (w) state.hprofile.wake = w; if (s) state.hprofile.sleepAt = s; save(); closeSheet(); rerender(); toast(`Wake ${w}, sleep ${s}`); },
@@ -6144,6 +6177,7 @@ document.addEventListener('click', (ev) => {
 /** Tab controls (role="tablist"): arrow keys, Home and End move between tabs and select them, as the ARIA tabs pattern expects. */
 document.addEventListener('keydown', (ev) => {
   if (ev.key === 'Enter' && ev.target.id === 'dislikeSearch') { const hits = $$('#dislikeHits .chip'); if (hits.length === 1) hits[0].click(); else ev.target.blur(); return; }
+  if (ev.key === 'Enter' && ev.target.id === 'prCity') { const hits = $$('#prHits .opt'); if (hits.length === 1) hits[0].click(); else ev.target.blur(); return; }
   const t = ev.target;
   if (!t.matches || !t.matches('[role="tablist"] [role="tab"]') || !['ArrowLeft', 'ArrowRight', 'Home', 'End'].includes(ev.key)) return;
   const tabs = [...t.closest('[role="tablist"]').querySelectorAll('[role="tab"]')], i = tabs.indexOf(t);
@@ -6166,6 +6200,7 @@ document.addEventListener('input', (ev) => {
   }
   if (t.id === 'foodSearch') { filterFoodSheet(t.value); return; }
   if (t.id === 'dislikeSearch') { dislikeHits(); return; }
+  if (t.id === 'prCity') { placePick = null; placeHits(); return; }
   if (t.matches('[data-set]') && draft) {
     draft.entries[t.dataset.e].values[t.dataset.s] = clamp(Number(t.value) || 0, 0, 999);
     saveDraft();

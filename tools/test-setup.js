@@ -33,6 +33,10 @@ const ok = (name, got, want = true) => { const good = JSON.stringify(got) === JS
   await shot(p, 'welcome');
   await act(p, 'setup-next'); ok('goal', await h1(p), 'What brings you here?');
   await act(p, 'setup-next'); ok('goal needs an answer', await h1(p), 'What brings you here?');
+  const goals = () => p.$$eval('input[name="suGoal"]:checked', (l) => l.map((e) => e.value));
+  await p.check('input[value="lose"]'); await p.check('input[value="habits"]'); ok('several goals', await goals(), ['lose', 'habits']);
+  await p.check('input[value="track"]'); ok('"just keep track" stands alone', await goals(), ['track']);
+  await p.check('input[value="strong"]'); ok('and gives way to another', await goals(), ['strong']);
   await p.check('input[value="lose"]'); await shot(p, 'goal'); await act(p, 'setup-next');
   ok('about', await h1(p), 'About you');
   ok('the heading has the focus', await p.evaluate(() => document.activeElement.tagName), 'H1');

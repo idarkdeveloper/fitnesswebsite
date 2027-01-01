@@ -1,12 +1,17 @@
 package io.github.idarkdeveloper.mizan
 
 import androidx.activity.ComponentActivity
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.ui.test.assertIsFocused
+import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollTo
+import androidx.compose.ui.test.performTextReplacement
 import com.github.takahirom.roborazzi.captureRoboImage
 import io.github.idarkdeveloper.mizan.data.Content
 import io.github.idarkdeveloper.mizan.data.Store
@@ -14,6 +19,7 @@ import io.github.idarkdeveloper.mizan.data.foodOn
 import io.github.idarkdeveloper.mizan.data.hp
 import io.github.idarkdeveloper.mizan.data.mondayOfDay
 import io.github.idarkdeveloper.mizan.data.prayerCfg
+import io.github.idarkdeveloper.mizan.data.search
 import io.github.idarkdeveloper.mizan.data.setShift
 import io.github.idarkdeveloper.mizan.data.todayKey
 import io.github.idarkdeveloper.mizan.ui.MizanTheme
@@ -107,15 +113,35 @@ class RoutineTest {
         shot("routine-evening-recipe")
     }
 
+    /** The same cases as tools/test-plus.js. */
+    @Test fun placesByPostcodeOrName() {
+        val places = Content(rule.activity).places
+        fun find(q: String) = places.search(q).map { "${it.place.name} | ${it.note}" }
+        for (q in listOf("50667", "D-50667 Köln")) assertEquals(q, listOf("Köln | 50667, North Rhine-Westphalia"), find(q))
+        for (q in listOf("köln", "Koeln", "koln", "COLOGNE")) assertEquals(q, "Köln | North Rhine-Westphalia", find(q).first())
+        assertEquals("Delhi | India", find("delhi").first()); assertEquals("Makkah | Saudi Arabia", find("mecca").first())
+        for (q in listOf("k", "99999", "Xyzzy")) assertEquals(q, emptyList<String>(), find(q))
+    }
+
     @Test fun prayerTimesScreenAndRows() {
-        val store = Store(rule.activity); val content = Content(rule.activity)
-        assertFalse(savePrayer(store, content, "", "mwl", "hanafi"))        // no place yet
-        assertTrue(savePrayer(store, content, "Hamburg", "diyanet", "standard"))
+        val store = Store(rule.activity); val content = Content(rule.activity); var left = false
+        assertFalse(savePrayer(store, null, "mwl", "hanafi"))        // no place yet
+        content.places
+        rule.setContent { MizanTheme { androidx.compose.foundation.layout.Column(androidx.compose.ui.Modifier.verticalScroll(androidx.compose.foundation.rememberScrollState())) { PrayerView(store, content) { left = true } } } }
+        val field = rule.onNode(hasSetTextAction())
+        fun save() { rule.onNodeWithText("Save").performScrollTo().performClick(); rule.waitForIdle() }
+        fun type(t: String, shown: String) { field.performTextReplacement(t); rule.waitUntil(5000) { rule.onAllNodesWithText(shown).fetchSemanticsNodes().isNotEmpty() } }
+        save(); rule.onNodeWithText("Type your postcode or city, or use your location.").assertExists(); field.assertIsFocused()
+        type("qqqq", "No place found. Check the spelling, try the postcode, or use your location.")
+        type("Neustadt", "Neustadt"); save(); rule.onNodeWithText("Tap your place in the list.").assertExists(); assertFalse(left)
+        type("8033", "80331, Bavaria"); shot("prayer-city-search")
+        rule.onNodeWithText("80331, Bavaria").performScrollTo().performClick()
+        rule.onNodeWithText("München, Bavaria. Tap Save to use it.").assertExists(); save()
         val c = store.prayerCfg()!!
-        assertEquals("Hamburg", c.getString("place")); assertEquals(53.551, c.getDouble("lat"), 0.0001)
-        assertEquals("diyanet", c.getString("method")); assertEquals("standard", c.getString("asr")); assertTrue(c.getBoolean("on"))
-        rule.setContent { MizanTheme { androidx.compose.foundation.layout.Column { PrayerView(store, content) {} } } }
-        shot("routine-prayer-settings")
+        assertTrue(left); assertEquals("München", c.getString("place")); assertEquals(48.15, c.getDouble("lat"), 0.0001); assertTrue(c.getBoolean("on"))
+        assertTrue(savePrayer(store, null, "diyanet", "standard"))    // the place stays
+        assertEquals("München", store.prayerCfg()!!.getString("place")); assertEquals("diyanet", store.prayerCfg()!!.getString("method"))
+        rule.waitForIdle(); field.performScrollTo(); shot("routine-prayer-settings")
         rule.onNodeWithText("Use my location").assertExists()
     }
 

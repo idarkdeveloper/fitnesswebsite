@@ -96,7 +96,7 @@ internal fun SetupScreen(store: Store, content: Content, open: (String?) -> Unit
     var at by rememberSaveable { mutableIntStateOf(0) }
     var aside by rememberSaveable { mutableStateOf("") }        // "account" or "privacy", opened from the first screen
     var problem by rememberSaveable { mutableStateOf("") }
-    var reason by rememberSaveable { mutableStateOf("") }
+    var reasons by rememberSaveable { mutableStateOf("") }
     var name by rememberSaveable { mutableStateOf(store.name) }
     var sex by rememberSaveable { mutableStateOf("") }
     var age by rememberSaveable { mutableStateOf("") }
@@ -123,14 +123,14 @@ internal fun SetupScreen(store: Store, content: Content, open: (String?) -> Unit
     fun flip(list: String, v: String) = picked(list).let { if (v in it) it - v else it + v }.joinToString(",")
     fun go(n: Int) { problem = ""; at = n.coerceIn(0, LAST) }
 
-    LaunchedEffect(reason, sex, age, height, weight, goal, days) { problem = "" }      // being corrected
+    LaunchedEffect(reasons, sex, age, height, weight, goal, days) { problem = "" }      // being corrected
 
     /** Save one screen. Returns a message when something has to be corrected first. */
     fun keep(): String {
         when (at) {
-            1 -> if (reason.isEmpty()) return "Pick one, or skip this step"
+            1 -> if (reasons.isEmpty()) return "Pick at least one, or skip this step"
             2 -> {
-                val a = parseNum(age); val h = parseNum(height); val w = parseNum(weight); val g = if (reason == "lose") parseNum(goal) else null
+                val a = parseNum(age); val h = parseNum(height); val w = parseNum(weight); val g = if ("lose" in picked(reasons)) parseNum(goal) else null
                 if (sex.isEmpty() || a == null || h == null || w == null) return "Fill in sex, age, height and weight, or skip this step"
                 if (a < 14 || a > 100 || h < 100 || h > 250) return "Check age (14–100) and height (100–250 cm)"
                 if (w < 30 || w > 300) return "Weight should be between 30 and 300 kg"
@@ -191,7 +191,7 @@ internal fun SetupScreen(store: Store, content: Content, open: (String?) -> Unit
             }
             Bar(at / LAST.toFloat(), Garden.Apricot)
             when (at) {
-                1 -> Options("Pick the one that matters most", REASONS, reason) { reason = it }
+                1 -> Options("Pick all that fit", REASONS, picked(reasons), many = true) { reasons = flipReason(picked(reasons), it).joinToString(",") }
                 2 -> {
                     Note("Used only to work out your calorie and protein target.")
                     Input(name, "Name (optional)") { name = it.take(40) }
@@ -200,7 +200,7 @@ internal fun SetupScreen(store: Store, content: Content, open: (String?) -> Unit
                     Input(age, "Age", true) { age = it }
                     Input(height, "Height (cm)", true) { height = it }
                     Input(weight, "Weight (kg)", true) { weight = it }
-                    if (reason == "lose") Input(goal, "Goal weight (kg)", true) { goal = it }
+                    if ("lose" in picked(reasons)) Input(goal, "Goal weight (kg)", true) { goal = it }
                     Options("Activity outside workouts", content.activity.map { (v, label) -> Triple(v.toString(), label, "") }, activity.toString()) { activity = it.toDouble() }
                 }
                 3 -> {
@@ -269,14 +269,27 @@ private fun Welcome(start: () -> Unit, account: () -> Unit, privacy: () -> Unit)
 @Composable
 private fun Note(text: String) = Text(text, color = Garden.Muted)
 
+/** "Just keep track" stands alone: ticking it clears the others, and ticking another clears it. */
+internal fun flipReason(on: List<String>, id: String): List<String> = when {
+    id in on -> on - id
+    id == "track" -> listOf(id)
+    else -> on - "track" + id
+}
+
 /** One question with one answer: (id, title, a quieter line). */
 @Composable
-private fun Options(question: String, list: List<Triple<String, String, String>>, chosen: String, pick: (String) -> Unit) {
+private fun Options(question: String, list: List<Triple<String, String, String>>, chosen: String, pick: (String) -> Unit) = Options(question, list, listOf(chosen), false, pick)
+
+/** The same question with one answer, or with several when [many]. */
+@Composable
+private fun Options(question: String, list: List<Triple<String, String, String>>, chosen: List<String>, many: Boolean, pick: (String) -> Unit) {
     GroupLabel(question)
     RowGroup(list.map { (id, title, sub) -> {
-        Row(Modifier.fillMaxWidth().selectable(selected = id == chosen, role = Role.RadioButton) { pick(id) }.heightIn(min = 56.dp).padding(horizontal = 16.dp, vertical = 10.dp),
+        val on = id in chosen
+        val tap = if (many) Modifier.toggleable(on, role = Role.Checkbox) { pick(id) } else Modifier.selectable(on, role = Role.RadioButton) { pick(id) }
+        Row(Modifier.fillMaxWidth().then(tap).heightIn(min = 56.dp).padding(horizontal = 16.dp, vertical = 10.dp),
             verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-            Tick(id == chosen)
+            Tick(on)
             Column(Modifier.weight(1f)) { Text(title, color = Garden.Text); if (sub.isNotEmpty()) Text(sub, color = Garden.Muted, fontSize = TextSize.Label) }
         }
     } })

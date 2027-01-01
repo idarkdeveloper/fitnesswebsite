@@ -144,6 +144,26 @@ const BASE = process.env.BASE || 'http://localhost:8765/index.html';
   if (process.env.SHOT) await p.screenshot({ path: process.env.SHOT });
   await p.evaluate(() => { delete window.androidBridge; }); await p.reload(); await p.clock.runFor(900);
 
+  // Where you are: a postcode or a city, looked up on the device (the same cases are in RoutineTest.kt)
+  const find = (q) => p.evaluate(async (q) => PF_PRAYER.findPlaces(await loadPlaces(), q).map((h) => `${h.place.name} | ${h.note}`), q);
+  ok('a postcode', await find('50667'), ['Köln | 50667, North Rhine-Westphalia']);
+  ok('with the city after it', await find('D-50667 Köln'), ['Köln | 50667, North Rhine-Westphalia']);
+  for (const q of ['köln', 'Koeln', 'koln', 'COLOGNE']) ok(q, (await find(q))[0], 'Köln | North Rhine-Westphalia');
+  ok('cities elsewhere', [(await find('delhi'))[0], (await find('mecca'))[0], (await find('wien')).length > 0], ['Delhi | India', 'Makkah | Saudi Arabia', true]);
+  ok('too short, or nowhere', [await find('k'), await find('99999'), await find('Xyzzy')], [[], [], []]);
+  { const was = await p.evaluate(() => JSON.stringify(state.hprofile.prayer)), city = () => p.evaluate(() => { const c = state.hprofile.prayer || {}; return [c.place, c.lat, c.lon]; });
+    const sheet = async (from) => { await p.evaluate((c) => { closeSheet(); state.hprofile.prayer = c; save(); prayerSheet(); }, from); await p.waitForTimeout(150); };
+    const said = () => p.textContent('#prHits p');
+    await sheet(null); await p.click('[data-action="pray-save"]'); await p.waitForTimeout(100); ok('a place is needed', await said(), 'Type your postcode or city, or use your location.');
+    await p.fill('#prCity', 'Neustadt'); await p.waitForSelector('#prHits .opt'); await p.click('[data-action="pray-save"]'); await p.waitForTimeout(100);
+    ok('not clear which one', [await said(), (await city())[0]], ['Tap your place in the list.', undefined]);
+    await p.fill('#prCity', 'qqqq'); await p.waitForTimeout(100); ok('nothing found', await said(), 'No place found. Check the spelling, try the postcode, or use your location.');
+    await p.fill('#prCity', '80331'); await p.waitForSelector('#prHits .opt'); await p.click('#prHits .opt'); ok('picked', [await p.inputValue('#prCity'), await said()], ['München', 'München, Bavaria. Tap Save to use it.']);
+    await p.click('[data-action="pray-save"]'); ok('and saved', await city(), ['München', 48.15, 11.57]);
+    await sheet(JSON.parse(was)); await p.fill('#prCity', '50667'); await p.waitForSelector('#prHits .opt'); await p.click('[data-action="pray-save"]'); ok('one match needs no tap', (await city())[0], 'Köln');
+    await sheet(JSON.parse(was)); await p.click('[data-action="pray-save"]'); ok('saving again keeps the place', await city(), ['Berlin', 52.52, 13.405]);
+    await p.evaluate((c) => { closeSheet(); state.hprofile.prayer = JSON.parse(c); save(); }, was); }
+
   // Daily prayers: one record with Routine's ticks; missed ones are owed until made up
   await p.evaluate(() => { for (const k of Object.keys(state.hlog)) if (k.includes('|rt:')) delete state.hlog[k]; save(); });
   await go('today'); const tap = async (sel) => { await p.click(sel); await p.clock.runFor(300); };

@@ -168,8 +168,8 @@ fun ExerciseScreen(t: Training, content: Content, autoStart: Boolean = false, on
                     (1..7).forEach { d ->
                         val on = d in t.days; val name = DayOfWeek.of(d).getDisplayName(TextStyle.FULL, Locale.UK)
                         Text(
-                            name.take(1), textAlign = TextAlign.Center, color = if (on) Garden.Ink else Garden.Muted, fontWeight = FontWeight.Bold,
-                            modifier = Modifier.weight(1f).clip(RoundedCornerShape(12.dp)).background(if (on) Garden.Apricot else Garden.Surface2)
+                            name.take(1), textAlign = TextAlign.Center, color = if (on) Garden.Text else Garden.Muted, fontWeight = FontWeight.Bold,
+                            modifier = Modifier.weight(1f).choice(on, RoundedCornerShape(12.dp), Garden.Surface2)
                                 .clickable(role = Role.Checkbox) { if (!t.toggleDay(d)) Toasts.show("Keep at least one training day") }.semantics { selected = on; contentDescription = name }.heightIn(min = 48.dp).padding(vertical = 13.dp),
                         )
                     }

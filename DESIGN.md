@@ -151,8 +151,8 @@ Elevation: one shadow token, `--shadow`, used on cards and the rest bar; the wor
 | List group / item | `.list-group`, `.list-item` | Settings rows with a trailing chevron or icon; `.danger` variant |
 | Button | `.btn` (+ `.block`, `.lg`, `.ghost`, `.subtle`, `.accent`, `.danger`) | Height ≥ 48px |
 | Icon button | `.icon-btn` (+ `.round`, `.bare`) | 48px square, or 44px round |
-| Segmented tabs | `.segmented` | ARIA `tablist`. A sliding `--accent` indicator positioned by `--n` (segment count) and `--i` (selected index); it replays from the old position after a re-render, and focus moves to the selected tab |
-| Chip | `.chip` | Muscle tags |
+| Segmented tabs | `.segmented` | ARIA `tablist`. A sliding tinted indicator (`--sel-bg` with a `--sel-line` outline) positioned by `--n` (segment count) and `--i` (selected index); it replays from the old position after a re-render, and focus moves to the selected tab |
+| Chip | `.chip` | Muscle tags; a chosen `button.chip.on` uses the same tint as tabs |
 | Progress bar | `.progress > span` | Gradient `--primary` → `--accent` |
 | Level ring | `.level-ring` (+ `.done`, `.next`, `.big`) | ✓ icon when done |
 | Dot ladder | `.dots .dot` (+ `.done`, `.current`) | One dot per progression |
@@ -290,7 +290,16 @@ Numbers use `toLocaleString('en-US')` (`1,775 kcal`), and weights always carry t
 ## 11c. Garden theme and the Today garden
 
 - **Garden** is the fourth theme (`data-theme="garden"`), the planner's dusk-purple look: aubergine `#1b1424` background, plum `#2a1f37` cards, **apricot `#f5b88a`** for the main action, **lilac `#c8a8f4`** for secondary data, soft green `#8fcf9c` for done. Headings and big numbers use **Instrument Serif** at regular weight (the face has one weight; never synthesise bold). The feature card is a purple gradient with white text.
-- **Today garden** (`garden.js`, `.garden-hero`, every theme): the greeting sits on a sky that follows the real time of day (dawn, day, dusk, night); the top of the sky is always dark enough for white text. One plant per thing to do today (Workout on training days, Food, Water, Steps, Sleep, Care) grows with progress and blooms only when it is done. Each plant has a 13px label; the SVG's `aria-label` reads out every item's progress.
+- **Today garden** (`garden.js`, `.garden-hero`, every theme): the greeting sits on a sky that follows the real time of day (dawn, day, dusk, night); the top of the sky is always dark enough for white text. One plant per thing to do today (Workout on training days, Food, Water, Steps, Sleep, Care) grows with progress and blooms only when it is done. On a phone (below 700px) the scene is 240px tall instead of 300: it loses empty sky, never the ground or the dark strip behind the greeting. Each plant has a 13px label; the SVG's `aria-label` reads out every item's progress.
+
+## 11d. One main action, drawn icons, a felt tick
+
+- **The solid main colour means "do this".** It belongs to the main button. What is *chosen* (a tab, a filter, a weekday, a theme) gets `--sel-bg` with a 1.5px `--sel-line` outline and bold normal-coloured text (Android: `Garden.Chosen` / `Modifier.choice`). What is *done* is `--success`.
+- **Today starts with the workout.** Order: garden, banners, workout card and week strip, prayers, My day, mood. "Start workout" must be above the bottom menu on a 390 x 844 phone when no banner is showing.
+- **No emoji in the interface.** Use a drawn icon from `ICONS` (Android: `Sym`, written by `tools/native-icons.js`).
+- **Marking something done is felt**: one 12ms vibration for a set, prayer, habit, meal or care routine (`tapBuzz()`; Android `Feel.done()`, which follows the phone's touch-feedback setting). Never for undoing and never for ordinary taps.
+- **Long lists lead with what is yours.** Mastery ladders show started exercises and fold the rest under "Show N exercises not started".
+- **The answer is the biggest number.** Money puts In and Out side by side and gives Left the full width.
 
 ## 12. Formats and words
 

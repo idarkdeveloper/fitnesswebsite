@@ -190,6 +190,11 @@ class TrainingTest {
         shot("exercise-tab")
         rule.onNodeWithText("Progress").performClick()
         shot("progress-strength")
+        // started first; the rest unfolds
+        rule.onNodeWithContentDescription("Squats:", substring = true).assertDoesNotExist()
+        rule.onNodeWithText("Show 33 exercises not started").performScrollTo().performClick()
+        rule.onNodeWithContentDescription("Squats:", substring = true).assertExists()
+        rule.onNodeWithText("Show fewer").performScrollTo().performClick()
         rule.onNodeWithText("Badges").performScrollTo(); shot("progress-badges")
         rule.onNodeWithText("Body").performScrollTo().performClick()
         shot("progress-body")

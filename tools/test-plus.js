@@ -246,6 +246,25 @@ const BASE = process.env.BASE || 'http://localhost:8765/index.html';
   }
   await p.setViewportSize({ width: 768, height: 1024 }); await go('today');
   ok('a tablet has the side menu', await p.evaluate(() => [getComputedStyle(document.querySelector('.tabbar')).display, document.querySelector('.sidebar').offsetWidth, document.documentElement.scrollWidth]), ['none', 96, 768]);
+  // The workout is on a phone's first screen, before the prayers, My day and the mood card
+  await p.setViewportSize({ width: 390, height: 844 }); await go('today');
+  ok('workout first', await p.evaluate(() => { const all = [...document.querySelectorAll('.today-main > *')], at = (c) => all.findIndex((e) => e.classList.contains(c)); return at('workout-card') < at('myday-row') && at('workout-card') < at('mood-card') && document.querySelector('.garden-hero').offsetHeight < 260; }), true);
+  // A tick buzzes once; taking it back does not
+  ok('buzz on done only', await p.evaluate(() => {
+    const log = []; Object.defineProperty(navigator, 'vibrate', { configurable: true, value: (v) => { log.push(v); return true; } });
+    const tap = (d) => { const b = Object.assign(document.createElement('button'), { type: 'button' }); Object.assign(b.dataset, d); document.body.append(b); b.click(); b.remove(); };
+    tap({ action: 'rt-tick', k: 'hab:zz', day: todayKey() }); tap({ action: 'rt-tick', k: 'hab:zz', day: todayKey() }); const habit = log.length;
+    hset(todayKey(), 'rt:pray:asr', null); tap({ action: 'pray-mark', k: 'asr', day: todayKey(), v: '1' }); tap({ action: 'pray-mark', k: 'asr', day: todayKey(), v: '1' });
+    return [habit, log.length, log[0]];
+  }), [1, 2, 12]);
+  // Mastery ladders: started first, the rest folded; the fold is remembered when you come back
+  await p.evaluate(() => { state.current = { pushups: 0 }; state.levels = {}; });
+  await go('progress');
+  ok('ladders folded', await p.evaluate(() => [document.querySelector('.lad-list').querySelectorAll('.lad-row').length, document.querySelectorAll('#ladRest .lad-row').length === CATS.length - 1, document.getElementById('ladRest').open]), [1, true, false]);
+  await p.click('#ladRest > summary'); await p.clock.runFor(100); for (const r of ['money', 'progress']) { await p.evaluate((x) => { location.hash = `#/${x}`; }, r); await p.clock.runFor(600); }
+  ok('fold remembered', await p.$eval('#ladRest', (e) => e.open), true);
+  await p.evaluate(() => { state.life['m:z'] = { label: 'Pay', amount: 12345.5, kind: 'in', day: todayKey(), at: 1 }; }); await go('money');
+  ok('In and Out side by side, Left below', await p.$$eval('.money-top > *', (c) => { const r = c.map((e) => e.getBoundingClientRect()); return [r[0].top === r[1].top, r[2].top > r[0].bottom, Math.round(r[2].width) === Math.round(r[1].right - r[0].left), c[2].querySelector('.num-lg').scrollWidth <= c[2].clientWidth]; }), [true, true, true, true]);
   ok('page errors', errs, []);
   await b.close(); console.log(`${n} passed`);
 })().catch((e) => { console.error('FAILED', e.message); process.exit(1); });

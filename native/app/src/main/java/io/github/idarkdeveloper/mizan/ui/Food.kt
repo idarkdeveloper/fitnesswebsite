@@ -80,6 +80,7 @@ internal fun toggleMeal(store: Store, content: Content, day: String, slot: Strin
         store.unlogPlanned(day, slot)?.let { (at, m) -> Toasts.show("Deleted ${shownFood(store, content, day, m.str("name"))}") { store.restoreFood(at, m) } }
     } else content.meals(day, store).firstOrNull { it.slot == slot }?.let { m ->
         val id = store.logPlanned(day, m)
+        Feel.done()
         Toasts.show("Added ${shownMeals(store, content, day).first { it.meal.slot == slot }.name} · ${thousands(m.kcal)} kcal") { store.removeFood(id) }
     }
 }

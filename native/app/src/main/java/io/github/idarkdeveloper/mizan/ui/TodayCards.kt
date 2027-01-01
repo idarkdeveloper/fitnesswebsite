@@ -1,12 +1,7 @@
 package io.github.idarkdeveloper.mizan.ui
 
-import androidx.compose.ui.semantics.heading
-import androidx.compose.material.icons.outlined.ExpandMore
-import androidx.compose.ui.graphics.compositeOver
-import androidx.compose.ui.graphics.Brush
-import androidx.compose.material3.ButtonDefaults
-import androidx.compose.foundation.BorderStroke
 import androidx.activity.compose.BackHandler
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -26,7 +21,9 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.outlined.ExpandMore
 import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -43,12 +40,16 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.compositeOver
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
@@ -56,15 +57,15 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import io.github.idarkdeveloper.mizan.data.Content
 import io.github.idarkdeveloper.mizan.data.GoalPlan
-import io.github.idarkdeveloper.mizan.data.goalPlan
-import io.github.idarkdeveloper.mizan.data.shops
 import io.github.idarkdeveloper.mizan.data.Store
 import io.github.idarkdeveloper.mizan.data.Training
 import io.github.idarkdeveloper.mizan.data.average7
+import io.github.idarkdeveloper.mizan.data.goalPlan
+import io.github.idarkdeveloper.mizan.data.groceryList
 import io.github.idarkdeveloper.mizan.data.latestOn
 import io.github.idarkdeveloper.mizan.data.mondayOfDay
+import io.github.idarkdeveloper.mizan.data.shops
 import io.github.idarkdeveloper.mizan.data.str
-import io.github.idarkdeveloper.mizan.data.groceryList
 import io.github.idarkdeveloper.mizan.data.weighIns
 import io.github.idarkdeveloper.mizan.data.workouts
 import java.time.LocalDate
@@ -157,7 +158,7 @@ internal fun quickTick(store: Store, content: Content, day: String, key: String)
     when {
         key.startsWith("care:") -> key.removePrefix("care:").let { id -> content.care(store).routine(id)?.let { tickCare(store, content, day, id, (1 shl it.steps.size) - 1) } }
         key.startsWith("meal:") -> toggleMeal(store, content, day, key.removePrefix("meal:"))
-        else -> store.set(day, "rt:$key", 1f)
+        else -> { Feel.done(); store.set(day, "rt:$key", 1f) }
     }
 }
 
@@ -206,7 +207,7 @@ internal fun WorkoutCard(store: Store, content: Content, day: String, today: Str
         val steps = session.map { it to it.steps[t.current(it)] }
         val sets = steps.sumOf { t.target(it.second).first }
         Box {
-            Photo(content, listOf(steps[0].second.id, steps[0].first.id, steps[0].first.steps[0].id), Modifier.fillMaxWidth().height(180.dp), shape = androidx.compose.ui.graphics.RectangleShape)
+            Photo(content, listOf(steps[0].second.id, steps[0].first.id, steps[0].first.steps[0].id), Modifier.fillMaxWidth().height((LocalConfiguration.current.screenHeightDp / 5).coerceIn(120, 180).dp), shape = androidx.compose.ui.graphics.RectangleShape)
             Row(Modifier.align(Alignment.BottomStart).padding(12.dp).clip(RoundedCornerShape(50)).background(Color(0xD10E1116)).heightIn(min = 32.dp).padding(horizontal = 12.dp),
                 verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                 Icon(Sym.Timer, contentDescription = null, tint = Color(0xFFF2F4F7), modifier = Modifier.size(16.dp))

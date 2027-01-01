@@ -1,7 +1,5 @@
 package io.github.idarkdeveloper.mizan.ui
 
-import androidx.compose.ui.semantics.heading
-import androidx.compose.foundation.BorderStroke
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.LinearEasing
@@ -10,42 +8,27 @@ import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.infiniteRepeatable
 import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.tween
-import androidx.compose.foundation.layout.IntrinsicSize
-import androidx.compose.foundation.layout.fillMaxHeight
-import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.height
-import androidx.compose.material3.ButtonDefaults
-import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
-import androidx.compose.ui.draw.drawBehind
-import androidx.compose.ui.geometry.CornerRadius
-import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.geometry.Size
-import androidx.compose.ui.graphics.Brush
-import androidx.compose.ui.graphics.graphicsLayer
-import androidx.compose.ui.semantics.clearAndSetSemantics
-import androidx.compose.ui.semantics.contentDescription
-import androidx.compose.ui.semantics.selected
-import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.text.style.TextAlign
-import io.github.idarkdeveloper.mizan.data.Store
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.RowScope
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -53,16 +36,35 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.compositionLocalOf
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.geometry.CornerRadius
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Shape
+import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.selected
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.unit.dp
+import io.github.idarkdeveloper.mizan.data.Store
 
 /** The top of an inner screen: a back arrow, the big title and one line under it. */
 @Composable
@@ -178,11 +180,13 @@ internal fun Modifier.popOnChange(value: Any?, play: Boolean = true): Modifier {
 @Composable
 internal fun SlidingSegmented(options: List<String>, selected: Int, role: Role = Role.Tab, onPick: (Int) -> Unit) {
     val at by animateFloatAsState(selected.toFloat(), tween(220, easing = FastOutSlowInEasing), label = "segment")
-    val pill = Garden.Apricot
+    val pill = Garden.Chosen; val line = Garden.ChosenLine
     Row(
         Modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp)).background(Garden.Surface2).padding(4.dp).drawBehind {
             val gap = 4.dp.toPx(); val w = (size.width - gap * (options.size - 1)) / options.size
+            val edge = 1.5.dp.toPx()
             drawRoundRect(pill, Offset(at * (w + gap), 0f), Size(w, size.height), CornerRadius(13.dp.toPx()))
+            drawRoundRect(line, Offset(at * (w + gap) + edge / 2, edge / 2), Size(w - edge, size.height - edge), CornerRadius(13.dp.toPx() - edge / 2), style = Stroke(edge))
         }.height(IntrinsicSize.Min),
         horizontalArrangement = Arrangement.spacedBy(4.dp),
     ) {
@@ -191,9 +195,22 @@ internal fun SlidingSegmented(options: List<String>, selected: Int, role: Role =
             Box(
                 Modifier.weight(1f).fillMaxHeight().clip(RoundedCornerShape(13.dp)).clickable(role = role) { onPick(i) }.semantics { this.selected = on }.heightIn(min = 48.dp).padding(horizontal = 6.dp, vertical = 8.dp),
                 contentAlignment = Alignment.Center,
-            ) { Text(name, textAlign = TextAlign.Center, color = if (on) Garden.Ink else Garden.Text, fontWeight = if (on) FontWeight.Bold else FontWeight.Normal) }
+            ) { Text(name, textAlign = TextAlign.Center, color = Garden.Text, fontWeight = if (on) FontWeight.Bold else FontWeight.Normal) }
         }
     }
+}
+
+/** A choice you can turn on: tinted with a thin outline when it is (the web app's --sel-bg). */
+internal fun Modifier.choice(on: Boolean, shape: Shape, off: Color, line: Color = Color.Transparent): Modifier =
+    clip(shape).background(if (on) Garden.Chosen else off).border(if (on) 1.5.dp else 1.dp, if (on) Garden.ChosenLine else line, shape)
+
+/**
+ * A very short vibration when something is marked done: a set, a prayer, a habit, a meal, a care routine. Never when it is undone,
+ * and never on an ordinary tap. [MizanApp] points it at the window, so the phone's own "touch feedback" setting decides.
+ */
+internal object Feel {
+    var tick: () -> Unit = {}
+    fun done() = tick()
 }
 
 /* ---------- Destructive buttons (.btn.danger) ---------- */

@@ -103,8 +103,8 @@ private fun CareTabs(tab: String, onPick: (String) -> Unit) {
         CARE_TABS.forEach { (id, name) ->
             val on = id == tab
             Text(
-                name, maxLines = 1, textAlign = TextAlign.Center, fontSize = TextSize.Label, color = if (on) Garden.Ink else Garden.Text, fontWeight = if (on) FontWeight.Bold else FontWeight.Normal,
-                modifier = Modifier.weight(name.length.coerceAtLeast(5).toFloat()).clip(RoundedCornerShape(13.dp)).background(if (on) Garden.Apricot else Garden.Surface2)
+                name, maxLines = 1, textAlign = TextAlign.Center, fontSize = TextSize.Label, color = Garden.Text, fontWeight = if (on) FontWeight.Bold else FontWeight.Normal,
+                modifier = Modifier.weight(name.length.coerceAtLeast(5).toFloat()).choice(on, RoundedCornerShape(13.dp), Garden.Surface2)
                     .clickable(role = Role.Tab) { onPick(id) }.semantics { selected = on }.heightIn(min = 48.dp).padding(vertical = 14.dp),
             )
         }
@@ -179,8 +179,8 @@ private fun ThisWeek(store: Store, day: String) {
             SHIFT_CHOICES.forEach { (id, name) ->
                 val on = shift == id
                 Text(
-                    name, textAlign = TextAlign.Center, color = if (on) Garden.Ink else Garden.Text, fontWeight = if (on) FontWeight.Bold else FontWeight.Normal, fontSize = TextSize.Label,
-                    modifier = Modifier.weight(1f).clip(RoundedCornerShape(12.dp)).background(if (on) Garden.Apricot else Garden.Surface2)
+                    name, textAlign = TextAlign.Center, color = Garden.Text, fontWeight = if (on) FontWeight.Bold else FontWeight.Normal, fontSize = TextSize.Label,
+                    modifier = Modifier.weight(1f).choice(on, RoundedCornerShape(12.dp), Garden.Surface2)
                         .clickable(role = Role.RadioButton) { store.setShift(monday, id) }.semantics { selected = on }.heightIn(min = 48.dp).padding(vertical = 14.dp, horizontal = 4.dp),
                 )
             }

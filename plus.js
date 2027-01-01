@@ -475,11 +475,11 @@ window.PF_PLUS = (() => {
   const setPray = (day, k, v) => { hset(day, `rt:pray:${k}`, v); save(); rerender(); };
   const actions = {
     // Tapping what is already chosen clears it; "Made up" sits in Prayed's place, so it clears the same way.
-    'pray-mark': (el) => { const { day, k } = el.dataset, v = Number(el.dataset.v), was = prayed(day, k); setPray(day, k, was === v || (v === 1 && was === 3) ? null : v); },
+    'pray-mark': (el) => { const { day, k } = el.dataset, v = Number(el.dataset.v), was = prayed(day, k); if (v === 1 && !kept(was)) tapBuzz(); setPray(day, k, was === v || (v === 1 && was === 3) ? null : v); },
     'pray-rest': (el) => { const d = el.dataset.day; PRAY.forEach((k) => { if (prayed(d, k) == null) hset(d, `rt:pray:${k}`, 1); }); save(); rerender(); },
     'pray-day': (el) => { prayDay = el.dataset.day; if (prayDay === todayKey()) prayMon = 0; rerender(); },
     'pray-month': (el) => { prayMon = Math.min(0, prayMon + Number(el.dataset.n)); rerender(); },
-    'pray-made': (el) => { const k = el.dataset.k, d = prayOwed()[k][0]; if (!d) return; setPray(d, k, 3); toast(`${PRAY_NAME[k]} of ${fmtShort(fromKey(d))} made up`); },
+    'pray-made': (el) => { const k = el.dataset.k, d = prayOwed()[k][0]; if (!d) return; setPray(d, k, 3); tapBuzz(); toast(`${PRAY_NAME[k]} of ${fmtShort(fromKey(d))} made up`); },
     'fast-toggle': () => { const on = !(rcfg() || {}).on; setCfg({ on }); toast(on ? 'Ramadan mode is on' : 'Ramadan mode is off'); },
     'fast-shift': (el) => setCfg({ shift: Number(el.dataset.n) }),
     'fast-mark': (el) => { const v = Number(el.dataset.v), d = el.dataset.day; setFast(d, hget(d, 'fast') === v ? null : v); },

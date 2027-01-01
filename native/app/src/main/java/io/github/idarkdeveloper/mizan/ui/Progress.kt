@@ -1,14 +1,10 @@
 package io.github.idarkdeveloper.mizan.ui
 
-import androidx.compose.ui.semantics.heading
-import androidx.compose.ui.semantics.liveRegion
-import androidx.compose.ui.semantics.LiveRegionMode
-import androidx.compose.ui.input.pointer.pointerInput
-import androidx.compose.foundation.gestures.detectHorizontalDragGestures
-import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.detectHorizontalDragGestures
+import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -20,11 +16,12 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
+import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
@@ -45,19 +42,25 @@ import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.PathEffect
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.text.drawText
 import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.drawText
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
+import io.github.idarkdeveloper.mizan.data.Content
+import io.github.idarkdeveloper.mizan.data.Ladder
 import io.github.idarkdeveloper.mizan.data.Training
 import io.github.idarkdeveloper.mizan.data.Workout
-import io.github.idarkdeveloper.mizan.data.Content
 import io.github.idarkdeveloper.mizan.data.average7
 import io.github.idarkdeveloper.mizan.data.deleteWorkout
 import io.github.idarkdeveloper.mizan.data.series
@@ -93,7 +96,7 @@ internal fun ProgressPanel(t: Training, content: Content, open: (String) -> Unit
     } else {
         val streak = t.streak()
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            Stat("${streak.current} 🔥", "Day streak", Modifier.weight(1f)) { streakInfo = !streakInfo }
+            Stat("${streak.current}", "Day streak", Modifier.weight(1f), Sym.Flame) { streakInfo = !streakInfo }
             Stat("${workouts.size}", "Workouts", Modifier.weight(1f)) { tab = "history" }
             Stat("${t.masteredCount()}/${t.totalSteps}", "Mastered", Modifier.weight(1f)) { tab = "strength" }
         }
@@ -113,12 +116,15 @@ internal fun ProgressPanel(t: Training, content: Content, open: (String) -> Unit
 }
 
 @Composable
-private fun Stat(value: String, label: String, modifier: Modifier, onClick: () -> Unit) {
+private fun Stat(value: String, label: String, modifier: Modifier, icon: ImageVector? = null, onClick: () -> Unit) {
     Column(
         modifier.clip(RoundedCornerShape(18.dp)).background(Garden.Surface).clickable(role = Role.Button, onClick = onClick).padding(12.dp).semantics(mergeDescendants = true) { },
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
-        Text(value, style = MaterialTheme.typography.headlineSmall, color = Garden.Apricot, maxLines = 1)
+        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+            Text(value, style = MaterialTheme.typography.headlineSmall, color = Garden.Apricot, maxLines = 1)
+            if (icon != null) Icon(icon, null, tint = Garden.Apricot, modifier = Modifier.size(20.dp))
+        }
         Text(label, color = Garden.Muted, fontSize = TextSize.Small, textAlign = TextAlign.Center)
     }
 }
@@ -135,19 +141,30 @@ private fun Heading(title: String, side: String = "") {
 
 @Composable
 private fun Strength(t: Training, content: Content, workouts: List<Workout>, open: (String) -> Unit, all: () -> Unit) {
+    // What you have started comes first; the rest folds away (the first five show until you start one).
+    val started = t.ladders.filter { t.started(it) }
+    val top = started.ifEmpty { t.ladders.take(5) }; val rest = t.ladders - top.toSet()
+    var unfolded by rememberSaveable { mutableStateOf(false) }
     Panel {
         Heading("Mastery ladders", "tap to open")
-        t.ladders.forEach { l ->
-            val cur = t.current(l); val started = t.isStarted(l); val m = l.steps.count { t.isMastered(it) }
+        val row: @Composable (Ladder) -> Unit = { l ->
+            val cur = t.current(l); val begun = t.isStarted(l); val m = l.steps.count { t.isMastered(it) }
             Row(
                 Modifier.fillMaxWidth().clickable(role = Role.Button) { open("ladder:${l.id}") }.semantics(mergeDescendants = true) { contentDescription = "${l.name}: $m of ${l.steps.size} stages mastered" }.heightIn(min = 48.dp),
                 verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp),
             ) {
                 content.art(l.id)?.let { Box(Modifier.size(10.dp).clip(CircleShape).background(artDot(it.hue))) }
                 Text(l.name, color = Garden.Text, fontSize = TextSize.Label, modifier = Modifier.width(104.dp))
-                Segments(l.steps.mapIndexed { i, s -> if (t.isMastered(s)) 2 else if (started && i == cur) 1 else 0 }, Modifier.weight(1f))
+                Segments(l.steps.mapIndexed { i, s -> if (t.isMastered(s)) 2 else if (begun && i == cur) 1 else 0 }, Modifier.weight(1f))
                 Text("$m/${l.steps.size}", color = Garden.Muted, fontSize = TextSize.Small)
             }
+        }
+        top.forEach { row(it) }
+        if (rest.isNotEmpty()) {
+            TextButton(onClick = { unfolded = !unfolded }, modifier = Modifier.heightIn(min = 48.dp)) {
+                Text(if (unfolded) "Show fewer" else if (started.isEmpty()) "Show all ${t.ladders.size} exercises" else "Show ${count(rest.size, "exercise")} not started")
+            }
+            if (unfolded) rest.forEach { row(it) }
         }
         Text("Green: mastered · Apricot, taller: current · Grey: not yet", color = Garden.Muted, fontSize = TextSize.Small, modifier = Modifier.padding(top = 8.dp))
     }

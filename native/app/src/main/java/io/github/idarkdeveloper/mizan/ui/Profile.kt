@@ -168,12 +168,12 @@ internal fun ProfileScreen(store: Store, content: Content, back: () -> Unit, onA
                 pair.forEach { p ->
                     val on = store.theme == p.id
                     Row(
-                        Modifier.weight(1f).clip(RoundedCornerShape(14.dp)).background(if (on) Garden.Apricot else Garden.Surface)
+                        Modifier.weight(1f).choice(on, RoundedCornerShape(14.dp), Garden.Surface)
                             .clickable(role = Role.RadioButton) { store.changeTheme(p.id); Garden.use(p.id) }.semantics { selected = on }.heightIn(min = 52.dp).padding(horizontal = 14.dp),
                         verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp),
                     ) {
                         Box(Modifier.size(16.dp).clip(CircleShape).background(p.primary).border(1.5.dp, p.border, CircleShape))
-                        Text(p.name, color = if (on) Garden.Ink else Garden.Text, fontWeight = if (on) FontWeight.Bold else FontWeight.Normal)
+                        Text(p.name, color = Garden.Text, fontWeight = if (on) FontWeight.Bold else FontWeight.Normal)
                     }
                 }
             }

@@ -61,8 +61,8 @@ internal fun ShiftView(store: Store, content: Content, monday: String, back: () 
         listOf(1, 2, 3, 4, 5, 6, 0).forEach { d ->
             val on = d in days
             Text(
-                DAY_NAMES[d].take(2), textAlign = TextAlign.Center, color = if (on) Garden.Ink else Garden.Text, fontWeight = if (on) FontWeight.Bold else FontWeight.Normal,
-                modifier = Modifier.weight(1f).clip(RoundedCornerShape(12.dp)).background(if (on) Garden.Apricot else Garden.Surface)
+                DAY_NAMES[d].take(2), textAlign = TextAlign.Center, color = Garden.Text, fontWeight = if (on) FontWeight.Bold else FontWeight.Normal,
+                modifier = Modifier.weight(1f).choice(on, RoundedCornerShape(12.dp), Garden.Surface)
                     .clickable(role = Role.Checkbox) { store.toggleShiftDay(d) }.semantics { selected = on; contentDescription = DAY_NAMES[d] }.heightIn(min = 48.dp).padding(vertical = 14.dp),
             )
         }

@@ -218,6 +218,7 @@ internal fun WorkoutScreen(t: Training, content: Content, onSaved: (Summary?) ->
 
         fun rest(x: Draft) = x.copy(restEnd = System.currentTimeMillis() + store.restSeconds * 1000L, holdStart = 0, holdMillis = 0)
         fun recordSet(x: Draft, r: Draft.SetRef) {
+            Feel.done()
             val marked = x.setDone(r, true).copy(cur = null)
             val next = marked.current()
             // A new record is said once per exercise, at the set that beats your best.
@@ -444,11 +445,11 @@ internal fun Chips(options: List<Pair<String, String>>, chosen: String, onPick: 
         options.forEach { (id, label) ->
             val on = id == chosen
             Box(
-                Modifier.clip(RoundedCornerShape(50)).background(if (on) Garden.Apricot else Garden.Surface2)
+                Modifier.choice(on, RoundedCornerShape(50), Garden.Surface2)
                     .clickable(role = Role.RadioButton) { onPick(id) }.semantics { contentDescription = if (on) "$label, chosen" else label }
                     .heightIn(min = 48.dp).padding(horizontal = 12.dp),
                 contentAlignment = Alignment.Center,
-            ) { Text(if (on) "✓ $label" else label, color = if (on) Garden.Ink else Garden.Text, fontWeight = if (on) FontWeight.Bold else FontWeight.Normal) }
+            ) { Text(if (on) "✓ $label" else label, color = Garden.Text, fontWeight = if (on) FontWeight.Bold else FontWeight.Normal) }
         }
     }
 }
@@ -491,7 +492,7 @@ internal fun SummaryScreen(t: Training, s: Summary, done: () -> Unit) {
                         }
                     }
                 }
-                Text(if (levelled) "🏆" else "💪", fontSize = 52.sp, modifier = Modifier.clearAndSetSemantics { })
+                Icon(if (levelled) Sym.Trophy else Sym.Dumbbell, null, tint = Garden.Apricot, modifier = Modifier.size(64.dp))
             }
             Text(if (levelled) "You levelled up. Great work!" else "Every session counts. See you next time!", color = Garden.Muted, textAlign = TextAlign.Center)
         }

@@ -7,6 +7,8 @@ import android.graphics.Color
 import android.graphics.Paint
 import android.media.ExifInterface
 import androidx.activity.ComponentActivity
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.setValue
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
@@ -19,6 +21,9 @@ import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performClick
 import com.github.takahirom.roborazzi.captureRoboImage
+import io.github.idarkdeveloper.mizan.data.sunTimes
+import io.github.idarkdeveloper.mizan.data.skyAt
+import io.github.idarkdeveloper.mizan.data.moonAt
 import io.github.idarkdeveloper.mizan.data.Content
 import io.github.idarkdeveloper.mizan.data.Draft
 import io.github.idarkdeveloper.mizan.data.DraftEntry
@@ -217,6 +222,30 @@ class PlusTest {
         assertEquals("db-bench-10", opened)
         rule.onNodeWithText("\"Max\" is an estimate", substring = true).performScrollTo()
         shot("records-end")
+    }
+
+    /** The same cases as tools/test-plus.js. */
+    @Test fun theSkyFollowsTheSunAndTheMoon() {
+        fun at(now: Int) = skyAt(now, 480, 1000).let { s -> listOf(s.dark, s.sun, s.moon).map { v -> v?.let { Math.round(it * 100) / 100.0 } } }
+        assertEquals(listOf(0.0, 0.0, null), at(480)); assertEquals(listOf(0.0, 0.5, null), at(740)); assertEquals(listOf(0.0, 1.0, null), at(1000))
+        assertEquals(listOf(0.5, 1.5, 0.03), at(1030)); assertEquals(listOf(1.0, null, 0.5), at(20)); assertEquals(listOf(0.5, -0.5, 0.97), at(450))
+        assertEquals(listOf("Full moon 100", "Waning crescent 30", "New moon 0", "First quarter 50", "Waxing gibbous 90", "Full moon 100"),
+            listOf("2026-12-24T01:28", "2027-01-01T20:00", "2027-01-07T20:24", "2027-01-15T20:34", "2027-01-19T20:00", "2027-01-22T12:17").map { t ->
+                moonAt(java.time.Instant.parse("$t:00Z").toEpochMilli()).let { "${it.name} ${Math.round(it.lit * 100)}" } })
+        val berlin = java.time.ZoneId.of("Europe/Berlin"); val day = java.time.LocalDate.of(2027, 1, 1); val prayer = Content(rule.activity).prayer
+        val a = prayer.sunTimes(day, org.json.JSONObject("""{"lat":52.52,"lon":13.405}"""), berlin); val b = prayer.sunTimes(day, null, berlin)
+        assertEquals(497 to 963, a); assertTrue(Math.abs(a.first - b.first) < 30 && Math.abs(a.second - b.second) < 30)
+    }
+
+    @Test fun gardenSkies() {
+        val zone = java.time.ZoneId.of("Europe/Berlin")
+        var t by androidx.compose.runtime.mutableStateOf("2027-01-22T08:45")
+        show { androidx.compose.runtime.key(t) { GardenHero("Sam", listOf("Workout", "Food", "Water", "Steps", "Sleep", "Care").map { it to 0.5f }, 3, { }, { }, "Outside 3.8°, 99% humidity", { }, 500 to 1010) { java.time.LocalDateTime.parse(t).atZone(zone) } } }
+        rule.mainClock.advanceTimeBy(2500); shot("sky-sunrise")
+        for ((name, at) in listOf("midday" to "2027-01-22T12:50", "sunset" to "2027-01-22T16:45", "full-moon" to "2027-01-23T00:50", "waxing" to "2027-01-13T22:00", "waning" to "2027-01-31T04:00")) {
+            t = at; rule.mainClock.advanceTimeBy(2500); shot("sky-$name")
+        }
+        rule.onNode(androidx.compose.ui.test.hasContentDescription("In the sky: waning crescent", substring = true)).assertExists()
     }
 
     @Test fun gardenWithManyPlantsKeepsEveryNameApart() {

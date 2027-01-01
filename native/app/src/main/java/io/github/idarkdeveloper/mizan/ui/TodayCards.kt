@@ -207,7 +207,7 @@ internal fun WorkoutCard(store: Store, content: Content, day: String, today: Str
         val steps = session.map { it to it.steps[t.current(it)] }
         val sets = steps.sumOf { t.target(it.second).first }
         Box {
-            Photo(content, listOf(steps[0].second.id, steps[0].first.id, steps[0].first.steps[0].id), Modifier.fillMaxWidth().height((LocalConfiguration.current.screenHeightDp / 5).coerceIn(120, 180).dp), shape = androidx.compose.ui.graphics.RectangleShape)
+            Photo(content, listOf(steps[0].second.id, steps[0].first.id, steps[0].first.steps[0].id), Modifier.fillMaxWidth().height((LocalConfiguration.current.screenHeightDp / 6).coerceIn(112, 170).dp), shape = androidx.compose.ui.graphics.RectangleShape)
             Row(Modifier.align(Alignment.BottomStart).padding(12.dp).clip(RoundedCornerShape(50)).background(Color(0xD10E1116)).heightIn(min = 32.dp).padding(horizontal = 12.dp),
                 verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                 Icon(Sym.Timer, contentDescription = null, tint = Color(0xFFF2F4F7), modifier = Modifier.size(16.dp))

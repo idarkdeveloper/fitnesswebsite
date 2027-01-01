@@ -958,6 +958,24 @@ function gardenBloomed(plants) {
   gardenPrev = now;
   return fresh;
 }
+/** Sunrise and sunset in minutes: for your prayer city, or else a guess from this device's time zone. */
+function sunTimes(d) {
+  const c = prayerCfg(), P = window.PF_PRAYER, [jan, jul] = [0, 6].map((m) => -new Date(d.getFullYear(), m, 1).getTimezoneOffset());
+  const at = c && c.lat != null ? c : { lat: jan === jul ? 20 : jan < jul ? 50 : -35, lon: Math.min(jan, jul) / 4 };
+  const t = P && P.times(d, at);
+  return t && Number.isFinite(t.sunrise) && Number.isFinite(t.maghrib) ? [t.sunrise, t.maghrib] : [360, 1080];
+}
+const skyNow = (d = new Date()) => window.PF_GARDEN.skyAt(d.getHours() * 60 + d.getMinutes(), ...sunTimes(d));
+/** While Today stays open the sun and moon move on: only the drawing is made again. */
+let gardenLast = null;
+function gardenScene(plants, opt) { gardenLast = [plants, opt]; return window.PF_GARDEN.scene(plants, { ...opt, sky: skyNow() }); }
+function gardenTick(arrive) {
+  const svg = $('.garden-hero .garden-svg');
+  if (!svg || !gardenLast || document.hidden) return;
+  const sky = skyNow();
+  svg.outerHTML = window.PF_GARDEN.scene(gardenLast[0], { ...gardenLast[1], grow: !!arrive, bloomed: [], sky });
+  $('.garden-hero').style.backgroundColor = sky.c[0];
+}
 VIEWS.today = () => {
   const tk = todayKey();
   const sel = fromKey(selectedDay);
@@ -1057,8 +1075,8 @@ VIEWS.today = () => {
 
   // The workout comes straight after the garden, so "Start workout" is on a phone's first screen.
   return `<div class="today-cols"><div class="today-main">
-    <section class="garden-hero" style="background-color:${window.PF_GARDEN ? window.PF_GARDEN.sky(new Date().getHours()).c[0] : '#1d1a3d'}">
-      ${window.PF_GARDEN ? window.PF_GARDEN.scene(plants, { width: gardenW, height: innerWidth < 700 ? 240 : 300, grow: lastRouteKey !== location.hash, bloomed: gardenBloomed(plants) }) : ''}
+    <section class="garden-hero" style="background-color:${window.PF_GARDEN ? skyNow().c[0] : '#1d1a3d'}">
+      ${window.PF_GARDEN ? gardenScene(plants, { width: gardenW, height: innerWidth < 700 ? 276 : 300, grow: lastRouteKey !== location.hash, bloomed: gardenBloomed(plants) }) : ''}
       <div class="today-head">
         <div><h1 class="h1 m-0">${greeting()}</h1><p class="muted m-0 mt-1">${esc(fmtLong(today()))}</p>${climateLine()}</div>
         <button class="streak-pill" data-action="info-streak" aria-label="${streak} day streak">${icon('flame')} ${streak}</button>
@@ -6452,7 +6470,8 @@ async function checkForUpdate() {
   if (draft || sheetOpen() || ['workout', 'setup'].includes(parseRoute().name) || document.activeElement?.matches('input, textarea, select')) return;
   location.reload();
 }
-document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') { checkForUpdate(); weatherLoad(); roomRefresh(); } });
+document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') { checkForUpdate(); weatherLoad(); roomRefresh(); gardenTick(true); } });
+setInterval(gardenTick, 60000);
 weatherLoad();
 
 hcBoot();

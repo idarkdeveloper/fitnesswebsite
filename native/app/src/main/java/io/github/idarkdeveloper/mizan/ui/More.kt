@@ -425,7 +425,7 @@ private fun HabitsScreen(store: Store, back: () -> Unit) {
         if (note.isNotEmpty()) Text(note, color = Garden.Text, modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite })
         if (habits.isNotEmpty()) RowGroup(habits.map { (id, h) ->
             val done = store.get(today, "rt:hab:$id") == 1f;
-            { ListRow(h.str("name"), h.str("at").let { if (it.isEmpty()) "any time" else "at $it" }, { store.set(today, "rt:hab:$id", if (done) null else 1f) }, done = done, leading = { Tick(done) }) {
+            { ListRow(h.str("name"), h.str("at").let { if (it.isEmpty()) "any time" else "at $it" }, { if (!done) Feel.done(); store.set(today, "rt:hab:$id", if (done) null else 1f) }, done = done, leading = { Tick(done) }) {
                 IconButton(onClick = { note = ""; drop(store, "hab:$id", "Habit removed") }) { Icon(Sym.Trash, "Remove ${h.str("name")}", tint = Garden.Muted) }
             } }
         })
@@ -572,11 +572,18 @@ private fun MoneyScreen(store: Store, back: () -> Unit) {
             OutlinedButton(onClick = { dialog = "entry" }, modifier = Modifier.heightIn(min = 48.dp)) { Text("+ Add entry") }
         }
         Panel {
-            listOf(Triple("In", inn, Garden.Text), Triple("Out", out, Garden.Text), Triple("Left", inn - out, if (inn - out < 0) Garden.Warn else Garden.Leaf)).forEach { (label, v, color) ->
-                Row(Modifier.fillMaxWidth().semantics(mergeDescendants = true) { }, verticalAlignment = Alignment.CenterVertically) {
-                    Text(label, color = Garden.Muted, modifier = Modifier.weight(1f))
-                    Text(euro(v), color = color, style = MaterialTheme.typography.headlineMedium)
+            // In and Out share a row; what is left is the number you came for, so it is the biggest.
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                listOf("In" to inn, "Out" to out).forEach { (label, v) ->
+                    Column(Modifier.weight(1f).semantics(mergeDescendants = true) { }) {
+                        Text(label, color = Garden.Muted, fontSize = TextSize.Label)
+                        Text(euro(v), color = Garden.Text, style = MaterialTheme.typography.headlineSmall)
+                    }
                 }
+            }
+            Column(Modifier.fillMaxWidth().padding(top = 12.dp).semantics(mergeDescendants = true) { }) {
+                Text("Left", color = Garden.Muted, fontSize = TextSize.Label)
+                Text(euro(inn - out), color = if (inn - out < 0) Garden.Warn else Garden.Leaf, style = MaterialTheme.typography.displayMedium)
             }
         }
         Panel {

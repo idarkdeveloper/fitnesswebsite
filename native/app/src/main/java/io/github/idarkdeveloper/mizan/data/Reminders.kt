@@ -222,7 +222,7 @@ object Reminders {
     }
 
     /** "Send a test notification" in Profile. */
-    fun test(context: Context) = post(context, Channel.WORKOUT_C, "Reminders are on ✅", "Test notification: reminders are working.")
+    fun test(context: Context) = post(context, Channel.WORKOUT_C, "Reminders are on", "Test notification: reminders are working.")
 
     internal fun workout(context: Context, store: Store, content: Content, day: String = todayKey()) {
         val t = content.training(store)

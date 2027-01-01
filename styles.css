@@ -1002,7 +1002,7 @@ dialog.sheet::backdrop {
   background: transparent;
   font-weight: 700;
 }
-.weekdays button[aria-pressed="true"] { background: var(--primary); border-color: var(--primary); color: var(--primary-ink); }
+.weekdays button[aria-pressed="true"] { background: var(--sel-bg); border-color: var(--sel-line); color: var(--text); }
 
 .toggle {
   position: relative;
@@ -1468,7 +1468,7 @@ body[data-route="workout"] .main { padding-bottom: calc(var(--space-8) + env(saf
 .pill-step button { width: 40px; height: 40px; border-radius: var(--r-round); border: 0; background: transparent; display: grid; place-items: center; }
 .pill-step button svg { width: 18px; height: 18px; }
 .pill-step span { min-width: 56px; text-align: center; font-size: var(--fs-xl); font-weight: 800; }
-button.chip.on { background: var(--primary); border-color: var(--primary); color: var(--primary-ink); }
+button.chip.on { background: var(--sel-bg); border-color: var(--sel-line); color: var(--text); font-weight: 700; }
 .plan-picks { display: flex; flex-direction: column; gap: var(--space-2); }
 .plan-pick { display: flex; align-items: center; gap: var(--space-3); padding: var(--space-3); border-radius: var(--r-sm); border: 1px solid var(--border-soft); background: var(--surface-2); font-size: var(--fs-body); }
 .rough-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--space-2); }
@@ -1681,6 +1681,7 @@ dialog.sheet.closing::backdrop { animation: fadeOut 170ms ease-in forwards; }
 /* Peak-end: the end of a workout grows in with an overshoot; a level-up or new badge adds a burst of
    sparks that fly out on curved paths and fade (exaggeration, secondary action, arcs). */
 .celebrate .big { position: relative; display: inline-grid; place-items: center; }
+.celebrate .medal-pop svg { display: block; width: 72px; height: 72px; color: var(--primary); }
 .celebrate .medal-pop { display: inline-block; animation: medalIn 560ms cubic-bezier(0.34, 1.56, 0.64, 1) both; }
 .celebrate.peak .medal-pop { animation-duration: 700ms; }
 @keyframes medalIn { 0% { transform: scale(0.3) rotate(-12deg); opacity: 0; } 60% { transform: scale(1.18) rotate(4deg); opacity: 1; } 100% { transform: none; } }
@@ -1866,10 +1867,12 @@ dialog.sheet.closing::backdrop { animation: fadeOut 170ms ease-in forwards; }
 .care-badge.all { background: var(--primary); color: var(--primary-ink); }
 .care-sum { border-radius: var(--r-md); }
 
-/* Pill tabs: the selected tab is lime with dark ink */
+/* Selected is not the same as "do this": tabs, filters and choices that are on get a soft tint with a thin
+   outline. The solid main colour is kept for the main button. */
+:root { --sel-bg: color-mix(in srgb, var(--primary) 20%, var(--surface)); --sel-line: color-mix(in srgb, var(--primary) 75%, var(--surface)); }
 .segmented { background: var(--surface); border: 1px solid var(--border-soft); }
-.segmented::before { background: var(--primary); box-shadow: 0 6px 14px -8px color-mix(in srgb, var(--primary) 90%, transparent); }
-.segmented button[aria-selected="true"], .segmented button[role="radio"][aria-checked="true"] { background: transparent; color: var(--primary-ink); font-weight: 700; }
+.segmented::before { background: var(--sel-bg); box-shadow: inset 0 0 0 1.5px var(--sel-line); }
+.segmented button[aria-selected="true"], .segmented button[role="radio"][aria-checked="true"] { background: transparent; color: var(--text); font-weight: 700; }
 
 /* Buttons: 20 px rounded, primary is lime with dark ink */
 .btn { border-radius: var(--r-sm); font-weight: 700; }
@@ -1913,7 +1916,7 @@ dialog.sheet.closing::backdrop { animation: fadeOut 170ms ease-in forwards; }
 /* Today: workout card with a picture header, exercise thumbnails and the list folded away */
 .workout-card { padding: 0; overflow: hidden; }
 .wc-art { position: relative; }
-.wc-art .wc-hero { height: clamp(168px, 36vw, 300px); border-radius: 0; }
+.wc-art .wc-hero { height: clamp(120px, 20vh, 220px); border-radius: 0; }
 .wc-art .wc-hero img.photo { object-position: center 30%; }   /* keep the head in a wide, low crop */
 .wc-badge { position: absolute; left: var(--space-3); bottom: var(--space-3); display: inline-flex; align-items: center; gap: var(--space-1_5); min-height: 32px; padding: 0 var(--space-3); border-radius: var(--r-pill); background: rgba(14, 17, 22, 0.82); color: #f2f4f7; font-size: var(--fs-sm); font-weight: 600; }
 .wc-badge svg { width: 16px; height: 16px; }
@@ -1938,7 +1941,7 @@ dialog.sheet.closing::backdrop { animation: fadeOut 170ms ease-in forwards; }
 .mv-txt { display: flex; flex-direction: column; gap: var(--space-1); padding: var(--space-3); }
 .mv-txt .nm { font-weight: 700; font-size: var(--fs-body); line-height: 1.25; }
 .mv-txt .sub { font-size: var(--fs-sm); color: var(--muted); }
-.fchip.on { background: var(--primary); color: var(--primary-ink); border-color: var(--primary); }
+.fchip.on { background: var(--sel-bg); color: var(--text); border-color: var(--sel-line); }
 
 /* Five-item bottom menu (Today, Exercise, Meal, Care, Profile) */
 .tabbar { grid-template-columns: repeat(6, minmax(0, 1fr)); }
@@ -2269,13 +2272,14 @@ body::before { content: ""; position: fixed; top: 0; left: 0; right: 0; height: 
 :root[data-theme="garden"] body { background: radial-gradient(120% 60% at 85% -10%, #3b2550 0%, transparent 55%), linear-gradient(var(--bg-top), var(--bg-bottom)); background-attachment: fixed; }
 
 /* Today garden: the day as plants, with the greeting on the sky. Same in every theme. */
-.garden-hero { position: relative; height: 300px; border-radius: var(--r-lg); overflow: hidden; border: 1px solid var(--border-soft); }
+.garden-hero { position: relative; min-height: 300px; padding-bottom: 110px; border-radius: var(--r-lg); overflow: hidden; border: 1px solid var(--border-soft); }
 .garden-hero .garden-svg { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
 .garden-hero .today-head { position: relative; padding: var(--space-4); color: #ffffff; }
 .garden-hero .today-head .h1, .garden-hero .today-head .muted { color: #ffffff; }
 .garden-hero .streak-pill { background: #1b1424; border-color: rgba(255, 255, 255, 0.35); color: #ffd9a8; }
 .garden-hero .streak-pill svg { color: #ffd9a8; }
 .garden-hero + * { margin-top: var(--space-4); }
+@media (max-width: 699px) { .garden-hero { min-height: 240px; } }
 
 a.list-item { text-decoration: none; color: inherit; }
 
@@ -2336,6 +2340,11 @@ a.list-item { text-decoration: none; color: inherit; }
 .is-done { color: var(--muted); text-decoration: line-through; }
 .money-grid > .card + .card { margin-top: 0; }
 .money-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: var(--space-3); }
+/* In and Out share a row; what is left gets the whole width and the biggest number. */
+.money-top { grid-template-columns: repeat(auto-fit, minmax(min(100%, max(8.5rem, 40%)), 1fr)); }
+.money-top .card { overflow-wrap: anywhere; }
+.money-top > :last-child { grid-column: 1 / -1; }
+.money-top > :last-child .num-lg { font-size: var(--fs-display); line-height: 1.1; }
 .board { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--space-3); }
 .pin { position: relative; margin: 0; border-radius: var(--r-sm); overflow: hidden; background: var(--surface); border: 1px solid var(--border); border-top: 4px solid var(--tone); }
 .pin img { display: block; width: 100%; aspect-ratio: 4 / 5; object-fit: cover; }
@@ -2371,7 +2380,7 @@ a.list-item { text-decoration: none; color: inherit; }
 .segmented.theme-seg { grid-auto-flow: row; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--space-1_5); border-radius: var(--r-md); }
 .segmented.theme-seg::before { display: none; }
 .segmented.theme-seg button { white-space: nowrap; overflow-wrap: normal; border-radius: var(--r-sm); min-height: var(--tap); transition: background-color var(--dur-fast) var(--ease), color var(--dur-fast) var(--ease); }
-.segmented.theme-seg button[role="radio"][aria-checked="true"] { background: var(--primary); color: var(--primary-ink); }
+.segmented.theme-seg button[role="radio"][aria-checked="true"] { background: var(--sel-bg); color: var(--text); box-shadow: inset 0 0 0 1.5px var(--sel-line); }
 
 /* Today's water tile: the same small jug as the water card (a glass pours in when you add one). */
 .tile-jug .jug { width: 56px; height: 46px; }
@@ -2397,7 +2406,7 @@ a.list-item { text-decoration: none; color: inherit; }
 .pray-line:last-child { border-bottom: 0; padding-bottom: 0; }
 .pray-pick { display: inline-flex; gap: var(--space-2); }
 /* Prayed is filled; Missed stays an outline, so the two never look alike. */
-.pray-pick .chip.on { background: var(--accent); color: var(--accent-ink); font-weight: 700; }
+.pray-pick .chip.on { background: var(--success); border-color: var(--success); color: var(--success-ink); font-weight: 700; }
 .pray-pick .chip.miss.on { background: transparent; border-color: var(--text); color: var(--text); }
 .pray-wd { text-align: center; font-size: var(--fs-xs); color: var(--muted); }
 .pray-d { min-height: 48px; align-content: center; line-height: 1.2; cursor: pointer; }

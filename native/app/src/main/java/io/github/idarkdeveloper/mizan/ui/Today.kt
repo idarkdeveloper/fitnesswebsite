@@ -185,14 +185,7 @@ fun TodayScreen(store: Store, content: Content, onRoutine: () -> Unit, onWorkout
         }
         ReportBanner(store, training, day) { inner = "report" }
         FastCard(store, content, day, onFasting = { inner = "fasting" }, onCity = { inner = "city" })
-        PrayerCard(store, content, day, onOpen = { inner = "prayers" })
-        MyDayCard(store, content, day, onRoutine)
-        val written = journal.str("text").isNotBlank() || (journal.optJSONArray("good")?.let { a -> (0 until a.length()).any { a.optString(it).isNotBlank() } } == true)
-        MoodCard(mood, if (written) "Today's entry" else "Write a few lines", onJournal) { m ->
-            store.lifePut("j:$day", journal.with("mood" to if (mood == m) null else m))
-            if (mood != m) Toasts.show("Feeling ${MOODS[m].lowercase()}: noted")
-        }
-
+        // The workout comes straight after the garden, so "Start workout" is on the first screen.
         WorkoutCard(
             store, content, selected, day,
             // a past day is logged under its own date
@@ -202,6 +195,13 @@ fun TodayScreen(store: Store, content: Content, onRoutine: () -> Unit, onWorkout
             onWalk = { log = "edit:steps:$day" },
         )
         WeekStrip(training, day, selected) { picked = it }
+        PrayerCard(store, content, day, onOpen = { inner = "prayers" })
+        MyDayCard(store, content, day, onRoutine)
+        val written = journal.str("text").isNotBlank() || (journal.optJSONArray("good")?.let { a -> (0 until a.length()).any { a.optString(it).isNotBlank() } } == true)
+        MoodCard(mood, if (written) "Today's entry" else "Write a few lines", onJournal) { m ->
+            store.lifePut("j:$day", journal.with("mood" to if (mood == m) null else m))
+            if (mood != m) Toasts.show("Feeling ${MOODS[m].lowercase()}: noted")
+        }
         store.goalPlan()?.let { PlanCard(store, it, day) { inner = "plan" } }
         IntroRow(store) { inner = "intro" }
         AccountOffer(store, content) { inner = "account" }

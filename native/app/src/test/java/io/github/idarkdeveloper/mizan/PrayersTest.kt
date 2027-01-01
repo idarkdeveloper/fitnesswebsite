@@ -32,6 +32,7 @@ import io.github.idarkdeveloper.mizan.data.setPrayerMark
 import io.github.idarkdeveloper.mizan.data.syncedPath
 import io.github.idarkdeveloper.mizan.data.tapPrayer
 import io.github.idarkdeveloper.mizan.data.tracksPrayers
+import io.github.idarkdeveloper.mizan.ui.Feel
 import io.github.idarkdeveloper.mizan.ui.Garden
 import io.github.idarkdeveloper.mizan.ui.MealPage
 import io.github.idarkdeveloper.mizan.ui.MizanApp
@@ -99,12 +100,13 @@ class PrayersTest {
     }
 
     @Test fun cardOnToday() {
-        place(); var opened = 0
+        place(); var opened = 0; var ticks = 0; Feel.tick = { ticks++ }
         rule.setContent { MizanTheme { Column { PrayerCard(store, content, today, { opened++ }, { LocalTime.of(13, 0) }, zone) } } }
         rule.onNodeWithText("Asr in 2 h 18 min").assertExists()
         rule.onNodeWithContentDescription("Fajr, 05:37: mark prayed").performClick(); assertEquals(PRAYED, store.prayerMark(today, "fajr"))
         shot("card")
         rule.onNodeWithContentDescription("Fajr, 05:37: prayed, tap to undo").performClick(); assertNull(store.prayerMark(today, "fajr"))
+        assertEquals("a tick is felt once, taking it back is not", 1, ticks); Feel.tick = {}
         rule.onNodeWithText("Prayers").performClick(); assertEquals(1, opened)
     }
 

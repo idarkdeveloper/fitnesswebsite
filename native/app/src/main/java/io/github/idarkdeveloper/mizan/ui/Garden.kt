@@ -9,8 +9,8 @@ import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.wrapContentWidth
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
@@ -18,8 +18,11 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.layout.wrapContentWidth
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -39,6 +42,8 @@ import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.rotate
 import androidx.compose.ui.graphics.drawscope.scale
+import androidx.compose.ui.graphics.drawscope.translate
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
@@ -82,17 +87,19 @@ internal fun GardenHero(name: String, plants: List<Pair<String, Float>>, streak:
     val rise = remember { Animatable(0f) }
     LaunchedEffect(Unit) { rise.animateTo(1f, tween(1100, easing = FastOutSlowInEasing)) }
     val done = plants.count { it.second >= 1f }
+    // Shorter on a phone, so the workout below it is on the first screen; the ground stays, only empty sky goes.
+    val tall = if (LocalConfiguration.current.screenWidthDp < 600) 240f else 300f; val dark = 126f / tall
 
     Box(
-        Modifier.fillMaxWidth().height(300.dp).clip(RoundedCornerShape(28.dp))
-            .background(Brush.verticalGradient(0f to sky.top, 0.42f to sky.top, 0.7f to sky.middle, 1f to sky.horizon))
+        Modifier.fillMaxWidth().heightIn(min = tall.dp).clip(RoundedCornerShape(28.dp))
+            .background(Brush.verticalGradient(0f to sky.top, dark to sky.top, maxOf(0.7f, dark + 0.2f) to sky.middle, 1f to sky.horizon))
             .semantics { contentDescription = "Your day as a garden: $done of ${plants.size} in bloom. " + plants.joinToString(", ") { "${it.first} ${if (it.second >= 1f) "done" else "${Math.round(it.second.coerceIn(0f, 1f) * 100)} percent"}" } + "." },
     ) {
-        Canvas(Modifier.fillMaxSize().clearAndSetSemantics { }) {
+        Canvas(Modifier.matchParentSize().clearAndSetSemantics { }) {
             val w = size.width / density
-            scale(density, density, Offset.Zero) { garden(sky, w, grown, rise.value) }
+            scale(density, density, Offset.Zero) { translate(0f, size.height / density - 300f) { garden(sky, w, grown, rise.value, if (tall < 300f) 32 else 46) } }
         }
-        Column(Modifier.padding(20.dp).padding(end = 64.dp)) {
+        Column(Modifier.padding(20.dp).padding(end = 64.dp, bottom = 84.dp)) {
             Text(
                 greeting(name, hour), style = MaterialTheme.typography.displaySmall, color = Color.White,
                 modifier = Modifier.clickable(onClickLabel = "Change your name", role = Role.Button, onClick = onName).heightIn(min = 48.dp),
@@ -104,7 +111,12 @@ internal fun GardenHero(name: String, plants: List<Pair<String, Float>>, streak:
             Modifier.align(Alignment.TopEnd).padding(14.dp).heightIn(min = 48.dp).widthIn(min = 56.dp).clip(RoundedCornerShape(50)).background(Color(0xCC1B1424))
                 .clickable(role = Role.Button, onClick = onStreak).semantics(mergeDescendants = true) { contentDescription = "$streak day streak" }.padding(horizontal = 12.dp),
             contentAlignment = Alignment.Center,
-        ) { Text("🔥 $streak", color = Color.White, fontWeight = FontWeight.Bold, modifier = Modifier.clearAndSetSemantics { }) }
+        ) {
+            Row(Modifier.clearAndSetSemantics { }, verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                Icon(Sym.Flame, null, tint = Color(0xFFFFD9A8), modifier = Modifier.size(18.dp))
+                Text("$streak", color = Color(0xFFFFD9A8), fontWeight = FontWeight.Bold)
+            }
+        }
         // many plants: names take turns on two lines, so none runs into the next
         val two = plants.size > 6
         Row(Modifier.align(Alignment.BottomCenter).fillMaxWidth().padding(start = plantInset(plants.size).dp, end = plantInset(plants.size).dp, bottom = if (two) 6.dp else 10.dp)) {
@@ -120,7 +132,7 @@ internal fun GardenHero(name: String, plants: List<Pair<String, Float>>, streak:
     }
 }
 
-private fun DrawScope.garden(sky: Sky, w: Float, grown: List<Float>, rise: Float) {
+private fun DrawScope.garden(sky: Sky, w: Float, grown: List<Float>, rise: Float, growth: Int) {
     val s = w / 800f
     val night = sky == Sky.NIGHT
     if (night) for (i in 0 until Math.round(34 * maxOf(0.5f, s))) drawCircle(Color.White, if (i % 3 != 0) 1f else 1.6f, Offset((i * 197 % w.toInt()).toFloat(), (i * 71 % 150).toFloat()), alpha = 0.35f + (i % 5) * 0.12f)
@@ -148,14 +160,14 @@ private fun DrawScope.garden(sky: Sky, w: Float, grown: List<Float>, rise: Float
     drawPath(hill(252f, 260 * s, 238f, 520 * s, 250f, 246f), if (night) Color(0xFF1E2A3C) else Color(0xFF2F5648))
     if (grown.isEmpty()) return
     val side = plantInset(grown.size); val slot = (w - 2 * side) / grown.size
-    grown.forEachIndexed { i, p -> plant(i, side + slot * (i + 0.5f), p.coerceIn(0f, 1f), rise, TONES[i % TONES.size]) }
+    grown.forEachIndexed { i, p -> plant(i, side + slot * (i + 0.5f), p.coerceIn(0f, 1f), rise, growth, TONES[i % TONES.size]) }
 }
 
 /** Room at both sides for the first and last name when there are many plants. */
 private fun plantInset(n: Int): Float = if (n > 6) 12f else 0f
 
-private fun DrawScope.plant(i: Int, x: Float, p: Float, rise: Float, tone: Color) {
-    val g = 250f; val h = (28 + 46 * p) * (0.4f + 0.6f * rise); val top = g - h
+private fun DrawScope.plant(i: Int, x: Float, p: Float, rise: Float, growth: Int, tone: Color) {
+    val g = 250f; val h = (28 + growth * p) * (0.4f + 0.6f * rise); val top = g - h
     val sway = if (i % 2 == 1) 6f else -6f
     drawPath(Path().apply { moveTo(x, g); quadraticTo(x + sway, g - h / 2, x, top) }, Color(0xFF5FAE78), style = Stroke(3.5f, cap = StrokeCap.Round))
     val leaf = Color(0xFF6FBF86)

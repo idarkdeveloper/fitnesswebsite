@@ -86,8 +86,8 @@ internal fun Input(value: String, label: String, number: Boolean = false, modifi
 @Composable
 internal fun Chip(text: String, on: Boolean = false, role: Role = Role.Button, onClick: () -> Unit) {
     Text(
-        text, color = if (on) Garden.Ink else Garden.Text, fontWeight = if (on) FontWeight.Bold else FontWeight.Normal,
-        modifier = Modifier.clip(RoundedCornerShape(14.dp)).background(if (on) Garden.Apricot else Garden.Surface).border(BorderStroke(1.dp, Garden.Border), RoundedCornerShape(14.dp))
+        text, color = Garden.Text, fontWeight = if (on) FontWeight.Bold else FontWeight.Normal,
+        modifier = Modifier.choice(on, RoundedCornerShape(14.dp), Garden.Surface, Garden.Border)
             .clickable(role = role, onClick = onClick).semantics { selected = on }.heightIn(min = 48.dp).padding(horizontal = 14.dp, vertical = 13.dp),
     )
 }

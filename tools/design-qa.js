@@ -95,7 +95,7 @@ async function check(p, label, scale) {
    images can't be judged from the DOM and is skipped. */
 async function checkContrast(p, label) {
   return p.evaluate(() => {
-    const parse = (c) => { const m = c.match(/rgba?\(([^)]+)\)/); if (!m) return null; const v = m[1].split(/[ ,\/]+/).filter(Boolean).map(Number); return { r: v[0], g: v[1], b: v[2], a: v.length > 3 ? v[3] : 1 }; };
+    const parse = (c) => { const k = c.match(/color\(srgb ([^)]+)\)/); if (k) { const v = k[1].split(/[ \/]+/).map(Number); return { r: v[0] * 255, g: v[1] * 255, b: v[2] * 255, a: v.length > 3 ? v[3] : 1 }; } const m = c.match(/rgba?\(([^)]+)\)/); if (!m) return null; const v = m[1].split(/[ ,\/]+/).filter(Boolean).map(Number); return { r: v[0], g: v[1], b: v[2], a: v.length > 3 ? v[3] : 1 }; };
     const over = (top, under) => ({ r: top.r * top.a + under.r * (1 - top.a), g: top.g * top.a + under.g * (1 - top.a), b: top.b * top.a + under.b * (1 - top.a), a: 1 });
     const lum = (c) => { const f = (x) => { x /= 255; return x <= 0.03928 ? x / 12.92 : ((x + 0.055) / 1.055) ** 2.4; }; return 0.2126 * f(c.r) + 0.7152 * f(c.g) + 0.0722 * f(c.b); };
     const ratio = (a, b) => { const x = lum(a), y = lum(b); return (Math.max(x, y) + 0.05) / (Math.min(x, y) + 0.05); };
@@ -109,9 +109,9 @@ async function checkContrast(p, label) {
       if (![...el.childNodes].some((n) => n.nodeType === 3 && n.textContent.trim())) continue;
       const r = el.getBoundingClientRect(); const cs = getComputedStyle(el);
       if (!r.width || !r.height || cs.visibility === 'hidden' || +cs.opacity === 0) continue;
-      // The selected segment's pill is a ::before on its track; its colour is --accent.
+      // The selected segment's pill is a ::before on its track (four-theme picker: on the button itself).
       let backs = null, stack = [];
-      if (el.closest('.segmented') && el.closest('[aria-selected="true"], [aria-checked="true"]')) backs = [tok('--accent')];
+      if (el.closest('.segmented') && el.closest('[aria-selected="true"], [aria-checked="true"]')) { const pill = parse(getComputedStyle(el.closest('.segmented'), '::before').backgroundColor); if (pill && !el.closest('.theme-seg')) backs = [pill]; }
       for (let a = el; a && !backs; a = a.parentElement) {
         const as = getComputedStyle(a);
         if (as.backgroundImage !== 'none' && a !== document.body && a !== document.documentElement) { stack = null; break; }   // art or gradient: skip

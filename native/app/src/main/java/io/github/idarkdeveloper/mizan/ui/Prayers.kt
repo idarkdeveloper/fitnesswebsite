@@ -120,7 +120,7 @@ internal fun PrayerCard(store: Store, content: Content, day: String, onOpen: () 
         Row(Modifier.fillMaxWidth().padding(top = 4.dp)) {
             PRAYERS.forEach { p ->
                 val v = store.prayerMark(day, p); val on = prayerKept(v); val name = prayerName(content, day, p); val at = t?.let { rtClock(it.getValue(p) % 1440) }
-                val tap = { store.tapPrayer(day, p, PRAYED) }
+                val tap = { if (!on) Feel.done(); store.tapPrayer(day, p, PRAYED) }
                 Column(
                     Modifier.weight(1f).clip(RoundedCornerShape(12.dp)).clickable(role = Role.Button, onClick = tap).clearAndSetSemantics {
                         contentDescription = name + (at?.let { ", $it" } ?: "") + if (on) ": prayed, tap to undo" else if (v == MISSED) ": missed, tap to mark prayed" else ": mark prayed"
@@ -167,10 +167,10 @@ internal fun PrayersScreen(store: Store, content: Content, back: () -> Unit, tod
             Line(name, t?.let { rtClock(it.getValue(p) % 1440) }) {
                 listOf(PRAYED to if (v == MADE_UP) "Made up" else "Prayed", MISSED to "Missed").forEach { (mark, label) ->
                     val on = if (mark == PRAYED) prayerKept(v) else v == MISSED
-                    FilterChip(selected = on, onClick = { store.tapPrayer(day, p, mark) }, label = { Text(label) },
+                    FilterChip(selected = on, onClick = { if (mark == PRAYED && !on) Feel.done(); store.tapPrayer(day, p, mark) }, label = { Text(label) },
                         // Prayed is filled; Missed stays an outline, so the two never look alike.
                         colors = if (mark == MISSED) FilterChipDefaults.filterChipColors(selectedContainerColor = Color.Transparent, selectedLabelColor = Garden.Text)
-                            else FilterChipDefaults.filterChipColors(selectedContainerColor = MaterialTheme.colorScheme.primary, selectedLabelColor = MaterialTheme.colorScheme.onPrimary),
+                            else FilterChipDefaults.filterChipColors(selectedContainerColor = Garden.Leaf, selectedLabelColor = Garden.SuccessInk),
                         border = FilterChipDefaults.filterChipBorder(enabled = true, selected = on, selectedBorderColor = if (mark == MISSED) Garden.Text else Color.Transparent, selectedBorderWidth = 1.5.dp),
                         modifier = Modifier.heightIn(min = 48.dp).semantics { contentDescription = "$name: ${label.lowercase()}" })
                 }

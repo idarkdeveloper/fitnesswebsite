@@ -104,6 +104,7 @@ internal fun tickCare(store: Store, content: Content, day: String, id: String, m
     val care = content.care(store); val r = care.routine(id) ?: return
     val result = store.careSet(day, r, mask)
     if (result.completed) {
+        Feel.done()
         val all = care.forDay(day).all { store.get(day, "care:${it.id}") == 1f }
         Toasts.show(if (all) "All done for today" else "${r.title}: done")
     }
@@ -186,7 +187,7 @@ fun RoutineScreen(store: Store, content: Content, onWorkout: (start: Boolean) ->
                 val toggle = {
                     val was = isDone(store, day, item.key)
                     store.set(day, "rt:${item.key}", if (was) null else 1f)
-                    if (!was) Toasts.show("Done")
+                    if (!was) { Feel.done(); Toasts.show("Done") }
                 }
                 val log = { toggleMeal(store, content, day, item.meal!!) }
                 // What a tap on the row does, as on the web: routines unfold, meals are logged once, the rest tick.

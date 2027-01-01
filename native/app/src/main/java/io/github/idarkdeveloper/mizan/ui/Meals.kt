@@ -181,15 +181,15 @@ private fun WeekPlan(store: Store, content: Content, today: String, start: Strin
         days.forEachIndexed { i, d ->
             val on = i == sel; val kcal = plans[i].sumOf { it.kcal }; val s = shifts[i]
             Column(
-                Modifier.weight(1f).clip(RoundedCornerShape(14.dp)).background(if (on) Garden.Apricot else Garden.Surface)
+                Modifier.weight(1f).choice(on, RoundedCornerShape(14.dp), Garden.Surface)
                     .clickable(role = Role.Tab) { onPick(i) }
                     .semantics { selected = on; contentDescription = "${d.dayOfWeek.getDisplayName(TextStyle.FULL, Locale.UK)}, ${s?.let { it.name.lowercase() + ", " }.orEmpty()}${thousands(kcal)} kcal" }
                     .heightIn(min = 68.dp).padding(vertical = 8.dp),
                 horizontalAlignment = Alignment.CenterHorizontally,
             ) {
-                Text(d.dayOfWeek.getDisplayName(TextStyle.SHORT, Locale.UK), color = if (on) Garden.Ink else Garden.Text, fontSize = TextSize.Small, fontWeight = if (d.toString() == today) FontWeight.Bold else FontWeight.Normal, maxLines = 1)
-                Text(thousands(kcal), color = if (on) Garden.Ink else Garden.Muted, fontSize = TextSize.Tiny, maxLines = 1)
-                Text(if (s == null) " " else if (s.id == "morning") "Early" else "Late", color = if (on) Garden.Ink else Garden.Lilac, fontSize = TextSize.Micro, maxLines = 1)
+                Text(d.dayOfWeek.getDisplayName(TextStyle.SHORT, Locale.UK), color = Garden.Text, fontSize = TextSize.Small, fontWeight = if (d.toString() == today) FontWeight.Bold else FontWeight.Normal, maxLines = 1)
+                Text(thousands(kcal), color = if (on) Garden.Text else Garden.Muted, fontSize = TextSize.Tiny, maxLines = 1)
+                Text(if (s == null) " " else if (s.id == "morning") "Early" else "Late", color = if (on) Garden.Text else Garden.Lilac, fontSize = TextSize.Micro, maxLines = 1)
             }
         }
     }

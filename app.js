@@ -795,6 +795,8 @@ function animateChanges(same) {
   if (prev.ticks.length === ticks.length) ticks.forEach((e, i) => { if (prev.ticks[i] !== snap.ticks[i] && snap.ticks[i] === 'true') popOnce(e.querySelector('.tick, svg') || e); });
 }
 /** A quick squash-and-settle on something that just changed (a ticked set). */
+/** A very short vibration when something is marked done (never when it is undone). Phones without it do nothing. */
+function tapBuzz() { try { if (navigator.vibrate) navigator.vibrate(12); } catch { /* not allowed yet */ } }
 function popOnce(el) {
   if (!el || reducedMotion()) return;
   el.classList.remove('pop'); void el.offsetWidth; el.classList.add('pop');
@@ -1053,9 +1055,10 @@ VIEWS.today = () => {
   // Laptop and desktop (1200px and wider): Today is two columns, so the garden is as wide as the left one.
   const gardenW = innerWidth >= 1200 ? Math.round((Math.min(1180, innerWidth - 304) - 24) * 1.15 / 2.15) : Math.min(760, innerWidth - (innerWidth >= 960 ? 304 : innerWidth >= 700 ? 144 : 32));
 
+  // The workout comes straight after the garden, so "Start workout" is on a phone's first screen.
   return `<div class="today-cols"><div class="today-main">
     <section class="garden-hero" style="background-color:${window.PF_GARDEN ? window.PF_GARDEN.sky(new Date().getHours()).c[0] : '#1d1a3d'}">
-      ${window.PF_GARDEN ? window.PF_GARDEN.scene(plants, { width: gardenW, grow: lastRouteKey !== location.hash, bloomed: gardenBloomed(plants) }) : ''}
+      ${window.PF_GARDEN ? window.PF_GARDEN.scene(plants, { width: gardenW, height: innerWidth < 700 ? 240 : 300, grow: lastRouteKey !== location.hash, bloomed: gardenBloomed(plants) }) : ''}
       <div class="today-head">
         <div><h1 class="h1 m-0">${greeting()}</h1><p class="muted m-0 mt-1">${esc(fmtLong(today()))}</p>${climateLine()}</div>
         <button class="streak-pill" data-action="info-streak" aria-label="${streak} day streak">${icon('flame')} ${streak}</button>
@@ -1064,11 +1067,12 @@ VIEWS.today = () => {
     ${movedBanner()}
     ${reminderBanner()}
     ${planBanner()}
-    ${window.PF_PLUS ? window.PF_PLUS.reportBanner(tk) + window.PF_PLUS.fastCard(tk) + window.PF_PLUS.prayCard(tk) : ''}
-    ${myDayRow(tk)}
-    ${window.PF_LIFE ? window.PF_LIFE.moodCard(tk) : ''}
+    ${window.PF_PLUS ? window.PF_PLUS.reportBanner(tk) + window.PF_PLUS.fastCard(tk) : ''}
     <section class="card session-card workout-card lime-card" aria-labelledby="sessH">${session}</section>
     <div class="wk-strip">${week}</div>
+    ${window.PF_PLUS ? window.PF_PLUS.prayCard(tk) : ''}
+    ${myDayRow(tk)}
+    ${window.PF_LIFE ? window.PF_LIFE.moodCard(tk) : ''}
     ${goalPlanCard(tk)}
     ${accountOffer()}
     ${!state.workouts.length && !state.seenIntro ? `<div class="intro-wrap mt-3"><button class="intro-row" data-action="intro-sheet">${icon('chart')}<span class="grow">New here? <b>How levels work</b></span>${icon('chevR')}</button><button class="icon-btn round bare intro-x" data-action="intro-dismiss" aria-label="Hide this tip">${icon('x')}</button></div>` : ''}
@@ -1312,14 +1316,19 @@ function historyRow(w) {
     <span class="grow"><span class="fw-bold d-block">${esc(fmtShort(d))}</span><span class="small muted">${esc(w.routineName || 'Workout')} · ${plural(w.entries.length, 'exercise')} · ${fmtTime(d)}</span></span>${icon('chevR')}</button>`;
 }
 
+let ladOpen = false;   // stays open when you come back from an exercise
+document.addEventListener('toggle', (e) => { if (e.target.id === 'ladRest') ladOpen = e.target.open; }, true);
 function progressStrength() {
-  const ladders = CATS.map((c) => {
+  // Exercises you have started come first; the rest fold away (the first five show until you start one).
+  const begun = (c) => isStarted(c.id) || c.progressions.some((q) => levelDone(q.id) > 0);
+  const mine = CATS.filter(begun), rest = mine.length ? CATS.filter((c) => !begun(c)) : CATS.slice(5), top = mine.length ? mine : CATS.slice(0, 5);
+  const row = (c) => {
     const started = isStarted(c.id), cur = currentIdx(c.id);
     const m = c.progressions.filter((q) => isMastered(q.id)).length;
     const segs = c.progressions.map((q, i) => (isMastered(q.id) ? 'done' : started && i === cur ? 'cur' : 'off'));
     return `<a class="lad-row" href="#/category/${c.id}" aria-label="${esc(c.name)}: ${m} of ${c.progressions.length} stages mastered">
       <i class="lad-dot" style="--h:${CAT_HUE[c.id] ?? 210}"></i><span class="nm">${esc(c.name)}</span>${segBar(segs, 'wide')}<span class="cnt">${m}/${c.progressions.length}</span></a>`;
-  }).join('');
+  };
   const ch = LADDERS.map((l) => {
     const s = ladderSteps(l), joined = !!state.joined[l.id], done = s.done >= s.total;
     const nextP = s.progs.find((q) => !isMastered(q.id));
@@ -1336,7 +1345,8 @@ function progressStrength() {
   return `
     <section class="card mt-4" aria-labelledby="ladH">
       <div class="row-between"><h2 class="h3" id="ladH">Mastery ladders</h2><span class="small muted">tap to open</span></div>
-      <div class="lad-list mt-2">${ladders}</div>
+      <div class="lad-list mt-2">${top.map(row).join('')}</div>
+      ${rest.length ? `<details class="wc-list" id="ladRest" ${ladOpen ? 'open' : ''}><summary>${icon('chevR', 'class="icon-sm"')} Show ${mine.length ? plural(rest.length, 'exercise') + ' not started' : `all ${CATS.length} exercises`}</summary><div class="lad-list">${rest.map(row).join('')}</div></details>` : ''}
       <div class="legend small muted mt-3"><span><i class="done"></i>Mastered</span><span><i class="cur"></i>Current</span><span><i class="off"></i>Not yet</span></div>
     </section>
     ${window.PF_PLUS ? `<a class="intro-row mt-4" href="#/records">${icon('award')}<span class="grow">Your <b>strength records</b></span>${icon('chevR')}</a>` : ''}
@@ -2910,6 +2920,7 @@ const TRACK_ACTIONS = {
   'goal-plan': () => goalPlanSheet(),
   'care-tick': (el) => {
     const { id, day } = el.dataset;
+    if (!careDone(day, id)) tapBuzz();
     careSet(day, id, careDone(day, id) ? 0 : careFull(id));
     if (el.dataset.close) closeSheet();
     rerender();
@@ -4479,6 +4490,7 @@ const PLAN_ACTIONS = {
     const m = dayInfo(Number(el.dataset.day), el.dataset.wk || undefined).meals[Number(el.dataset.m)];
     if (!m) return;
     if (parseRoute().name !== 'track') trackDay = null;           // only the day log adds to another day
+    tapBuzz();
     addMeal(`${m.label}: ${m.text}`.slice(0, 120), m.kcal, m.protein, m.nut);
   },
   'plan-tab': (el) => { if (planWeek == null && el.dataset.tab === 'week') planWeek = planWkShown; if (planTab !== el.dataset.tab) planSel = null; planTab = el.dataset.tab; rerender(); },
@@ -4878,6 +4890,7 @@ const WORKOUT_ACTIONS = {
     const c = curSet();
     if (!c) return;
     draft.entries[c.ei].done[c.si] = true;
+    tapBuzz();
     let record = '';
     if (window.PF_PLUS) {   // say so once per exercise, at the set that beats your best
       const e = draft.entries[c.ei], was = window.PF_PLUS.beats(e.progId, c.v), before = e.values.some((v, i) => i !== c.si && e.done[i] && window.PF_PLUS.beats(e.progId, v) != null);
@@ -4973,7 +4986,7 @@ function showSummary(summary) {
   }).join('');
   const peak = results.some((r) => r.leveledUp) || newBadges.length > 0;
   openSheet('Workout saved', `
-    <div class="celebrate ${peak ? 'peak' : ''}"><div class="big">${peak ? `<span class="burst" aria-hidden="true">${Array.from({ length: 12 }, (_, i) => `<i style="--a:${i * 30}deg;--d:${(i % 3) * 40}ms"></i>`).join('')}</span>` : ''}<span class="medal-pop">${results.some((r) => r.leveledUp) ? '🏆' : '💪'}</span></div>
+    <div class="celebrate ${peak ? 'peak' : ''}"><div class="big">${peak ? `<span class="burst" aria-hidden="true">${Array.from({ length: 12 }, (_, i) => `<i style="--a:${i * 30}deg;--d:${(i % 3) * 40}ms"></i>`).join('')}</span>` : ''}<span class="medal-pop">${icon(results.some((r) => r.leveledUp) ? 'trophy' : 'dumbbell')}</span></div>
       <p class="muted">${results.some((r) => r.leveledUp) ? 'You levelled up. Great work!' : 'Every session counts. See you next time!'}</p></div>
     <div class="opt-list">${lines}</div>
     ${newBadges.length ? `<h3 class="h3 m-0 mt-5 mb-2">New badge${newBadges.length > 1 ? 's' : ''}</h3><div class="badge-row">${newBadges.map(badgeHtml).join('')}</div>` : ''}
@@ -5030,6 +5043,7 @@ function toggleHold(e) {
     if (s === -1) { entry.values.push(secs); entry.done.push(true); }
     else { entry.values[s] = secs; entry.done[s] = true; }
     saveDraft();
+    tapBuzz();
     toast(`Hold recorded: ${secs} s`);
     refreshDraftView();
     startRest();
@@ -5865,7 +5879,7 @@ const ACTIONS = {
       <li>${icon('calendar')}<span><b>Train on your scheduled days.</b> Rest days never break your streak.</span></li>
     </ol>
     <button class="btn block lg mt-5" data-action="dismiss-intro">Got it</button>`),
-  'info-30': () => openSheet('30 Day Workout Challenge', `<p>Train on 30 different days to complete the challenge. Days don't need to be consecutive — just keep showing up.</p><p class="muted">${workoutDays().size >= 30 ? 'You did it! 🎉' : `${30 - Math.min(30, workoutDays().size)} to go.`}</p>`),
+  'info-30': () => openSheet('30 Day Workout Challenge', `<p>Train on 30 different days to complete the challenge. Days don't need to be consecutive — just keep showing up.</p><p class="muted">${workoutDays().size >= 30 ? 'You did it!' : `${30 - Math.min(30, workoutDays().size)} to go.`}</p>`),
   'info-streak': () => { const s = streakStats(); openSheet('Activity streak', `<p>Your streak counts consecutive <strong>scheduled training days</strong> with a logged workout. Rest days are skipped, so they never break it.</p><p class="muted">Current: ${s.current} · Best: ${s.best}</p>`); },
   'scroll-history': () => { const h = $('#history'); if (h) h.scrollIntoView({ behavior: 'smooth' }); },
   'start-workout': () => {
@@ -5918,7 +5932,7 @@ const ACTIONS = {
     e.done[s] = !e.done[s];
     saveDraft();
     el.setAttribute('aria-pressed', String(e.done[s]));
-    if (e.done[s]) { popOnce(el); startRest(); } else stopRest();
+    if (e.done[s]) { tapBuzz(); popOnce(el); startRest(); } else stopRest();
     const fin = $('[data-action="finish-workout"], [data-action="save-quick"]');
     if (fin) fin.disabled = !draft.entries.some((x) => x.done.some(Boolean));
   },
@@ -5939,7 +5953,7 @@ const ACTIONS = {
     save(); closeSheet(); rerender(); toast(`${name} added`);
   },
   'stock-open': (el) => stockSheet(el.dataset.k),
-  'rt-tick': (el) => { const { k, day } = el.dataset, was = [1, 3].includes(hget(day, `rt:${k}`)); hset(day, `rt:${k}`, was ? null : 1); save(); if (el.dataset.close) closeSheet(); rerender(); if (!was) toast('Done'); },
+  'rt-tick': (el) => { const { k, day } = el.dataset, was = [1, 3].includes(hget(day, `rt:${k}`)); hset(day, `rt:${k}`, was ? null : 1); if (!was) tapBuzz(); save(); if (el.dataset.close) closeSheet(); rerender(); if (!was) toast('Done'); },
   'rt-times': () => rtTimesSheet(),
   'intro-dismiss': () => { state.seenIntro = true; save(); rerender(); },
   'mobility': () => mobilitySheet(),
@@ -6019,7 +6033,7 @@ const ACTIONS = {
       if (p.display !== 'granted') p = await Notif.requestPermissions();
       notifPerm = p.display;
       if (p.display !== 'granted') { toast('Notifications are off for Mizan. Allow them in Android settings'); if (sheetOpen()) refreshReminderSheet(); return; }
-      await Notif.schedule({ notifications: [{ id: 999, title: 'Reminders are on ✅', body: 'Test notification: reminders are working.', isExactNotification: false }] });
+      await Notif.schedule({ notifications: [{ id: 999, title: 'Reminders are on', body: 'Test notification: reminders are working.', isExactNotification: false }] });
       toast('Sent. Check your notifications');
     } catch { toast("Couldn't send it. Update the Mizan app and try again"); }
   },

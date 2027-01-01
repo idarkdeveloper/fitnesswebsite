@@ -65,3 +65,6 @@ design-qa/
 .impeccable/config.local.json
 .impeccable/hook.cache.json
 .impeccable/audit/
+
+# Python leftovers from running a skill
+__pycache__/

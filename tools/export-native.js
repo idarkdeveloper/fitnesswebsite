@@ -48,10 +48,10 @@ for (const [id, r] of Object.entries(window.PF_CARE.R)) {
     note: r.note || '', uses: window.PF_PRODUCT_USES[id] || [] };
 }
 
-// Prayer times: the calculation methods, the cities for a quick pick and the names (the maths is ported to Prayer.kt).
+// Prayer times: the calculation methods and the names (the maths is ported to Prayer.kt).
 require('../prayer.js');
 const P = window.PF_PRAYER;
-const prayer = { methods: Object.entries(P.METHODS).map(([id, m]) => ({ id, ...m })), cities: P.CITIES, names: Object.entries(P.NAMES) };
+const prayer = { methods: Object.entries(P.METHODS).map(([id, m]) => ({ id, ...m })), names: Object.entries(P.NAMES) };
 
 // Where the account lives (both values are public by design, see sync-config.js).
 require('../sync-config.js');
@@ -110,4 +110,5 @@ const out = { art, body, help, prayer, shifts, cut, recipeNames, recipeStyles, k
 const file = path.join(__dirname, '..', 'native', 'app', 'src', 'main', 'assets', 'content.json');
 fs.mkdirSync(path.dirname(file), { recursive: true });
 fs.writeFileSync(file, JSON.stringify(out));
+fs.copyFileSync(path.join(__dirname, '..', 'places.txt'), path.join(path.dirname(file), 'places.txt'));   // "Postcode or city"
 console.log(`content.json: ${categories.length} exercise ladders, ${routines.length} routines, ${Object.keys(dishes).length} dishes, ${(fs.statSync(file).size / 1024).toFixed(0)} KB`);

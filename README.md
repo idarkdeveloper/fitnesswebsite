@@ -197,4 +197,4 @@ abilities and stop if anything hurts.
 
 ## License
 
-MIT
+MIT. `places.txt` is made from [GeoNames](https://www.geonames.org) data (CC BY 4.0) with `tools/build-places.js`.

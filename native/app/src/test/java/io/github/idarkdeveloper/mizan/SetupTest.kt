@@ -2,6 +2,8 @@ package io.github.idarkdeveloper.mizan
 
 import androidx.activity.ComponentActivity
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.assertIsOff
+import androidx.compose.ui.test.assertIsOn
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithContentDescription
@@ -37,6 +39,7 @@ import io.github.idarkdeveloper.mizan.ui.MizanTheme
 import io.github.idarkdeveloper.mizan.ui.PlanCard
 import io.github.idarkdeveloper.mizan.ui.PlanPage
 import io.github.idarkdeveloper.mizan.ui.SetupScreen
+import io.github.idarkdeveloper.mizan.ui.flipReason
 import io.github.idarkdeveloper.mizan.ui.lightestGoal
 import io.github.idarkdeveloper.mizan.ui.routineFor
 import org.json.JSONObject
@@ -87,13 +90,19 @@ class SetupTest {
         assertEquals("full-body", training.plan.id); assertEquals(listOf(1), training.days)
     }
 
+    @Test fun severalReasonsButJustKeepTrackStandsAlone() {
+        assertEquals(listOf("lose", "habits"), flipReason(listOf("lose"), "habits")); assertEquals(listOf("habits"), flipReason(listOf("lose", "habits"), "lose"))
+        assertEquals(listOf("track"), flipReason(listOf("lose", "habits"), "track")); assertEquals(listOf("strong"), flipReason(listOf("track"), "strong"))
+    }
+
     @Test fun theSetupKeepsYourAnswers() {
         val store = Store(rule.activity); val content = Content(rule.activity); var to: String? = "nowhere"
         rule.setContent { MizanTheme { SetupScreen(store, content) { to = it } } }
         rule.onNodeWithText("Welcome to Mizan").assertIsDisplayed(); shot("setup-welcome")
         tap("Start")
-        tap("Next"); rule.onNodeWithText("Pick one, or skip this step").assertExists()
-        tap("Lose weight"); shot("setup-goal"); tap("Next")
+        tap("Next"); rule.onNodeWithText("Pick at least one, or skip this step").assertExists()
+        tap("Just keep track"); tap("Get stronger"); tap("Lose weight"); shot("setup-goal")
+        rule.onNodeWithText("Just keep track").assertIsOff(); rule.onNodeWithText("Get stronger").assertIsOn(); rule.onNodeWithText("Lose weight").assertIsOn(); tap("Next")
         tap("Next"); rule.onNodeWithText("Fill in sex, age, height and weight, or skip this step").assertExists()
         type("Name (optional)", "Sam"); tap("Female"); type("Age", "40"); type("Height (cm)", "165"); type("Weight (kg)", "80"); type("Goal weight (kg)", "40")
         tap("Next"); rule.onNodeWithText("For your height, choose a goal of 51 kg or more").assertExists()

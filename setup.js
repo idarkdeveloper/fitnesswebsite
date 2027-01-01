@@ -16,7 +16,7 @@ window.PF_SETUP = (function () {
   const GEAR = [['bw', 'No equipment', 'Bodyweight; some exercises use a pullup bar'], ['db', 'Dumbbells and a bench', '']];
   const STEPS = ['welcome', 'goal', 'about', 'training', 'food', 'day', 'plan'];
   let at = 0;
-  const pick = { goal: '', level: 'new', gear: 'bw', diet: 'all', shift: 'none', pray: false };   // answers that are not kept as they are
+  const pick = { goals: [], level: 'new', gear: 'bw', diet: 'all', shift: 'none', pray: false };   // answers that are not kept as they are
 
   /** Only a device that has never been set up and is not signed in sees this. */
   const needed = () => !state.setupDone && !(window.PFSync && window.PFSync.signedIn());
@@ -30,8 +30,10 @@ window.PF_SETUP = (function () {
   const lightest = (cm) => Math.ceil(18.5 * (cm / 100) ** 2);
 
   /* ---------- the screens ---------- */
-  const radios = (name, legend, list, cur) => `<fieldset class="su-set"><legend>${legend}</legend><div class="opt-list">${list.map(([v, t, s]) => `
-    <label class="opt su-opt"><input type="radio" name="${name}" value="${v}" ${v === cur ? 'checked' : ''} /><span><span class="t">${esc(t)}</span>${s ? `<span class="s d-block">${esc(s)}</span>` : ''}</span></label>`).join('')}</div></fieldset>`;
+  const radios = (name, legend, list, cur) => choices('radio', name, legend, list, [cur]);
+  const checks = (name, legend, list, on) => choices('checkbox', name, legend, list, on);
+  const choices = (type, name, legend, list, on) => `<fieldset class="su-set"><legend>${legend}</legend><div class="opt-list">${list.map(([v, t, s]) => `
+    <label class="opt su-opt"><input type="${type}" name="${name}" value="${v}" ${on.includes(v) ? 'checked' : ''} /><span><span class="t">${esc(t)}</span>${s ? `<span class="s d-block">${esc(s)}</span>` : ''}</span></label>`).join('')}</div></fieldset>`;
   const chips = (name, legend, list, on) => `<fieldset class="su-set"><legend>${legend}</legend><div class="su-chips">${list.map(([v, t]) => `
     <label class="chip su-chip"><input type="checkbox" name="${name}" value="${v}" ${on(v) ? 'checked' : ''} />${esc(t)}</label>`).join('')}</div></fieldset>`;
   const num = (id, label, v, min, max, step = 1) => `<div class="field"><label for="${id}">${label}</label><input class="input" id="${id}" type="number" inputmode="${step < 1 ? 'decimal' : 'numeric'}" min="${min}" max="${max}" step="${step}" value="${v ?? ''}" /></div>`;
@@ -47,7 +49,7 @@ window.PF_SETUP = (function () {
       <button class="btn ghost block mt-3" data-action="sync-signin">I already have an account</button>
       <button class="link-btn small mt-4" data-action="privacy">Privacy &amp; terms</button>`,
     goal: () => `<h1 class="h1" tabindex="-1">What brings you here?</h1>
-      ${radios('suGoal', 'Pick the one that matters most', GOALS, pick.goal)}`,
+      ${checks('suGoal', 'Pick all that fit', GOALS, pick.goals)}`,
     about: () => {
       const p = hp();
       return `<h1 class="h1" tabindex="-1">About you</h1>
@@ -59,7 +61,7 @@ window.PF_SETUP = (function () {
         ${num('suHeight', 'Height (cm)', p.height, 100, 250)}
         ${num('suWeight', 'Weight (kg)', latestOn('weight', todayKey())?.v, 30, 300, 0.1)}
       </div>
-      ${pick.goal === 'lose' ? num('suGoalKg', 'Goal weight (kg)', p.goalWeight, 30, 300, 0.1) : ''}
+      ${pick.goals.includes('lose') ? num('suGoalKg', 'Goal weight (kg)', p.goalWeight, 30, 300, 0.1) : ''}
       ${select('suAct', 'Activity outside workouts', ACTIVITY, p.activity ?? 1.375)}`;
     },
     training: () => `<h1 class="h1" tabindex="-1">Training</h1>
@@ -119,7 +121,7 @@ window.PF_SETUP = (function () {
 
   /** Save one screen. Returns a message when something has to be corrected first. */
   const KEEP = {
-    goal: () => { if (!chosen('suGoal')) return 'Pick one, or skip this step'; pick.goal = chosen('suGoal'); return ''; },
+    goal: () => { pick.goals = ticked('suGoal'); return pick.goals.length ? '' : 'Pick at least one, or skip this step'; },
     about: () => {
       const p = state.hprofile, sex = val('#suSex'), age = parseNum(val('#suAge')), h = parseNum(val('#suHeight')), w = parseNum(val('#suWeight')), goal = parseNum(val('#suGoalKg'));
       if (!sex || !age || !h || !w) return 'Fill in sex, age, height and weight, or skip this step';
@@ -190,6 +192,12 @@ window.PF_SETUP = (function () {
     $('#main')?.focus({ preventScroll: true });
     if (pick.pray) { pick.pray = false; prayerSheet('Choose where you are.'); }
   }
+
+  /** "Just keep track" stands alone: ticking it clears the others, and ticking another clears it. */
+  document.addEventListener('change', (ev) => {
+    const t = ev.target;
+    if (t.name === 'suGoal' && t.checked) for (const o of $$('input[name="suGoal"]')) if (o !== t && (t.value === 'track' || o.value === 'track')) o.checked = false;
+  });
 
   const actions = {
     'setup-next': () => { if (next()) go(at + 1); },

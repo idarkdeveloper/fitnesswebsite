@@ -149,7 +149,7 @@ class PrayersTest {
         rule.setContent { MizanTheme { androidx.compose.material3.Surface(color = Garden.Bg) { MealPage { PrayersScreen(store, content, {}, today, zone) } } } }
         rule.onNodeWithText("Prayer time notifications").performScrollTo().performClick()
         assertTrue(store.prayerAlerts)
-        rule.onNodeWithText("Or pick a city").assertExists()          // no city yet, so it asks for one
+        rule.onNodeWithText("Or type a postcode or city").assertExists()          // no city yet, so it asks for one
         place(); rule.runOnUiThread { rule.activity.onBackPressedDispatcher.onBackPressed() }
         rule.onNodeWithText("Prayer time notifications").performScrollTo(); shot("alerts")
         rule.onNodeWithText("Prayer time notifications").performClick(); assertFalse(store.prayerAlerts)

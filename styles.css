@@ -1916,7 +1916,7 @@ dialog.sheet.closing::backdrop { animation: fadeOut 170ms ease-in forwards; }
 /* Today: workout card with a picture header, exercise thumbnails and the list folded away */
 .workout-card { padding: 0; overflow: hidden; }
 .wc-art { position: relative; }
-.wc-art .wc-hero { height: clamp(120px, 20vh, 220px); border-radius: 0; }
+.wc-art .wc-hero { height: clamp(112px, 16vh, 220px); border-radius: 0; }
 .wc-art .wc-hero img.photo { object-position: center 30%; }   /* keep the head in a wide, low crop */
 .wc-badge { position: absolute; left: var(--space-3); bottom: var(--space-3); display: inline-flex; align-items: center; gap: var(--space-1_5); min-height: 32px; padding: 0 var(--space-3); border-radius: var(--r-pill); background: rgba(14, 17, 22, 0.82); color: #f2f4f7; font-size: var(--fs-sm); font-weight: 600; }
 .wc-badge svg { width: 16px; height: 16px; }
@@ -2272,14 +2272,14 @@ body::before { content: ""; position: fixed; top: 0; left: 0; right: 0; height: 
 :root[data-theme="garden"] body { background: radial-gradient(120% 60% at 85% -10%, #3b2550 0%, transparent 55%), linear-gradient(var(--bg-top), var(--bg-bottom)); background-attachment: fixed; }
 
 /* Today garden: the day as plants, with the greeting on the sky. Same in every theme. */
-.garden-hero { position: relative; min-height: 300px; padding-bottom: 110px; border-radius: var(--r-lg); overflow: hidden; border: 1px solid var(--border-soft); }
+.garden-hero { position: relative; min-height: 300px; padding-bottom: 143px; border-radius: var(--r-lg); overflow: hidden; border: 1px solid var(--border-soft); }
 .garden-hero .garden-svg { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
 .garden-hero .today-head { position: relative; padding: var(--space-4); color: #ffffff; }
 .garden-hero .today-head .h1, .garden-hero .today-head .muted { color: #ffffff; }
 .garden-hero .streak-pill { background: #1b1424; border-color: rgba(255, 255, 255, 0.35); color: #ffd9a8; }
 .garden-hero .streak-pill svg { color: #ffd9a8; }
 .garden-hero + * { margin-top: var(--space-4); }
-@media (max-width: 699px) { .garden-hero { min-height: 240px; } }
+@media (max-width: 699px) { .garden-hero { min-height: 276px; } }
 
 a.list-item { text-decoration: none; color: inherit; }
 
@@ -2316,20 +2316,24 @@ a.list-item { text-decoration: none; color: inherit; }
 #view.enter > :nth-child(4) { animation-delay: 150ms; }
 #view.enter > :nth-child(5) { animation-delay: 200ms; }
 #view.enter > :nth-child(n+6) { animation-delay: 250ms; }
-/* The garden: plants grow when you arrive, sway gently, and pop when one blooms; the sun or moon rises. */
+/* The garden: plants grow when you arrive, sway gently, and pop when one blooms; the sun and the moon travel
+   from where they rose to where they are now (garden.js writes sunWay and moonWay), and a few stars twinkle. */
 @keyframes plantGrow { from { transform: scaleY(0); opacity: 0; } 60% { opacity: 1; } to { transform: scaleY(1); opacity: 1; } }
 @keyframes plantSway { from { transform: rotate(-1.6deg); } to { transform: rotate(1.6deg); } }
 @keyframes plantBloom { 0% { transform: scale(0.7); } 55% { transform: scale(1.22); } 100% { transform: scale(1); } }
-@keyframes orbRise { from { transform: translateY(36px); opacity: 0; } to { transform: none; opacity: 0.95; } }
+@keyframes starTwinkle { from { opacity: 0.15; } to { opacity: 0.9; } }
 .garden-svg .plant { animation: plantSway 5s ease-in-out calc(var(--i) * -0.9s) infinite alternate; }
 .garden-svg .plant.grow { animation: plantGrow 760ms cubic-bezier(0.3, 1.4, 0.5, 1) calc(var(--i) * 90ms + 180ms) both, plantSway 5s ease-in-out calc(var(--i) * 90ms + 940ms) infinite alternate; }
 .garden-svg .plant.bloom { animation: plantBloom 800ms cubic-bezier(0.3, 1.5, 0.5, 1) both, plantSway 5s ease-in-out 800ms infinite alternate; }
-.garden-svg.rise .orb { animation: orbRise 1200ms var(--ease) both; }
+.garden-svg.rise .orb.sun { animation: sunWay 2000ms linear both; }
+.garden-svg.rise .orb.moon { animation: moonWay 2000ms linear both; }
+.garden-svg.rise .moon-name { animation: fadeIn 500ms ease-out 1500ms both; }
+.garden-svg .star { animation: starTwinkle 2.6s ease-in-out calc(var(--i) * -0.37s) infinite alternate; }
 /* Pressing a row or a card gives a little. */
 .list-item, .more-item, .q-tile, .myday-row, .wk-day { transition: transform var(--dur-press) var(--ease), background-color var(--dur-fast) var(--ease), border-color var(--dur-fast) var(--ease); }
 .list-item:active, .q-tile:active, .wk-day:active { transform: scale(0.98); }
 @media (prefers-reduced-motion: reduce) {
-  #view.enter > *, .garden-svg .plant, .garden-svg .plant.grow, .garden-svg .plant.bloom, .garden-svg.rise .orb { animation: none; }
+  #view.enter > *, .garden-svg .plant, .garden-svg .plant.grow, .garden-svg .plant.bloom, .garden-svg.rise .orb.sun, .garden-svg.rise .orb.moon, .garden-svg.rise .moon-name, .garden-svg .star { animation: none; }
 }
 
 /* ---------- Planner sections inside the app: goals, library, money, vision, notes, reset, areas, breathe ---------- */

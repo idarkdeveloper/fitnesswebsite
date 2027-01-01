@@ -268,7 +268,14 @@ const BASE = process.env.BASE || 'http://localhost:8765/index.html';
   ok('a tablet has the side menu', await p.evaluate(() => [getComputedStyle(document.querySelector('.tabbar')).display, document.querySelector('.sidebar').offsetWidth, document.documentElement.scrollWidth]), ['none', 96, 768]);
   // The workout is on a phone's first screen, before the prayers, My day and the mood card
   await p.setViewportSize({ width: 390, height: 844 }); await go('today');
-  ok('workout first', await p.evaluate(() => { const all = [...document.querySelectorAll('.today-main > *')], at = (c) => all.findIndex((e) => e.classList.contains(c)); return at('workout-card') < at('myday-row') && at('workout-card') < at('mood-card') && document.querySelector('.garden-hero').offsetHeight < 260; }), true);
+  ok('workout first', await p.evaluate(() => { const all = [...document.querySelectorAll('.today-main > *')], at = (c) => all.findIndex((e) => e.classList.contains(c)); return at('workout-card') < at('myday-row') && at('workout-card') < at('mood-card') && document.querySelector('.garden-hero').offsetHeight < 290; }), true);
+  // The sky: sun by the real sunrise and sunset, moon by its real phase (the same cases are in PlusTest.kt)
+  const at = (now) => p.evaluate((n) => { const s = PF_GARDEN.skyAt(n, 480, 1000), r = (v) => (v == null ? null : Math.round(v * 100) / 100); return [r(s.dark), r(s.sun), r(s.moon)]; }, now);
+  ok('sunrise', await at(480), [0, 0, null]); ok('midday', await at(740), [0, 0.5, null]); ok('sunset', await at(1000), [0, 1, null]);
+  ok('dusk', await at(1030), [0.5, 1.5, 0.03]); ok('middle of the night', await at(20), [1, null, 0.5]); ok('before dawn', await at(450), [0.5, -0.5, 0.97]);
+  ok('moon phases', await p.evaluate(() => ['2026-12-24T01:28', '2027-01-01T20:00', '2027-01-07T20:24', '2027-01-15T20:34', '2027-01-19T20:00', '2027-01-22T12:17'].map((t) => { const m = PF_GARDEN.moonAt(Date.parse(t + 'Z')); return `${m.name} ${Math.round(m.lit * 100)}`; })),
+    ['Full moon 100', 'Waning crescent 30', 'New moon 0', 'First quarter 50', 'Waxing gibbous 90', 'Full moon 100']);
+  ok('sunrise in Berlin', await p.evaluate(() => { const was = state.hprofile.prayer, d = new Date(2027, 0, 1, 12); state.hprofile.prayer = { lat: 52.52, lon: 13.405 }; const a = sunTimes(d); state.hprofile.prayer = null; const b = sunTimes(d); state.hprofile.prayer = was; return [a, Math.abs(b[0] - a[0]) < 30 && Math.abs(b[1] - a[1]) < 30]; }), [[497, 963], true]);
   // A tick buzzes once; taking it back does not
   ok('buzz on done only', await p.evaluate(() => {
     const log = []; Object.defineProperty(navigator, 'vibrate', { configurable: true, value: (v) => { log.push(v); return true; } });

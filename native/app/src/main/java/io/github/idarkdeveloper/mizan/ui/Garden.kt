@@ -1,6 +1,7 @@
 package io.github.idarkdeveloper.mizan.ui
 
 import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.EaseOutCubic
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.animateFloatAsState
@@ -11,6 +12,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
@@ -28,7 +30,9 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -40,9 +44,12 @@ import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.drawscope.clipPath
 import androidx.compose.ui.graphics.drawscope.rotate
 import androidx.compose.ui.graphics.drawscope.scale
 import androidx.compose.ui.graphics.drawscope.translate
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.clearAndSetSemantics
@@ -53,14 +60,22 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import java.time.LocalDate
-import java.time.LocalTime
+import io.github.idarkdeveloper.mizan.data.MoonPhase
+import io.github.idarkdeveloper.mizan.data.SkyState
+import io.github.idarkdeveloper.mizan.data.moonAt
+import io.github.idarkdeveloper.mizan.data.skyAt
+import java.time.ZonedDateTime
 import java.time.format.DateTimeFormatter
 import java.util.Locale
+import kotlin.math.PI
+import kotlin.math.cos
+import kotlin.math.sin
+import kotlinx.coroutines.delay
 
 /* The Today garden (the web app's garden.js): one plant per daily item; it grows with progress and blooms when done.
-   The sky follows the time of day. Drawn in the web drawing's units, one unit = 1 dp, 300 high. */
+   The sky follows the real sunrise and sunset (data/Sky.kt). Drawn in the web drawing's units, one unit = 1 dp, 300 high. */
 
+private val CRATERS = listOf(Triple(-6f, -5f, 3.6f), Triple(5f, 3f, 4.4f), Triple(-4f, 8f, 2.6f), Triple(7f, -8f, 2.2f))
 private val TONES = listOf(0xFFF5B88A, 0xFF8EC5EE, 0xFFC8A8F4, 0xFFF29BB4, 0xFFF3D98B, 0xFF8FCF9C).map { Color(it) }
 
 internal enum class Sky(val top: Color, val middle: Color, val horizon: Color) {
@@ -70,7 +85,29 @@ internal enum class Sky(val top: Color, val middle: Color, val horizon: Color) {
     DUSK(Color(0xFF3B3072), Color(0xFFB56C95), Color(0xFFF5B88A)),
 }
 
-internal fun skyAt(hour: Int): Sky = if (hour < 5 || hour >= 20) Sky.NIGHT else if (hour < 8) Sky.DAWN else if (hour < 17) Sky.DAY else Sky.DUSK
+/** The three colours of a sky, top (text sits here) to horizon. */
+private fun SkyState.colors(): List<Color> {
+    val a = Sky.valueOf(from.name); val b = Sky.valueOf(to.name)
+    return listOf(lerp(a.top, b.top, t), lerp(a.middle, b.middle, t), lerp(a.horizon, b.horizon, t))
+}
+
+/** Where the sun or moon stands at [f] of its way; before 0 and after 1 it is sinking behind the hills. */
+private fun place(f: Float, w: Float): Offset {
+    val g = f.coerceIn(0f, 1f); val low = 200 - 14 * g
+    return Offset(w * (0.12f + 0.76f * g), low - sin(PI.toFloat() * g) * (low - 161) + (if (f < 0) -f else if (f > 1) f - 1 else 0f) * 50)
+}
+
+/** How far it is on its travel from where it rose to where it is now. */
+private fun onTheWay(f: Float, arrived: Float): Float { val from = maxOf(0f, f - 0.6f) - (if (f < 0.6f) 0.5f else 0f); return from + (f - from) * arrived }
+
+/** The lit part of a moon of radius [r] around 0,0: the edge on one side, the shadow line (half an ellipse) on the other. */
+private fun litPath(angle: Double, r: Float) = Path().apply {
+    val k = cos(angle * PI / 180).toFloat(); val side = if (angle < 180) 1 else -1
+    val steps = 40
+    for (i in 0..steps) { val a = PI.toFloat() * i / steps; val x = side * r * sin(a); val y = -r * cos(a); if (i == 0) moveTo(x, y) else lineTo(x, y) }
+    for (i in steps downTo 0) { val a = PI.toFloat() * i / steps; lineTo(side * k * r * sin(a), -r * cos(a)) }
+    close()
+}
 
 /** "Morning, Sam" or "Good morning": the first name, capitalised; before 05:00 it is still evening. */
 internal fun greeting(name: String, hour: Int): String {
@@ -80,31 +117,38 @@ internal fun greeting(name: String, hour: Int): String {
 }
 
 @Composable
-internal fun GardenHero(name: String, plants: List<Pair<String, Float>>, streak: Int, onName: () -> Unit, onStreak: () -> Unit, climate: String = "", onCare: () -> Unit = {}) {
-    val hour = LocalTime.now().hour
-    val sky = skyAt(hour)
+internal fun GardenHero(name: String, plants: List<Pair<String, Float>>, streak: Int, onName: () -> Unit, onStreak: () -> Unit, climate: String = "", onCare: () -> Unit = {},
+    sun: Pair<Int, Int> = 360 to 1080, now: () -> ZonedDateTime = ZonedDateTime::now) {
+    var time by remember { mutableStateOf(now()) }
+    LaunchedEffect(Unit) { while (true) { time = now(); delay(30_000) } }              // the sun and moon move on while the screen is open
+    val hour = time.hour
+    val sky = skyAt(hour * 60 + time.minute, sun.first, sun.second); val (top, middle, horizon) = sky.colors()
+    val moon = moonAt(time.toInstant().toEpochMilli()); val named = sky.moon != null && sky.dark >= 0.5f
+    val way = remember { Animatable(0f) }
+    LaunchedEffect(Unit) { way.animateTo(1f, tween(2000, easing = EaseOutCubic)) }
     val grown = plants.map { (_, p) -> animateFloatAsState(p.coerceIn(0f, 1f), spring(Spring.DampingRatioMediumBouncy, Spring.StiffnessLow), label = "plant").value }
     val rise = remember { Animatable(0f) }
     LaunchedEffect(Unit) { rise.animateTo(1f, tween(1100, easing = FastOutSlowInEasing)) }
     val done = plants.count { it.second >= 1f }
     // Shorter on a phone, so the workout below it is on the first screen; the ground stays, only empty sky goes.
-    val tall = if (LocalConfiguration.current.screenWidthDp < 600) 240f else 300f; val dark = 126f / tall
+    val tall = if (LocalConfiguration.current.screenWidthDp < 600) 276f else 300f; val dark = 126f / tall
 
-    Box(
+    BoxWithConstraints(
         Modifier.fillMaxWidth().heightIn(min = tall.dp).clip(RoundedCornerShape(28.dp))
-            .background(Brush.verticalGradient(0f to sky.top, dark to sky.top, maxOf(0.7f, dark + 0.2f) to sky.middle, 1f to sky.horizon))
-            .semantics { contentDescription = "Your day as a garden: $done of ${plants.size} in bloom. " + plants.joinToString(", ") { "${it.first} ${if (it.second >= 1f) "done" else "${Math.round(it.second.coerceIn(0f, 1f) * 100)} percent"}" } + "." },
+            .background(Brush.verticalGradient(0f to top, dark to top, maxOf(0.7f, dark + 0.2f) to middle, 1f to horizon))
+            .semantics { contentDescription = "Your day as a garden: $done of ${plants.size} in bloom. ${if (named) "In the sky: ${moon.name.lowercase()}. " else ""}" + plants.joinToString(", ") { "${it.first} ${if (it.second >= 1f) "done" else "${Math.round(it.second.coerceIn(0f, 1f) * 100)} percent"}" } + "." },
     ) {
         Canvas(Modifier.matchParentSize().clearAndSetSemantics { }) {
             val w = size.width / density
-            scale(density, density, Offset.Zero) { translate(0f, size.height / density - 300f) { garden(sky, w, grown, rise.value, if (tall < 300f) 32 else 46) } }
+            val air = Brush.verticalGradient(0f to top, dark to top, maxOf(0.7f, dark + 0.2f) to middle, 1f to horizon, startY = 300f - size.height / density, endY = 300f)
+            scale(density, density, Offset.Zero) { translate(0f, size.height / density - 300f) { garden(sky, moon, air, way.value, w, grown, rise.value, if (tall < 300f) 32 else 46) } }
         }
-        Column(Modifier.padding(20.dp).padding(end = 64.dp, bottom = 84.dp)) {
+        Column(Modifier.padding(20.dp).padding(end = 64.dp, bottom = 120.dp)) {
             Text(
                 greeting(name, hour), style = MaterialTheme.typography.displaySmall, color = Color.White,
                 modifier = Modifier.clickable(onClickLabel = "Change your name", role = Role.Button, onClick = onName).heightIn(min = 48.dp),
             )
-            Text(LocalDate.now().format(DateTimeFormatter.ofPattern("EEEE d MMMM", Locale.UK)), color = Color.White)
+            Text(time.format(DateTimeFormatter.ofPattern("EEEE d MMMM", Locale.UK)), color = Color.White)
             if (climate.isNotEmpty()) Text(climate, color = Color.White, fontSize = TextSize.Small)
         }
         Box(
@@ -116,6 +160,13 @@ internal fun GardenHero(name: String, plants: List<Pair<String, Float>>, streak:
                 Icon(Sym.Flame, null, tint = Color(0xFFFFD9A8), modifier = Modifier.size(18.dp))
                 Text("$streak", color = Color(0xFFFFD9A8), fontWeight = FontWeight.Bold)
             }
+        }
+        // the moon's name stands beside it, on the side with more room, once it is dark
+        if (named) {
+            val at = place(sky.moon!!, maxWidth.value); val right = sky.moon < 0.5f
+            Text(moon.name, color = Color.White, fontSize = TextSize.Small, maxLines = 1, lineHeight = 16.sp,
+                modifier = Modifier.align(if (right) Alignment.BottomStart else Alignment.BottomEnd).padding(start = if (right) (at.x + 26).dp else 0.dp, end = if (right) 0.dp else (maxWidth.value - at.x + 26).dp, bottom = (292 - minOf(at.y, 178f)).dp)
+                    .graphicsLayer { alpha = ((way.value - 0.9f) * 10).coerceIn(0f, 1f) }.clearAndSetSemantics { })
         }
         // many plants: names take turns on two lines, so none runs into the next
         val two = plants.size > 6
@@ -132,32 +183,39 @@ internal fun GardenHero(name: String, plants: List<Pair<String, Float>>, streak:
     }
 }
 
-private fun DrawScope.garden(sky: Sky, w: Float, grown: List<Float>, rise: Float, growth: Int) {
-    val s = w / 800f
-    val night = sky == Sky.NIGHT
-    if (night) for (i in 0 until Math.round(34 * maxOf(0.5f, s))) drawCircle(Color.White, if (i % 3 != 0) 1f else 1.6f, Offset((i * 197 % w.toInt()).toFloat(), (i * 71 % 150).toFloat()), alpha = 0.35f + (i % 5) * 0.12f)
-    // the sun or the moon rises as the page opens
-    val lift = (1 - rise) * 30
-    if (night) {
-        drawCircle(Color(0xFFF4EDF8), 18f, Offset(w - 60, 150 + lift), alpha = rise)
-        drawCircle(Color(0xFFD8CFE6), 3.5f, Offset(w - 66, 145 + lift), alpha = rise)
-    } else {
-        val low = sky != Sky.DAY
-        drawCircle(if (low) Color(0xFFFFD7A8) else Color(0xFFFFF3C4), if (low) 34f else 22f, Offset(if (sky == Sky.DAWN) 70f else w - 70, (if (low) 182f else 150f) + lift), alpha = 0.95f * rise)
+private fun DrawScope.garden(sky: SkyState, moon: MoonPhase, air: Brush, arrived: Float, w: Float, grown: List<Float>, rise: Float, growth: Int) {
+    val s = w / 800f; val dark = sky.dark
+    fun tint(day: Long, night: Long) = lerp(Color(day), Color(night), dark)
+    if (dark > 0f) for (i in 0 until Math.round(34 * maxOf(0.5f, s))) drawCircle(Color.White, if (i % 3 != 0) 1f else 1.6f, Offset(i * 0.7549f % 1 * w, 24 + i * 0.5698f % 1 * 146), alpha = (0.35f + (i % 5) * 0.12f) * dark)
+    fun glow(c: Color, at: Offset, r: Float) = drawCircle(Brush.radialGradient(0.45f to c, 1f to c.copy(alpha = 0f), center = at, radius = r), r, at)
+    sky.moon?.let { f ->
+        val at = place(onTheWay(f, arrived), w); glow(Color(0xFFE9DEF5).copy(alpha = 0.4f * moon.lit.toFloat()), at, 32f)
+        drawCircle(Color(0xFF4B4374), 17f, at)
+        translate(at.x, at.y) {
+            clipPath(litPath(moon.angle, 17f)) {
+                drawCircle(Color(0xFFF4EDF8), 17f, Offset.Zero)
+                for ((x, y, r) in CRATERS) drawCircle(Color(0xFFD8CFE6), r, Offset(x, y))
+            }
+        }
+    }
+    sky.sun?.let { f ->
+        val g = onTheWay(f, arrived); val high = sin(PI.toFloat() * g.coerceIn(0f, 1f)); val at = place(g, w); val r = 24 - 7 * high
+        glow(Color(0x80FFE2AE), at, r * 1.9f); drawCircle(lerp(Color(0xFFFFCF9A), Color(0xFFFFF3C4), minOf(1f, high * 1.6f)), r, at)
     }
     fun hill(y0: Float, cx1: Float, cy1: Float, x1: Float, y1: Float, y2: Float) = Path().apply {
         moveTo(0f, y0); quadraticTo(cx1, cy1, x1, y1)
         quadraticTo(2 * x1 - cx1, 2 * y1 - cy1, w, y2)   // the SVG "T" command: the control point mirrored
         lineTo(w, 300f); lineTo(0f, 300f); close()
     }
-    drawPath(hill(200f, 170 * s, 162f, 360 * s, 190f, 176f), if (night) Color(0xFF3B3466) else Color(0xFF7D6FA8), alpha = 0.8f)
-    val trees = if (night) Color(0xFF2B2850) else Color(0xFF4F4C80)
+    val far = hill(200f, 170 * s, 162f, 360 * s, 190f, 176f)
+    drawPath(far, air); drawPath(far, tint(0xFF7D6FA8, 0xFF3B3466), alpha = 0.8f)      // the sky first, so the sun does not show through the hill
+    val trees = tint(0xFF4F4C80, 0xFF2B2850)
     listOf(40, 110, 600, 690, 748).forEachIndexed { i, x ->
         val bx = x * s; val by = 200f - (i % 3) * 4
         drawPath(Path().apply { moveTo(bx, by); lineTo(bx + 9, by - 26); lineTo(bx + 18, by); close() }, trees)
     }
-    drawPath(hill(232f, 200 * s, 208f, 420 * s, 226f, 216f), if (night) Color(0xFF27324A) else Color(0xFF3F6B5A))
-    drawPath(hill(252f, 260 * s, 238f, 520 * s, 250f, 246f), if (night) Color(0xFF1E2A3C) else Color(0xFF2F5648))
+    drawPath(hill(232f, 200 * s, 208f, 420 * s, 226f, 216f), tint(0xFF3F6B5A, 0xFF27324A))
+    drawPath(hill(252f, 260 * s, 238f, 520 * s, 250f, 246f), tint(0xFF2F5648, 0xFF1E2A3C))
     if (grown.isEmpty()) return
     val side = plantInset(grown.size); val slot = (w - 2 * side) / grown.size
     grown.forEachIndexed { i, p -> plant(i, side + slot * (i + 0.5f), p.coerceIn(0f, 1f), rise, growth, TONES[i % TONES.size]) }

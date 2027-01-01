@@ -43,6 +43,8 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.saveable.rememberSaveable
+import io.github.idarkdeveloper.mizan.data.sunTimes
+import io.github.idarkdeveloper.mizan.data.prayerCfg
 import io.github.idarkdeveloper.mizan.data.careTimes
 import io.github.idarkdeveloper.mizan.data.dayTotals
 import io.github.idarkdeveloper.mizan.data.targets
@@ -173,6 +175,7 @@ fun TodayScreen(store: Store, content: Content, onRoutine: () -> Unit, onWorkout
             onName = { naming = true },
             onStreak = { streakInfo = !streakInfo },
             onCare = { inner = "care" },
+            sun = remember(day, store.prayerCfg()?.toString()) { content.prayer.sunTimes(java.time.LocalDate.now(), store.prayerCfg()) },
         )
         if (streakInfo) Panel {
             Text("Activity streak", style = MaterialTheme.typography.titleMedium, color = Garden.Text, modifier = Modifier.semantics { heading() })
